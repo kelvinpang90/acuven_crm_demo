@@ -1,11 +1,13 @@
 # 第 4 阶段：收件箱只读、回复归工作台：CRM 侧设计
 
-> 状态：**待 Kelvin 批准**。本阶段任务的设计闸门引用本文件所在的 PR；设计一变，批准作废。
+> 版本：0.2｜2026-12-10｜状态：**待 Kelvin 批准**。本阶段任务的设计闸门引用本文件所在的 PR；设计一变，批准作废。
+> 版本经过：0.1 写完后做了一次独立冷审，结论是修后可送：照原文实现会出错 6 处（负责人时刻按联系人算、Chatbot 却按访客取舍，同号码多个联系人时永久错位；部署间隙建的联系人没有设定时刻、应答永远不带负责人；两个删除任务互相依赖没写先后、文件清单不够；通知要用的签名函数会被删除任务一起删掉；新字段没定长度，超长时丢副本或堵队列；收件箱首页不在前端只读任务的清单里），与 LINK 对不上 5 处，没写死 8 处，小问题 5 处。0.2 全部按它改了，逐条处理记在 `tasks/todo.md`「第 4 阶段设计」。0.1 没有送批准。
 > 起因：Kelvin 2026-12-09 定（`acuven_chatbot` 会话）：人工回复界面归顾客侧 Chatbot，自带工作台是**唯一**的回复界面（K-1）；
 > CRM 收件箱不再回复，只保留对话正文的只读副本，由 Chatbot 推送，CRM 不改，删除跟着 Chatbot 走（K-2）。
 > 上位设计：`acuven_chatbot` 仓库 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准，PR kelvinpang90/acuven_chatbot#41，`60f2ae1`；下称 **LINK**）。
 > LINK 第 8 节列了 CRM 要做的五项，并要求 CRM 登记任务前先按它修订本仓库的对接设计。本文就是这次修订：把五项落到本仓库的表、接口、页面与任务上。
 > LINK 已定的内容本文照抄要点、不重新讨论；本文自己定的（LINK 没写到、或要按本仓库现状落地的）编号为 M-1 起，需要 Kelvin 拍板的列在第十三节。
+> 3.3 的 `workbench_reply` 字段形状 LINK 没写死，本文定下的就是两个仓库之间的契约：Chatbot 登记 L-T4 时引用它。
 > 本文改了本仓库三份已批准的设计：[chatbot-events.md](chatbot-events.md)（第 1 阶段，事件）、[chatbot-replies.md](chatbot-replies.md)（第 2 阶段，发送与交还）、
 > [chatbot-phase3.md](chatbot-phase3.md)（第 3 阶段，认领、模板、媒体）。各自哪些节被取代、何时取代，写在那三份文件新加的一节里（本文第十五节汇总）。
 > 碰个人数据（销售凭 CRM 身份进工作台看顾客对话、CRM 副本新增工作台回复的正文、副本的删除规则、新增暂存顾客号码的通知队列）→ 走设计闸门：批准后才登记任务、写代码。
@@ -20,8 +22,8 @@
 | 1 | 收事件 | 认不出的事件类型回 200 `ignored`；消息存对话编号并给旧消息补；收工作台与手机 App 的回复进副本；收 `messages_purged` 按对话删 | 第 1 步，最先上线 |
 | 2 | 负责人 | 联系人加毫秒级「负责人设定时刻」；改负责人只走一个函数；收事件的应答带负责人；负责人变了经可重试的队列通知 Chatbot | 第 3 步 |
 | 3 | 进入工作台 | CRM 后端签 60 秒一次性令牌；「去回复」按钮在新标签页打开工作台、定位到这段对话 | 第 3 步（地址先留空，第 4 步填上） |
-| 4 | 收件箱改只读 | WhatsApp 会话去掉回复框、模板、认领、交还、重试、24 小时窗口、AI 起草回复；保留看、接管与送达状态、简报、翻译、标签、转派 | 第 5 步前半（第 4 步真机验收通过之后） |
-| 5 | 清理 | 认领两列等不再用的列与 `agent_reply` 的处理，在第 4 项之后另外的任务里删 | 第 5 步之后 |
+| 4 | 收件箱改只读 | WhatsApp 会话去掉回复框、模板、认领、交还、重试、24 小时窗口、AI 起草回复；保留看、接管与送达状态、简报、翻译、标签、转派 | 第 5 步（第 4 步真机验收通过之后） |
+| 5 | 清理 | 认领两列与 `agent_reply` 的处理，在第 4 项之后另外的任务里删 | 第 5 步，Chatbot 删接口之前 |
 
 **不做**：
 
@@ -43,7 +45,7 @@ LINK 里约束 CRM 的决定（不在本文讨论）：
 | L-11 | 删除跟 Chatbot：`messages_purged` 删副本里相应的消息与从消息算出的标签；跟进、商机、备注不删；CRM 不另算保留期 |
 | L-12 | CRM 对认不出的事件类型回 200 并忽略，且要比 Chatbot 开始发新事件先上线 |
 | L-13 | 收件箱只读：保留列表与详情、接手状态、送达状态、AI 简报、翻译顾客消息、打标签；删回复框、模板弹窗、认领、交还、重试、24 小时窗口判断、AI 起草回复 |
-| L-14、第 9 节 | 切换五步；第 5 步「先 CRM、后 Chatbot」：先删 CRM 的回复框，免得 Chatbot 先删了接口、CRM 发送拿到 404 被当成「结果不明」 |
+| L-14、第 9 节 | 切换五步；第 5 步「先 CRM、后 Chatbot」：CRM 的第 4、5 项都上线后 Chatbot 才删接口，免得 CRM 发送拿到 404 被当成「结果不明」 |
 
 本文定的（批准本文即同意；不同意的指出编号）：
 
@@ -53,11 +55,14 @@ LINK 里约束 CRM 的决定（不在本文讨论）：
 | M-2 | 会话头部的「转派」（改负责人）保留：它改的是 CRM 负责人，正是 L-3 要同步给工作台的那个值（Q2） | 只读收件箱里也去掉转派，只在联系人页改 |
 | M-3 | 给旧消息补对话编号、以及按访客删没有编号的消息，只动 Chatbot 推来的消息（`author_kind` 非空）；CRM 接 Chatbot 之前的 WhatsApp 消息不是副本，不补、不随 Chatbot 删（Q3） | 照 LINK 字面，按联系人补、删它所有没编号的 WhatsApp 消息 |
 | M-4 | 负责人通知用 MySQL 里的发件箱表，与改负责人同一个事务写入，后台轮询发送 | Redis 队列（与改负责人不在同一个事务，提交后入队前崩溃就丢） |
-| M-5 | 建联系人时不发负责人通知（Chatbot 那边的对话一定会再来事件，应答里带着负责人）；只有已存在的联系人改负责人、被删除时才发（Q4） | 建联系人也发（表格导入一次会发几百条无用的通知） |
+| M-5 | 新建联系人不发通知：新建的时刻比这个访客之前的任何时刻都新，Chatbot 那边的对话一定还会来事件，应答里带着它（Q4） | 新建也发（表格导入一次会发几百条无用的通知） |
 | M-6 | 通知失败按退避重试 24 小时，之后放弃并记 ERROR；下一个事件的应答会把负责人补上（Q4） | 一直重试 |
-| M-7 | 「负责人设定时刻」对每个联系人严格递增：取「现在」与「上次的时刻加 1 毫秒」中较晚的一个 | 直接取现在（同一毫秒两次变更，Chatbot 按到达先后取舍，可能取到旧的） |
+| M-7 | 「负责人设定时刻」对每个联系人严格递增：锁住这一行，取「现在」与「旧值加 1 毫秒」中较晚的一个 | 直接取现在（同一毫秒两次变更，Chatbot 按到达先后取舍，可能取到旧的） |
 | M-8 | 「去回复」只在 WhatsApp 会话与有 WhatsApp 消息的联系人上显示，且三项配置都填了才显示 | 所有联系人都显示 |
 | M-9 | 已有的「未确认送出」客服消息只读显示原标记，不能再重试（Q5） | 保留重试 |
+| M-10 | **负责人按访客算**：Chatbot 按访客（号码或 BSUID）记负责人，CRM 一个号码可以有好几个联系人（号码冲突，第 1 阶段 P2）。所以「这个访客的负责人」= 按事件的找法落到的那个联系人的负责人；凡是改变了访客落到哪个联系人的写入，都给新落到的联系人推一次时刻并通知（4.3） | 按联系人发（冷审指出会永久错位，见 4.3） |
+| M-11 | 新事件里 CRM 存不下、又不是这条消息必需的字段（对话编号、模板名与语言、回复人）不合规时当作没有、记 WARNING，不回 422；只有消息本身必需的字段不合规才 422 | 一律 422（会把一条顾客消息送进死信，副本丢消息） |
+| M-12 | AI 功能读消息时，`workbench`、`phone` 两种来源记作客服（`agent`），提示词不改 | 提示词另加两种来源的解释 |
 
 ## 三、收事件（第 1 项）
 
@@ -69,23 +74,23 @@ LINK 里约束 CRM 的决定（不在本文讨论）：
 
 1. 请求体不是 JSON 对象，或没有字符串 `type`：422（照旧）。
 2. `type` 不在本版认得的类型里：**200 `{"result": "ignored"}`**，不再校验其余字段、不改任何数据，记一条 INFO（`event_id` 与 `type`）。
-3. 认得的类型照旧严格校验，不合法 422；多余的字段照旧忽略。
+3. 认得的类型按本节与 M-11 校验，不合法 422；多余的字段照旧忽略。
 
 认得的类型：`customer_message`、`ai_reply`、`console_reply`、`agent_reply`（到第 5 项删掉）、`handover_changed`、`delivery_status`，以及新增的 `workbench_reply`、`phone_reply`、`messages_purged`。
 
 ### 3.2 对话编号
 
-- 每个事件新增可选字段 `conversation_ref`（Chatbot 的 `customer_conversation.id`）：字符串或整数，CRM 一律存成字符串，最长 64；缺省或 `null` 视为没有（旧版 Chatbot）。
+- 每个事件新增可选字段 `conversation_ref`（Chatbot 的 `customer_conversation.id`）：非空字符串或整数，CRM 一律存成字符串，最长 64。缺省或 `null` 视为没有（旧版 Chatbot）；类型不对、空串或超长也当作没有、记 WARNING（M-11）。
 - 消息类事件（`customer_message`、`ai_reply`、`console_reply`、`workbench_reply`、`phone_reply`）新建的消息存进 `messages.conversation_ref`。
-- `agent_reply` 确认那条 CRM 消息时，它的 `conversation_ref` 为空就补上。
-- 联系人上记最近一次：消息类事件与 `handover_changed`，只要按访客找到（或建了）联系人且事件带编号，就写进 `contacts.wa_conversation_ref`。
+- `agent_reply` 若带编号（LINK 第 7 节没把它列进加编号的事件，带不带以 Chatbot 实现为准），确认那条 CRM 消息时它的编号为空就补上；不带的话，这类消息按 3.4 第 2 步按访客删。
+- 联系人上记最近一次：消息类事件与 `handover_changed`，只要按访客找到（或建了）联系人且事件带合规的编号，就写进 `contacts.wa_conversation_ref`（`handover_changed` 因为更旧被忽略的也写，编号与接管状态无关）。
   事件按先后队列一条一条投，最后处理的就是最近的。重复的消息事件（`duplicate`）不改它。
 - **补旧消息**：写入前这个联系人的 `wa_conversation_ref` 为空（第一次得到编号）时，同一事务里把这个联系人 `channel=whatsapp`、`author_kind` 非空、`conversation_ref` 为空的消息都补上这个编号（M-3）。
   之后编号变了（Chatbot 那边旧对话行被清理、同一顾客开了新的一行）不再补。
 
 ### 3.3 `workbench_reply` 与 `phone_reply`
 
-LINK 只写了要带什么，没写字段放在哪；CRM 按下面的形状收（与现有消息事件一致），Chatbot 实现 L-T4 时照这个形状推。对不上的地方登记任务前两边核对。
+LINK 只写了要带什么，没写字段放在哪。下面的形状就是两边的契约（与现有消息事件一致），Chatbot 实现 L-T4 时照它推：
 
 ```json
 {
@@ -97,45 +102,46 @@ LINK 只写了要带什么，没写字段放在哪；CRM 按下面的形状收�
 }
 ```
 
-- `message` 必填；`template` 可省或为 `null`（文本回复）；`crm_user_ref` 可省或为 `null`（回复的人没绑定 CRM，例如主管）。`phone_reply` 同形，没有 `template`、`crm_user_ref` 也接受。
+- **必需**：公共部分（照第 1 阶段）与 `message`（`wa_message_id` 1 至 200 字符、`body` 字符串）；不合规 422。
+- **可选**（M-11，不合规当作没有、记 WARNING）：`template`（`name` 1 至 100 字符、`language` 1 至 20 字符，与列宽一致；缺一个就整个当作没有）；`crm_user_ref`（1 至 36 字符）。
+  `phone_reply` 同形，带了 `template`、`crm_user_ref` 也照收。
 - 照现有消息事件处理（找或建联系人、按 `wa_message_id` 去重、`assigned_to` 取联系人当前负责人、`created_at` 取 `occurred_at`），出站、已读：
 
 | 事件 | `author_kind` | `sent_by` | 其他 |
 |---|---|---|---|
-| `workbench_reply` | 新值 `workbench` | `crm_user_ref`（超过 36 字符的记 WARNING、按 `null` 存） | 有模板时存 `template_name`、`template_language`；`template_params` 留空（事件不带参数） |
-| `phone_reply` | 新值 `phone` | 空 | — |
+| `workbench_reply` | 新值 `workbench` | `crm_user_ref` | 有模板时存 `template_name`、`template_language`；`template_params` 留空（事件不带参数） |
+| `phone_reply` | 新值 `phone` | `crm_user_ref`（通常没有） | — |
 
 - 收件箱显示：`workbench` 显示「工作台 · 名字」（名字按 `sent_by` 查用户，查不到或为空只显示「工作台」）；`phone` 显示「手机 App」。
 - 不触发意图与紧急度标注（那只对顾客消息）。
+- AI 功能（会话简报、客户摘要、信息提取、商机下一步、意图标注）把这两种来源记作 `agent`（M-12）。
 
 ### 3.4 `messages_purged`
 
-LINK 6.5：Chatbot 删掉推过 CRM 的对话的消息之前，先推这条；CRM 拒收（422）时 Chatbot 不进死信，一直重试并告警，**后面所有事件都堵住**。所以 CRM 的格式要求只写到够用为止，下面这些都满足就必须回 200：
+LINK 6.5：Chatbot 删掉推过 CRM 的对话的消息之前，先推这条；CRM 拒收（422）时 Chatbot 不进死信，一直重试并告警，**后面所有事件都堵住**。所以 CRM 收得尽量宽，下面这些都满足就必须回 200：
 
 | 字段 | 要求 |
 |---|---|
 | `type` | `messages_purged` |
-| `conversation_ref` | 必填，非空字符串或整数 |
-| `before` | 必填，`null` 或带时区的 ISO 8601 时刻 |
-| `visitor` | 对象；`phone`、`bsuid` 都可省或为 `null`；`phone` 无法规范化时当作没有（**不**像别的事件那样 422） |
+| `conversation_ref` | 必须有这个键；值不合规（非字符串非整数、空串、超过 64）时当作对不上任何消息，第 1 步跳过 |
+| `before` | 必须有这个键；`null`，或 ISO 8601 时刻（不带时区的按 UTC） |
+| `visitor` | 可省或为 `null`；是对象时 `phone`、`bsuid` 都可省或为 `null`；`phone` 先规范化，规范化不了当作没有（**不**像别的事件那样 422） |
 | `reason`、`occurred_at`、`event_id` | 可省；有也不校验取值、不存 |
 
 处理（一个事务，任何数据库错误回 5xx，Chatbot 重试）：
 
 1. 删 `conversation_ref` 等于它、且 `created_at` 早于 `before`（`before` 为 `null` 时不限时间）的消息。不看联系人是否已删除：已软删除联系人名下的副本也删。
-2. 切换前的副本（没有编号）：再删 `conversation_ref` 为空、`channel=whatsapp`、`author_kind` 非空、时间条件同上，且访客一方（入站看 `sender_id`，出站看 `recipient_id`）等于 `visitor.phone` 或 `visitor.bsuid` 的消息（M-3）。
-   事件存消息时访客一方填的就是号码（没有号码填 BSUID），所以按这两列找，不经联系人：号码冲突、联系人已删、号码改过都不影响。
+2. 切换前的副本（没有编号）：再删 `conversation_ref` 为空、`channel=whatsapp`、`author_kind` 非空、时间条件同上，且访客一方（入站看 `sender_id`，出站看 `recipient_id`）等于规范化后的 `visitor.phone` 或 `visitor.bsuid` 的消息（M-3）。
+   事件存消息时访客一方填的就是规范化号码（没有号码填 BSUID），所以按这两列找，不经联系人：号码冲突、联系人已删、号码改过都不影响。`visitor` 两项都没有就跳过这一步。
 3. 第 1、2 步删到了消息的联系人，删掉它的 `conversation_triage`（意图与紧急度标签由最近 10 条消息算出，删了一部分就不再可信；顾客下一条消息会重新算）。
 4. 不删联系人、商机、任务（含从聊天生成的跟进）、活动、备注、`ai_requests`（只有功能名与结果，不存正文，E-16）。
-5. 删到了返回 `stored`，一条都没删到返回 `ignored`；重投同一条只会是 `ignored`。应答不带负责人（第四节）。
+5. 删到了返回 `stored`，一条都没删到返回 `ignored`；重投同一条只会是 `ignored`。应答不带负责人（4.5）。
 
-`before` 向下取整到秒、CRM 的时间列也只到秒，「早于」是严格小于：与 `before` 同一秒的消息留到下一次清理（LINK 已接受）。
+**时间精度**：`before` 向下取整到秒，「早于」是严格小于，与 `before` 同一秒的消息留到下一次清理（LINK 已接受）。
+现有代码把带毫秒的 `occurred_at` 写进只到秒的列，MySQL 是四舍五入：11:59:59.7 存成 12:00:00，`before=12:00:00` 时留下，而 Chatbot 已经删了。
+所以从 CR-2 起，事件建消息时 `created_at` 先截到秒再存；已经存下的旧消息最多晚一秒，同样留到下一次清理（与 LINK 接受的同一秒是同一种情况）。
 
-**测试**：表驱动地覆盖上表每个字段的边界（整数编号、`before` 为 `null`、`visitor` 空对象、号码无法规范化、未知的 `reason`、多余字段），都回 200。
-
-### 3.5 应答
-
-照旧顶层 `{"result": …}`，第 2 项上线后加负责人（4.4）。
+**测试**：表驱动地覆盖上表每个字段的边界（整数编号、超长编号、`before` 为 `null`、不带时区的 `before`、`visitor` 缺省、为 `null`、空对象、号码无法规范化、未知的 `reason`、多余字段），都回 200。
 
 ## 四、负责人（第 2 项）
 
@@ -143,28 +149,56 @@ LINK 6.5：Chatbot 删掉推过 CRM 的对话的消息之前，先推这条；CR
 
 - `contacts` 加 `owner_set_at`：`DATETIME(3)`，UTC（本仓库时间列一律存不带时区的 UTC，这一列多到毫秒），可空。
 - 迁移把**所有**联系人填成迁移那一刻（LINK 只要求有负责人的；没负责人的也填，免得应答里出现「负责人为空、时刻也为空」，Chatbot 那边没有对应的写法）。
-- 之后每次经 4.2 的函数改，取「现在」与「本行旧值加 1 毫秒」中较晚的（M-7）。
+- 部署先跑迁移、再换容器，迁移之后旧代码建的联系人、以及 CR-6 与 CR-7 之间建的联系人都是空值：4.5 遇到空值就地补上（不发通知），所以不另做补空值的迁移。
 
 ### 4.2 一个函数
 
-新文件 `owner_service.py` 的 `set_owner(db, contact, owner_id)` 是 `contacts.assigned_to` 与 `owner_set_at` 唯一的写入处：写两列；按 4.3 决定是否写一条通知。下面这些地方都改成调它：
+新文件 `owner_service.py` 的 `set_owner(db, contact, owner_id, *, notify)` 是 `contacts.assigned_to` 与 `owner_set_at` 唯一的写入处：
 
-| 现在写 `assigned_to` 的地方 | 说明 |
-|---|---|
-| `contact_service.create_contact` | 手工新建（含路由引擎指派） |
-| `contact_service.import_contacts` | 表格导入新建（含自动指派） |
-| `chatbot_event_service._find_or_create_contact` | 事件建联系人 |
-| `email_service` 入站建联系人 | |
-| `autocount_service` 同步新建 | 没有负责人，也要记时刻 |
-| `contact_service.update_contact` | 编辑联系人改负责人；收件箱会话头部的转派走同一个接口 |
-| `contact_service.soft_delete_contact` | `assigned_to` 不动（CRM 里留着原负责人），但时刻照样前移、通知里报 `owner_ref: null` |
+1. `SELECT … FOR UPDATE` 锁住这一行，取「现在（在 Python 里截到毫秒）」与「旧值加 1 毫秒」中较晚的作新时刻（M-7），写两列，返回新时刻。
+2. 每次调用都推时刻，所以只在真的换了人或 4.3、4.5 要求时调。
+3. `notify` 为真时按 4.3 第 1 条与 4.4 写通知；为假时不写。各调用处传什么写死在下表与 4.3、4.5 里。
+
+| 现在写 `assigned_to` 的地方 | 说明 | `notify` |
+|---|---|---|
+| `contact_service.create_contact` | 手工新建（含路由引擎指派） | 假（M-5） |
+| `contact_service.import_contacts` | 表格导入新建（含自动指派） | 假 |
+| `chatbot_event_service._find_or_create_contact` | 事件建联系人 | 假（应答带着） |
+| `email_service` 入站建联系人 | | 假 |
+| `autocount_service` 同步新建 | 没有负责人，也要记时刻 | 假 |
+| `contact_service.update_contact` | 编辑联系人真的换了负责人；收件箱会话头部的转派走同一个接口 | 真 |
 
 LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库现在没有这两种操作（路由引擎只在新建时用；导入只新建或给已有联系人加商机，不改负责人）。以后加的话也走这个函数。
 
-### 4.3 通知 Chatbot
+### 4.3 访客落到哪个联系人（M-10）
 
-- **什么时候写通知**：已存在的联系人改了负责人（`update_contact` 里真的换了人）或被软删除，且它有号码或 BSUID，且 `CHATBOT_SEND_URL`、`CHATBOT_SEND_SECRET` 都配了。新建不写（M-5）。
-- **发件箱**：新表 `chatbot_owner_outbox`，与改负责人同一个事务写入（M-4）。一行存发送时要的全部内容：`visitor` 的号码与 BSUID（取改动那一刻联系人上的值）、`owner_ref`、`owner_set_at`。
+**落点**：号码 P 落到「号码为 P 的未删除联系人里最早建的」（第 1 阶段 P2，`_contact_by_phone`）；BSUID U 落到「`whatsapp_bsuid` 为 U 的未删除联系人」。事件按访客找联系人用的就是这两条。
+
+Chatbot 对一个访客只认时刻更新的负责人。如果只看联系人自己的时刻，同号码多个联系人时会出错（冷审给的例子）：
+
+- 联系人 B（事件建的，负责人 S1）与 A（后来手工建的同号码，负责人 S2，时刻是迁移那一刻 T0）。管理员删 B，通知 `null`（时刻 t1）；之后事件改落到 A，应答带 (S2, T0)，比 t1 旧，Chatbot 永远不认，这段对话从此只有主管看得到。
+- 经理给 A 转派到 S3，若对这个号码发通知 S3，工作台按 S3 放行，CRM 收件箱里的负责人却是 B 的 S1。
+
+所以：
+
+1. **改负责人只为落点发通知**：`set_owner` 改了联系人 X，对 X 的每个身份（规范化号码、BSUID）看落点；落点是 X 的才写通知，不是 X 的不写（X 只是同号码里较晚的那个，它的负责人对 Chatbot 没有意义）。
+2. **落点变了，给新落点推时刻**：凡是改变了某个身份落点的写入，事务里对这个身份重新求落点：落到联系人 Y，就锁住 Y（`SELECT … FOR UPDATE`）后**再核一次** Y 仍未删除、仍是落点（不是就重新求），然后 `set_owner(Y, Y 现在的负责人, notify=False)`（人不变，时刻推到现在），并为这个身份写一条 Y 的通知；落空了，写一条 `owner_ref: null` 的通知。这样的写入有：
+
+| 写入 | 要重新求落点的身份 |
+|---|---|
+| `contact_service.soft_delete_contact` | 被删联系人 X 的号码与 BSUID。先 `set_owner(X, X 原负责人, notify=False)` 只为推 X 的时刻（`assigned_to` 不动，CRM 里留着原负责人；不发 X 的通知）；落空时 `null` 通知的时刻就是 X 新推的这个时刻，即 max(现在, X 旧时刻 + 1 毫秒)，一定比 Chatbot 手里 X 的时刻新 |
+| `contact_service.update_contact` 改了号码或 BSUID | 旧号码、新号码（BSUID 同理） |
+| `autocount_service` 同步更新分支改了号码（规范化后真的变了才算） | 旧号码、新号码 |
+| `chatbot_event_service` 给联系人补 BSUID 或号码 | 补上的那个身份（同一事务，应答带的就是推过的时刻） |
+
+3. 新建联系人不在表里：新建者时刻是「现在」，比这个身份之前的任何时刻都新，下一个事件的应答就带着它（M-5）。
+4. 并发：同一号码的几个联系人被同时改动时，两个事务给两行加锁的先后不固定，可能死锁；结果只是其中一次操作失败（接口回 5xx、可以重试；事件回 5xx、Chatbot 重试），不另处理。
+5. 同一访客既有号码又有 BSUID、两者落到不同联系人（第 1 阶段第八节第一条那种）：两个身份各按自己的落点通知；而事件同时带两者时按号码找，Chatbot 会把应答里的负责人写到两个身份的对话行上。只有这种罕见情况会在两个值之间来回，不另处理（第十四节）。
+
+### 4.4 通知 Chatbot
+
+- **什么时候写**：4.3 第 1、2 条说的时候，且这个身份有值（号码规范化不了、又没有 BSUID 就不写），且 `CHATBOT_SEND_URL`、`CHATBOT_SEND_SECRET` 都配了。
+- **发件箱**：新表 `chatbot_owner_outbox`，与改负责人同一个事务写入（M-4）。一行一个身份，存发送时要的全部内容：`visitor`（规范化号码或 BSUID，只放一个）、`owner_ref`、`owner_set_at`。
 - **发送**：新后台任务（沿用 `backend/app/tasks/` 的轮询器写法）每 10 秒取到期的行，按 id 先后，每次最多 50 行，逐行 `POST <CHATBOT_SEND_URL>/internal/crm/owner`：
 
   ```json
@@ -172,21 +206,23 @@ LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库�
   ```
 
   签名与第 2 阶段发送相同（`CHATBOT_SEND_SECRET`，`<时间戳>.<原始请求体>` 的 HMAC-SHA256），单次总时限 10 秒。
+  签名与发请求的代码现在在 `chatbot_send_service.py` 里，而第 4 项要整个删掉那个文件：CR-8 先把它们移到共用的 `utils/chatbot_signature.py`，发送服务与通知任务都从那里引用。
 - **结果**：200 删行。422（请求体不对，重发也不会对）记 ERROR、删行。其余（401、404、503、其他 5xx、超时、连接失败）记 WARNING，`attempts` 加 1，下次时间 = 现在 + min(10 秒 × 2^attempts, 1 小时)；
   行创建已满 24 小时的，不再发，记 ERROR、删行（M-6）。
-- 不合并同一联系人的多行：Chatbot 按时刻只认不更旧的，先后无所谓；后台单进程，不会两个实例抢同一行（以后多实例要加行锁，注释写明）。
+- 不合并同一身份的多行：Chatbot 按时刻只认不更旧的，先后无所谓；后台单进程，不会两个实例抢同一行（以后多实例要加行锁，注释写明）。
 
-### 4.4 收事件的应答带负责人
+### 4.5 收事件的应答带负责人
 
-- 按访客找到（或建了）未删除联系人的事件——消息类事件（`stored` 与 `duplicate` 都算）与 `handover_changed`——应答加两个键：
+- 按访客找到（或建了）未删除联系人的事件——消息类事件（`stored` 与 `duplicate` 都算）与 `handover_changed`（含因为更旧被忽略的）——应答加两个键：
 
   ```json
   {"result": "stored", "owner_ref": "CRM 用户 id 或 null", "owner_set_at": "2026-12-10T08:00:00.123Z"}
   ```
 
-  值取这个事件处理完、提交前联系人上的 `assigned_to` 与 `owner_set_at`；时刻按 UTC、三位毫秒、以 `Z` 结尾输出。
+  值取这个事件处理完、提交前那个联系人上的 `assigned_to` 与 `owner_set_at`；时刻按 UTC、三位毫秒、以 `Z` 结尾输出。
+- 那个联系人的 `owner_set_at` 为空（4.1 的部署间隙）：同一事务里 `set_owner(它, 它现在的负责人, notify=False)` 补上时刻，再应答。
 - `duplicate` 现在在找联系人之前就返回；改为返回前再按访客找一次联系人（只找，不建、不补）。
-- 不带这两个键：没找到联系人的 `ignored`、`delivery_status`、`agent_reply`、`messages_purged`、认不出的类型、所有错误应答；联系人的 `owner_set_at` 为空（迁移之后不应发生）时也不带，并记 WARNING。
+- 不带这两个键：没找到联系人的 `ignored`、`delivery_status`、`agent_reply`、`messages_purged`、认不出的类型、所有错误应答。
 
 ## 五、进入工作台（第 3 项）
 
@@ -214,8 +250,8 @@ LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库�
 
 ### 5.2 「去回复」按钮
 
-- 位置：收件箱 WhatsApp 会话头部；联系人详情。
-- 显示条件（M-8）：联系人接口新返回 `workbench_reply_available`：三项配置都填了、且这个联系人至少有一条 WhatsApp 消息。收件箱的 WhatsApp 会话本来就有消息，所以只看配置。
+- 位置：收件箱 WhatsApp 会话头部（6.1 里回复框的位置也放一个）；联系人详情。
+- 显示条件（M-8）：联系人**详情**接口（`GET /api/contacts/{id}`，收件箱会话也读它）新返回 `workbench_reply_available`：三项配置都填了、且这个联系人至少有一条 WhatsApp 消息（一次 EXISTS 查询）。列表接口不返回。
 - 点击（LINK 6.2 第 1 步）：在点击处理函数里**同步**先 `window.open("", "_blank")` 开一个空白标签页（浏览器不会当弹窗拦下）；返回 `null`（仍被拦）就提示「浏览器拦下了新标签页」、不调接口。
   再调 5.1：成功后把那个标签页的 `opener` 置空，再把它导到返回的网址；失败就关掉那个标签页，按错误码提示（403 无权、503 未配置、其他「暂时无法打开工作台」）。
 - 中英文案。
@@ -226,7 +262,7 @@ LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库�
 |---|---|
 | `WORKBENCH_URL` | 工作台对浏览器的地址（只到域名与端口，`http` 或 `https` 开头）；格式不对按未配置处理，启动时记 ERROR |
 | `WORKBENCH_TENANT` | 工作台的租户代号（阶段 3 前一个 Chatbot 实例只关联一套 CRM，所以只有一个，LINK L-2） |
-| `CHATBOT_LOGIN_SECRET` | 与 Chatbot 的 `CRM_LOGIN_SECRET` 同值；必须与 `CHATBOT_EVENTS_SECRET`、`CHATBOT_SEND_SECRET` 都不同（Kelvin 生成时保证，代码不比较）。轮换：Chatbot 先把旧值放进 `CRM_LOGIN_SECRET_PREVIOUS`、新值放进 `CRM_LOGIN_SECRET`，再改 CRM |
+| `CHATBOT_LOGIN_SECRET` | 与 Chatbot 的 `CRM_LOGIN_SECRET` 同值；必须与 `CHATBOT_EVENTS_SECRET`、`CHATBOT_SEND_SECRET`、CRM 自己签登录令牌的密钥都不同（Kelvin 生成时保证，代码不比较）。轮换：Chatbot 先把旧值放进 `CRM_LOGIN_SECRET_PREVIOUS`、新值放进 `CRM_LOGIN_SECRET`，再改 CRM |
 
 `DEPLOY.md` 的环境变量清单补这三项（空值）。
 
@@ -239,9 +275,9 @@ LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库�
 | 去掉 | 现在在哪 |
 |---|---|
 | `POST /api/messages/whatsapp/send`、`GET /api/messages/whatsapp/templates`、`POST /api/messages/whatsapp/send-template`、`POST /api/messages/{id}/whatsapp/retry` | `routers/messages.py`；服务 `chatbot_send_service.py`、`chatbot_template_service.py` 整个删 |
-| `POST /api/contacts/{id}/whatsapp/handback`、`POST` 与 `DELETE /api/contacts/{id}/claim` | `routers/contacts.py`；服务 `claim_service.py` 整个删 |
-| 联系人与会话列表返回的 `wa_reply_window_until`、`reply_claimed_by`、`reply_claimed_by_name`、`reply_claimed_until` | `contact_service.py`、`schemas/contact.py` |
-| AI 起草回复的 WhatsApp 用法：`POST /api/ai/conversations/{id}/reply-draft` 只再接受 `channel=email`，`whatsapp` 回 422 | `routers/ai.py`、`ai_assist_service.py` |
+| `POST /api/contacts/{id}/whatsapp/handback`、`POST` 与 `DELETE /api/contacts/{id}/claim` | `routers/contacts.py`；服务 `claim_service.py` 整个删（发送服务在模块级引用它，所以要等发送服务先删） |
+| 联系人与会话列表返回的 `wa_reply_window_until`、`reply_claimed_by`、`reply_claimed_by_name`、`reply_claimed_until` | `contact_service.py`、`schemas/contact.py`；会话列表与认领冲突的拼装在 `routers/messages.py` |
+| AI 起草回复的 WhatsApp 用法：`POST /api/ai/conversations/{id}/reply-draft` 只再接受 `channel=email`，`whatsapp` 回 422 | `schemas/ai.py`（`Channel`）、`routers/ai.py`、`ai_assist_service.py` |
 | 上面这些的测试 | `backend/tests/` 下对应文件（登记时逐个列） |
 
 前端：
@@ -250,7 +286,7 @@ LINK 6.1 还提到「分派规则重新分派」「导入合并」：本仓库�
 |---|---|
 | WhatsApp 会话的回复框（窗口提示、发送、发送中与 45 秒、AI 起草、回复框翻译、「发模板」） | `pages/Inbox/ReplyBox.tsx` 的 WhatsApp 分支；邮件分支不动（M-1） |
 | 模板弹窗 | `pages/Inbox/TemplateDialog.tsx` 整个删 |
-| 认领、释放、接手、「X 正在处理」、交还 AI、重试、「发送中」计时 | `pages/Inbox/ConversationView.tsx`、`pages/Inbox/MessageList.tsx` |
+| 认领、释放、接手、「X 正在处理」、交还 AI、重试、「发送中」计时 | `pages/Inbox/ConversationView.tsx`、`pages/Inbox/MessageList.tsx`、`pages/Inbox/index.tsx`（为认领小标每 30 秒重算的时钟） |
 | 对应的接口调用、类型、文案 | `services/messages.ts`、`services/contacts.ts`、`services/ai.ts`、`types/index.ts`、`locales/*/inbox.json` |
 
 WhatsApp 会话里原来放回复框的位置换成一行提示：「回复请到工作台」加「去回复」按钮（按钮的显示条件同 5.2）。
@@ -264,22 +300,23 @@ WhatsApp 会话里原来放回复框的位置换成一行提示：「回复请�
 
 ### 6.3 先前端、后后端
 
-第 4 项拆成前端与后端两个任务，前端先上线：后端先删的话，还开着的旧页面点发送拿到 404。前端上线后旧接口无人调用，再删后端。
-第 4 步（演示号切到工作台）到第 4 项上线之间，CRM 回复框还在：Chatbot 对关联渠道的发送、发模板、交还一律回 422 `moved_to_workbench`；
+第 4 项拆成前端与后端几个任务，前端先上线：后端先删的话，还开着的旧页面点发送拿到 404。前端上线后旧接口无人调用，再删后端；后端先删发送、重试、模板，再删认领与交还（6.1 表第二行的引用关系）。
+第 4 步（演示号切到工作台）到第 4 项前端上线之间，CRM 回复框还在：Chatbot 对关联渠道的发送、发模板、交还一律回 422 `moved_to_workbench`；
 CRM 现有的结果分类把 422 当「明确没发出」（删掉这条、提示发送失败），交还提示失败，都不会留下「结果不明」的消息。这段时间只该很短，不为它改代码。
 
 ## 七、清理（第 5 项）
 
-照第 2 阶段删 `is_gateway` 的做法分两次部署（[chatbot-replies.md](chatbot-replies.md) 第十四节第 12 条：先取消映射、再删列）：
+照第 2 阶段删 `is_gateway` 的做法分两次部署（[chatbot-replies.md](chatbot-replies.md) 第十四节第 12 条：先取消映射、再删列），另把 `agent_reply` 的处理单独删：
 
-1. 模型取消 `reply_claimed_by`、`reply_claimed_until` 的映射；推送钩子（`inbox_events.py`）的监听列去掉这两列；删 `agent_reply` 事件的处理（之后它按认不出的类型回 `ignored`）。
+1. 模型取消 `reply_claimed_by`、`reply_claimed_until` 的映射；推送钩子（`inbox_events.py`）的监听列去掉这两列。
 2. 迁移删这两列。
+3. 删 `agent_reply` 事件的处理（请求模型、路由、事件服务），之后它按认不出的类型回 `ignored`。第 4 项之后 CRM 不再发起发送，不会再有新的 `agent_reply`。
 
 留着的列：`messages.sent_by`（`workbench_reply` 要用）、`template_name`、`template_language`、`template_params`（历史消息与工作台模板回复要用）、联系人的接管三列。
 
 ## 八、表结构与配置
 
-迁移号登记时定；021 已预留给 CRM-TASK-020（删 `is_gateway` 列），下面暂按 022 起。
+迁移号登记时定。021 已预留给 CRM-TASK-020（删 `is_gateway` 列，`ready` 但还没做）：登记时它若仍没做，CR-1 依赖它，或两者互换迁移号，登记 PR 里写明。下面暂按 022 起。
 
 | 迁移 | 表 | 改动 | 属于 |
 |---|---|---|---|
@@ -289,7 +326,7 @@ CRM 现有的结果分类把 422 当「明确没发出」（删掉这条、提�
 | 023 | 新表 `chatbot_owner_outbox` | `id` 自增主键；`contact_id` 字符串 36；`phone` 字符串 30 可空；`bsuid` 字符串 128 可空；`owner_ref` 字符串 36 可空；`owner_set_at` `DATETIME(3)`；`attempts` 小整数默认 0；`next_attempt_at` 时间（加索引）；`last_error` 字符串 300 可空；`created_at` | 第 2 项 |
 | 024 | `contacts` | 删 `reply_claimed_by`、`reply_claimed_until` | 第 5 项 |
 
-配置：新增 `WORKBENCH_URL`、`WORKBENCH_TENANT`、`CHATBOT_LOGIN_SECRET`（5.3）。`CHATBOT_SEND_URL`、`CHATBOT_SEND_SECRET` 留着，第 4 项之后只用来通知负责人（4.3）。`CHATBOT_EVENTS_SECRET` 两项不变。
+配置：新增 `WORKBENCH_URL`、`WORKBENCH_TENANT`、`CHATBOT_LOGIN_SECRET`（5.3）。`CHATBOT_SEND_URL`、`CHATBOT_SEND_SECRET` 留着，第 4 项之后只用来通知负责人（4.4）。`CHATBOT_EVENTS_SECRET` 两项不变。
 
 ## 九、个人数据
 
@@ -311,12 +348,11 @@ CRM 现有的结果分类把 422 当「明确没发出」（删掉这条、提�
 | LINK 步 | 谁 | 本仓库做什么 | 之后 |
 |---|---|---|---|
 | 前提 | Chatbot | — | 工作台能登录、看、回、交还 |
-| 1 | **CRM** | 第 1 项：CR-1 → CR-2 → CR-3；CR-4（显示工作台与手机 App 回复）在第 4 步前任何时候 | Chatbot 发新事件、带对话编号都不会进死信 |
+| 1 | **CRM** | 第 1 项：CR-1 → CR-2 → CR-3；CR-4（显示新来源）、CR-5（AI 认新来源）在第 4 步前任何时候 | Chatbot 发新事件、带对话编号都不会进死信 |
 | 2 | Chatbot | — | 演示号照推事件，带对话编号；CRM 开始存编号、补旧消息 |
-| 3 | **CRM** | 第 2 项：CR-5 → CR-6 → CR-7 → CR-8；第 3 项：CR-9 → CR-10 → CR-11；`WORKBENCH_URL` 先留空 | 线上行为不变（按钮不显示；应答多两个键、负责人变了开始通知） |
-| 4 | 运营者 | Kelvin 生成第三把密钥，同值写进 CRM 的 `CHATBOT_LOGIN_SECRET` 与 Chatbot 的 `CRM_LOGIN_SECRET`；CRM 填 `WORKBENCH_URL`、`WORKBENCH_TENANT`，重启；真机验收（LINK 第 12 节） | 回复只在工作台；CRM 回复框残留但发不出（6.3）。出问题：Chatbot 关掉关联即恢复，CRM 不用改 |
-| 5 前半 | **CRM** | 第 4 项：CR-12（前端）→ CR-13、CR-14（后端） | CRM 不再调发送、模板、交还；**通知 Chatbot 后**它才做 L-T8 删接口 |
-| 5 之后 | **CRM** | 第 5 项：CR-15 → CR-16 | — |
+| 3 | **CRM** | 第 2 项：CR-6 → CR-7 → CR-8 → CR-9；第 3 项：CR-10 → CR-11 → CR-12；`WORKBENCH_URL` 先留空 | 线上行为不变（按钮不显示；应答多两个键、负责人变了开始通知） |
+| 4 | 运营者 | Kelvin 生成第三把密钥，同值写进 CRM 的 `CHATBOT_LOGIN_SECRET` 与 Chatbot 的 `CRM_LOGIN_SECRET`；CRM 填 `WORKBENCH_URL`、`WORKBENCH_TENANT`，重启；真机验收（LINK 第 12 节） | 回复只在工作台；CRM 回复框残留但发不出（6.3）。出问题：Chatbot 关掉关联，**同时清空 CRM 的 `WORKBENCH_URL` 并重启**（否则「去回复」还在，点进去被工作台拒绝），即恢复原样 |
+| 5 | **CRM** | 第 4 项：CR-13（前端）→ CR-14 → CR-15；第 5 项：CR-16 → CR-17，CR-18 | 全部上线后**告诉 Chatbot**，它才做 L-T8 删接口、L-T9 去掉 `crm_inbox` |
 
 第 4 项必须等第 4 步真机验收通过：在那之前回退要靠 CRM 回复框还能用。
 
@@ -326,24 +362,26 @@ CRM 现有的结果分类把 422 当「明确没发出」（删掉这条、提�
 
 | 代号 | 层 | 内容 | 预计改的文件 | 依赖 | 设计闸门 |
 |---|---|---|---|---|---|
-| CR-1 | 数据库 | 迁移 022 与模型 | 迁移、`models/message.py`、`models/contact.py`、迁移测试、`tasks/todo.md` | — | 本文件 |
-| CR-2 | 业务规则 | 3.2 至 3.4：存编号与补旧消息、`workbench_reply` 与 `phone_reply`、`messages_purged` 删除与删标签 | `services/chatbot_event_service.py`、新的删除服务、两个测试文件、`tasks/todo.md` | CR-1 | 本文件 |
-| CR-3 | 接口 | 3.1 认不出的类型回 `ignored`；请求模型接受编号与三种新事件（`messages_purged` 按 3.4 的宽松格式）；消息接口返回新来源 | `routers/internal_chatbot.py`、`schemas/chatbot_event.py`、`routers/messages.py`、测试、`tasks/todo.md` | CR-2 | 本文件 |
+| CR-1 | 数据库 | 迁移 022 与模型 | 迁移、`models/message.py`、`models/contact.py`、迁移测试、`tasks/todo.md` | CRM-TASK-020（迁移链，见第八节） | 本文件 |
+| CR-2 | 业务规则 | 3.2 至 3.4：存编号与补旧消息、`workbench_reply` 与 `phone_reply`、`messages_purged` 删除与删标签、新消息 `created_at` 截到秒 | `services/chatbot_event_service.py`、新的删除服务、两个测试文件、`tasks/todo.md` | CR-1 | 本文件 |
+| CR-3 | 接口 | 3.1 认不出的类型回 `ignored`；请求模型接受编号与三种新事件（M-11 的宽松字段、`messages_purged` 按 3.4 的宽松格式）；消息接口返回新来源 | `routers/internal_chatbot.py`、`schemas/chatbot_event.py`、`routers/messages.py`、测试、`tasks/todo.md` | CR-2 | 本文件 |
 | CR-4 | 前端 | 收件箱显示「工作台 · 名字」「手机 App」；中英文案 | `pages/Inbox/ConversationView.tsx`、`types/index.ts`、两个 `inbox.json`、`tasks/todo.md` | CR-3 | 不适用（只展示） |
-| CR-5 | 数据库 | 迁移 023 与模型（`owner_set_at` 回填、发件箱表） | 迁移、`models/contact.py`、新模型、`models/__init__.py`、迁移测试、`tasks/todo.md` | CR-1 | 本文件 |
-| CR-6 | 业务规则 | 4.1 至 4.3 的 `set_owner`，七个调用处改用它，写发件箱 | 新的 `owner_service.py`、`contact_service.py`、`chatbot_event_service.py`、`email_service.py`、`autocount_service.py`、测试、`tasks/todo.md` | CR-5、CR-2 | 本文件 |
-| CR-7 | 业务规则 | 4.3 发件箱的发送任务（签名、退避、24 小时放弃）与启动 | 新的 `tasks/owner_notifier.py`、`main.py`、测试、`tasks/todo.md` | CR-6 | 本文件 |
-| CR-8 | 接口 | 4.4 应答带负责人（含 `duplicate` 再找联系人） | `routers/internal_chatbot.py`、`services/chatbot_event_service.py`、测试、`tasks/todo.md` | CR-6、CR-3 | 本文件 |
-| CR-9 | 业务规则 | 5.1 的令牌签发与配置三项 | 新的 `workbench_link_service.py`、`config.py`、测试、`tasks/todo.md` | CR-1 | 本文件 |
-| CR-10 | 接口 | 5.1 接口；联系人返回 `workbench_reply_available`；`DEPLOY.md` 变量清单 | `routers/contacts.py`、`services/contact_service.py`、`schemas/contact.py`、`DEPLOY.md`、测试、`tasks/todo.md` | CR-9 | 本文件 |
-| CR-11 | 前端 | 5.2「去回复」按钮（收件箱头部、联系人详情）与开窗做法；中英文案 | `pages/Inbox/ConversationView.tsx`、`pages/Contacts/ContactDetailPanel.tsx`、`services/contacts.ts`、`types/index.ts`、`inbox.json` 与 `contacts.json` 中英各一、`tasks/todo.md` | CR-10 | 本文件（开工作台的入口） |
-| CR-12 | 前端 | 6.1 前端部分：WhatsApp 会话只读、删模板弹窗、认领、交还、重试；回复框位置换成提示加按钮 | 6.1 前端表里的文件、`tasks/todo.md` | CR-11；第 4 步验收通过 | 不适用（只删界面） |
-| CR-13 | 接口与服务 | 6.1 后端：删发送、重试、模板的路由与两个服务及测试 | `routers/messages.py`、两个服务、对应测试、`tasks/todo.md` | CR-12 已部署 | 不适用（只删功能） |
-| CR-14 | 接口与服务 | 6.1 后端：删认领、交还的路由与服务，联系人不再返回窗口与认领字段，起草回复只接受邮件 | `routers/contacts.py`、`claim_service.py`、`contact_service.py`、`schemas/contact.py`、`routers/ai.py`、`ai_assist_service.py`、对应测试、`tasks/todo.md` | CR-12 已部署 | 不适用（只删功能） |
-| CR-15 | 数据库（模型） | 第七节第 1 步 | `models/contact.py`、`services/inbox_events.py`、`chatbot_event_service.py`、`schemas/chatbot_event.py`、`routers/internal_chatbot.py`、测试、`tasks/todo.md` | CR-13、CR-14 已部署 | 不适用 |
-| CR-16 | 数据库 | 第七节第 2 步：迁移 024 删认领两列 | 迁移、迁移测试、`tasks/todo.md` | CR-15 已部署 | 本文件（删列） |
+| CR-5 | 业务规则 | M-12：AI 读消息时 `workbench`、`phone` 记作 `agent` | `ai_assist_service.py`、`contact_summary_service.py`、`contact_extract_service.py`、`deal_next_step_service.py`、`message_triage_service.py`、测试、`tasks/todo.md` | CR-1 | 不适用（不改发给模型的数据范围） |
+| CR-6 | 数据库 | 迁移 023 与模型（`owner_set_at` 回填、发件箱表） | 迁移、`models/contact.py`、新模型、`models/__init__.py`、迁移测试、`tasks/todo.md` | CR-1 | 本文件 |
+| CR-7 | 业务规则 | 4.2、4.3 的 `set_owner`、落点、六个调用处与四种落点变化，写发件箱 | 新的 `owner_service.py`、`contact_service.py`、`chatbot_event_service.py`、`email_service.py`、`autocount_service.py`、测试、`tasks/todo.md` | CR-6、CR-2 | 本文件 |
+| CR-8 | 业务规则 | 4.4 发件箱的发送任务（签名移到共用文件、退避、24 小时放弃）与启动 | 新的 `tasks/owner_notifier.py`、新的 `utils/chatbot_signature.py`、`services/chatbot_send_service.py`（改引用）、`main.py`、测试、`tasks/todo.md` | CR-7 | 本文件 |
+| CR-9 | 接口 | 4.5 应答带负责人（含 `duplicate` 再找联系人、空时刻就地补） | `routers/internal_chatbot.py`、`services/chatbot_event_service.py`、测试、`tasks/todo.md` | CR-7、CR-3 | 本文件 |
+| CR-10 | 业务规则 | 5.1 的令牌签发与配置三项 | 新的 `workbench_link_service.py`、`config.py`、测试、`tasks/todo.md` | — | 本文件 |
+| CR-11 | 接口 | 5.1 接口；联系人详情返回 `workbench_reply_available`；`DEPLOY.md` 变量清单 | `routers/contacts.py`、`services/contact_service.py`、`schemas/contact.py`、`DEPLOY.md`、测试、`tasks/todo.md` | CR-10、CR-1 | 本文件 |
+| CR-12 | 前端 | 5.2「去回复」按钮（收件箱头部、联系人详情）与开窗做法；中英文案 | `pages/Inbox/ConversationView.tsx`、`pages/Contacts/ContactDetailPanel.tsx`、`services/contacts.ts`、`types/index.ts`、`inbox.json` 与 `contacts.json` 中英各一、`tasks/todo.md` | CR-11 | 本文件（开工作台的入口） |
+| CR-13 | 前端 | 6.1 前端部分：WhatsApp 会话只读、删模板弹窗、认领、交还、重试与认领时钟；回复框位置换成提示加按钮 | 6.1 前端表里的文件（含 `pages/Inbox/index.tsx`）、`tasks/todo.md` | CR-12；第 4 步验收通过 | 不适用（只删界面） |
+| CR-14 | 接口与服务 | 6.1 后端：删发送、重试、模板的路由与两个服务及测试；验收含「通知任务的测试仍通过」 | `routers/messages.py`、两个服务、对应测试、`tasks/todo.md` | CR-13 已部署、CR-8 | 不适用（只删功能） |
+| CR-15 | 接口与服务 | 6.1 后端：删认领、交还的路由与服务，联系人与会话列表不再返回窗口与认领字段，起草回复只接受邮件 | `routers/contacts.py`、`routers/messages.py`、`claim_service.py`、`contact_service.py`、`schemas/contact.py`、`schemas/ai.py`、`routers/ai.py`、`ai_assist_service.py`、对应测试、`tasks/todo.md` | CR-14 | 不适用（只删功能） |
+| CR-16 | 数据库（模型） | 第七节第 1 步：取消认领两列的映射、推送钩子去掉这两列 | `models/contact.py`、`services/inbox_events.py`、测试、`tasks/todo.md` | CR-15 已部署 | 不适用 |
+| CR-17 | 数据库 | 第七节第 2 步：迁移 024 删认领两列 | 迁移、迁移测试、`tasks/todo.md` | CR-16 已部署 | 本文件（删列） |
+| CR-18 | 接口与服务 | 第七节第 3 步：删 `agent_reply` 的处理 | `schemas/chatbot_event.py`、`routers/internal_chatbot.py`、`services/chatbot_event_service.py`、测试、`tasks/todo.md` | CR-14 已部署 | 不适用（只删功能） |
 
-CR-13、CR-14 删的测试文件多，`allowed_change_paths` 可能超过 12 个，登记时按实际文件数再拆。
+CR-14、CR-15 删的测试文件多，`allowed_change_paths` 可能超过 12 个，登记时按实际文件数再拆。
 
 ## 十二、每条改变数据的规则：操作前 → 操作 → 操作后
 
@@ -356,36 +394,45 @@ CR-13、CR-14 删的测试文件多，`allowed_change_paths` 可能超过 12 个
    - 前：C1 有 3 条 J-04 时代的 WhatsApp 消息（`author_kind` 非空、无编号）与 1 条 8 月 CRM 自己号码收的消息（`author_kind` 为空）；`wa_conversation_ref` 空。
    - 操作：`customer_message`（`conversation_ref=501`）到达。
    - 后：新消息编号 501；那 3 条补成 501；8 月那条不动；C1 `wa_conversation_ref=501`。应答（第 2 项上线后）带 S1 与 C1 的设定时刻。
-3. **工作台回复**
+3. **编号不合规**
+   - 操作：`customer_message` 带 `conversation_ref` 为 100 字符的字符串。
+   - 后：消息照存、编号为空，记 WARNING；回 `stored`，不进死信。
+4. **工作台回复**
    - 操作：`workbench_reply`（`wamid.W`、`crm_user_ref=S1`、模板 `crm_followup`/`en`）。
    - 后：出站消息，`author_kind=workbench`、`sent_by=S1`、`template_name=crm_followup`；收件箱显示「工作台 · Mei」。再投一次：`duplicate`。
-4. **删除**
+5. **删除**
    - 前：编号 501 的消息 10 条，最早 11-01、最晚 12-09 15:00:00；C1 有意图标签。
    - 操作：`messages_purged`（`conversation_ref=501`、`before=2026-12-01T00:00:00Z`、`reason=retention`）。
    - 后：12-01 之前的删掉，之后的留着；C1 的标签删掉；C1、它的商机与跟进任务都在。返回 `stored`；重投返回 `ignored`。
-5. **切换前没编号的副本**
+6. **切换前没编号的副本**
    - 前：已删除的联系人 C0（同号码）名下有 2 条 Chatbot 推来、没有编号的消息。
-   - 操作：`messages_purged`（`conversation_ref=777`、`before=null`、`visitor.phone=60123456789`）。
-   - 后：编号 777 的全删；C0 那 2 条按 `sender_id` / `recipient_id` 对上号码，也删。
-6. **改负责人**
-   - 前：C1 负责人 S1，`owner_set_at` 10:00:00.000。
+   - 操作：`messages_purged`（`conversation_ref=777`、`before=null`、`visitor.phone=+60 12-345 6789`）。
+   - 后：号码规范化成 `60123456789`；编号 777 的全删；C0 那 2 条按 `sender_id` / `recipient_id` 对上号码，也删。
+7. **改负责人**
+   - 前：C1 负责人 S1，`owner_set_at` 10:00:00.000；C1 是号码的落点。
    - 操作：经理在收件箱头部把 C1 转给 S2。
    - 后：同一事务：`assigned_to=S2`、`owner_set_at`=现在（例如 10:05:12.345）、发件箱一行（号码、S2、10:05:12.345）。10 秒内发出，Chatbot 回 200，删行。
-7. **同一毫秒改两次**
+8. **同一毫秒改两次**
    - 前：上一条的 `owner_set_at` 10:05:12.345。
    - 操作：同一毫秒内又改成 S3。
    - 后：`owner_set_at`=10:05:12.346（M-7），两行通知，Chatbot 无论先收到哪条，最后都是 S3。
-8. **通知发不出**
-   - 操作：Chatbot 宕机 30 小时。
-   - 后：退避重试；行满 24 小时记 ERROR、删行。顾客下一条消息的应答把负责人补上。
-9. **删联系人**
-   - 操作：管理员删 C1。
-   - 后：`deleted_at` 有值、`assigned_to` 仍是 S2、`owner_set_at` 前移；通知 `owner_ref: null`。顾客再来消息：新建 C1'，按路由指派，应答带新负责人。
-10. **签令牌**
+9. **同号码的另一个联系人**
+   - 前：C1（最早建，落点，负责人 S2）；C2 同号码、后建，负责人 S4，`owner_set_at` T0。
+   - 操作：经理把 C2 转给 S5。
+   - 后：C2 改了、时刻前移，但号码的落点是 C1，不写通知。
+   - 再操作：管理员删 C1（时刻 t1）。
+   - 后：同一事务里号码改落到 C2：`set_owner(C2, S5)` 把 C2 的时刻推到 t1 之后，通知（号码、S5、新时刻）；不发 `null`。之后事件的应答带 C2 的新时刻，Chatbot 照收。
+10. **通知发不出**
+    - 操作：Chatbot 宕机 30 小时。
+    - 后：退避重试；行满 24 小时记 ERROR、删行。顾客下一条消息的应答把负责人补上。
+11. **删联系人、没有同号码的**
+    - 操作：管理员删 C1。
+    - 后：`deleted_at` 有值、`assigned_to` 仍是原负责人、`owner_set_at` 前移到 max(现在, 旧值 + 1 毫秒)，不发 C1 原负责人的通知；号码落空，通知 `owner_ref: null`，时刻就是这个新时刻。顾客再来消息：新建 C1'，按路由指派，时刻是现在，应答带新负责人。
+12. **签令牌**
     - 操作：S2 在 C1 的会话里点「去回复」。
     - 后：新标签页打开 `<WORKBENCH_URL>/workbench/#crm=<令牌>`，令牌 `sub=S2`、`conv=501`、60 秒有效。S1 对 C1 调这个接口：403。
-11. **只读之后**
-    - 前：CR-12 至 CR-14 已上线。
+13. **只读之后**
+    - 前：CR-13 至 CR-15 已上线。
     - 操作：旧的前端缓存调 `POST /api/messages/whatsapp/send`。
     - 后：404；不调 Chatbot，不存消息。
 
@@ -396,31 +443,31 @@ CR-13、CR-14 删的测试文件多，`allowed_change_paths` 可能超过 12 个
 | Q1 | 邮件会话也改只读吗（M-1） | A 只改 WhatsApp，邮件照旧回复（含邮件的 AI 起草、回复框翻译）；B 邮件也改只读 | **A**：K-1 管的是经 Chatbot 收发的对话，邮件由 CRM 自己的 SMTP 发，与工作台无关；LINK 写「删 AI 起草回复」时没提邮件 |
 | Q2 | 只读收件箱里留不留「转派」（M-2） | A 留；B 去掉，只在联系人页改负责人 | **A**：改的是 CRM 负责人，L-3 本来就要它；去掉只会让销售多跳一页 |
 | Q3 | 补编号与按访客删的范围（M-3） | A 只动 Chatbot 推来的消息；B 照 LINK 字面，联系人名下所有没编号的 WhatsApp 消息 | **A**：B 会把 CRM 接 Chatbot 之前、经 CRM 自己号码收发的历史当成副本随 Chatbot 删掉（条数没有上 VPS 查） |
-| Q4 | 负责人通知的范围与放弃（M-5、M-6） | A 只在已有联系人改负责人与删除时发，24 小时后放弃；B 新建也发、一直重试 | **A**：Chatbot 那边的对话一定还会来事件，应答会补上；B 在导入时发几百条没用的通知，一直重试则堵发件箱 |
+| Q4 | 负责人通知的范围与放弃（M-5、M-6） | A 新建不发，24 小时后放弃；B 新建也发、一直重试 | **A**：Chatbot 那边的对话一定还会来事件，应答会补上；B 在导入时发几百条没用的通知，一直重试则堵发件箱 |
 | Q5 | 历史上「未确认送出」的客服消息（M-9） | A 只显示标记，不能重试；B 保留重试 | **A**：重试要调 `/internal/crm/send`，第 5 步之后这个接口就没了 |
 
 ## 十四、边缘情况
 
 - **Chatbot 版本比 CRM 新**：认不出的事件直接 `ignored`，里面的内容 CRM 没存（例如以后再加的事件类型）。所以 Chatbot 加新事件类型之前，CRM 要先上线对应的处理，与 L-12 同一个道理。
-- **已知类型的事件不合法**：仍 422、进 Chatbot 死信（第 1 阶段规则不变），只有 `messages_purged` 例外（Chatbot 一直重试）。
-- **`messages_purged` 一直被拒**：只会是 CRM 的 bug（格式之外的拒绝都是 5xx）；队列堵住、Chatbot 告警，修好 CRM 后自动恢复（LINK L-11 有意如此）。
-- **号码改了、号码冲突修正了**：Chatbot 按访客号码记负责人；CRM 改了联系人号码，或删掉重复的联系人让同号码改挂另一个联系人，Chatbot 那边要到这个访客下一个事件才拿到新负责人。不另发通知。
+- **已知类型的事件不合法**：消息必需的字段不合法仍 422、进 Chatbot 死信（第 1 阶段规则不变）；可选字段按 M-11 当作没有；`messages_purged` 按 3.4 收得最宽。
+- **`messages_purged` 一直被拒**：只可能是 CRM 的 bug；队列堵住、Chatbot 告警，修好 CRM 后自动恢复（LINK L-11 有意如此）。
+- **同一访客的号码与 BSUID 落到不同联系人**：两个身份各自按落点通知；同时带两者的事件按号码找，应答会把号码那边的负责人写到两个身份的对话行上，与按 BSUID 发的通知可能来回。罕见（第 1 阶段第八节第一条），不另处理。
 - **联系人删了又来**：旧联系人名下的副本仍按编号随 Chatbot 删；新联系人另有负责人。
 - **CRM 用户被停用**：CRM 里负责人不变，Chatbot 照旧把对话给他；他已经登录不了 CRM，签不出令牌；工作台账号要运营者停用（LINK L-9）。
 - **令牌被拦或过期**：弹窗被拦当场提示；60 秒内没打开、点了两次，工作台提示回 CRM 重新点（LINK 6.2）。
 - **`conv` 指向的对话这个人看不到**（负责人刚改了）：工作台停在列表（LINK 6.2 第 5 步）。
 - **`workbench_reply` 的回复人已不是 CRM 用户**：`sent_by` 存 id，显示「工作台」。
-- **同一秒的消息与 `before`**：留到下一次清理（3.4）。
-- **发件箱积压**：Chatbot 长时间不可用时一个联系人可能有多行；按时刻取舍，不会把旧的盖掉新的。
-- **第 4 步到第 4 项上线之间**：CRM 回复框发不出、提示失败（6.3）。
-- **CRM 时钟回拨**：`owner_set_at` 取「上次加 1 毫秒」兜底，对同一个联系人不会倒退；不同联系人之间无所谓。
+- **同一秒的消息与 `before`**：留到下一次清理；旧消息因四舍五入最多晚一秒，同样留到下一次（3.4）。
+- **发件箱积压**：Chatbot 长时间不可用时一个身份可能有多行；按时刻取舍，不会把旧的盖掉新的。
+- **第 4 步到第 4 项前端上线之间**：CRM 回复框发不出、提示失败（6.3）。
+- **CRM 时钟回拨**：`owner_set_at` 取「旧值加 1 毫秒」兜底，同一个联系人不会倒退；落点换到另一个联系人时，新落点的时刻取「现在」，回拨超过两次操作的间隔才会比旧落点的时刻早（同一台主机，不另处理）。
 
 ## 十五、对已批准文档的改动
 
 | 文件 | 改动 |
 |---|---|
-| [chatbot-events.md](chatbot-events.md) | 文件头加一行指向本文；新加第十节：返回表里「请求体不合法 422」不再包括认不出的类型；新增事件类型与 `conversation_ref`；应答加负责人。第一至九节原文不动 |
-| [chatbot-replies.md](chatbot-replies.md) | 文件头加一行；新加第十五节：发送、重试、交还、24 小时窗口（第一、三、五、六节与相关的 R1 至 R3、R6、R8，第十一节例 1 至 5、7 至 9）在第 4 项上线后作废；第七节已完成；第八、九节仍有效（`sent_by` 改由 `workbench_reply` 写） |
-| [chatbot-phase3.md](chatbot-phase3.md) | 文件头加一行；新加第十六节：第 1 项实时刷新保留（第 5 项后监听列去掉认领两列）；第 2 项认领作废、转派保留；第 3 项模板作废（三列留作历史）；第 4 项媒体出站作废、入站未登记且需另写设计 |
+| [chatbot-events.md](chatbot-events.md) | 文件头加一行指向本文；新加第十节：认不出的类型回 `ignored`；新增事件类型、`conversation_ref`、宽松字段；应答加负责人、`duplicate` 再找联系人；表结构加两个编号列与两种来源；`agent_reply` 到第 5 项删。第一至九节原文不动 |
+| [chatbot-replies.md](chatbot-replies.md) | 文件头加一行；新加第十五节：发送、重试、交还、24 小时窗口相关的节与条在第 4 项上线后作废，`agent_reply` 到第 5 项作废；第七节已完成；第八、九节仍有效（`sent_by` 改由 `workbench_reply` 写） |
+| [chatbot-phase3.md](chatbot-phase3.md) | 文件头加一行；新加第十六节：第 1 项实时刷新保留；第 2 项认领作废、转派保留；第 3 项模板作废（三列留作历史）；第 4 项媒体出站作废、入站未登记且需另写设计；对应的例子、边缘情况与第十四、十五节补充一并交代 |
 
 其他仓库：hub `DECISIONS.md` 的 E-21、J-04 由另一会话按 LINK 改写，不在本 PR。
