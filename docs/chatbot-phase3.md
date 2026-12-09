@@ -8,6 +8,7 @@
 > 依据（2026-10-30 只读核对，**都没有运行**）：本仓库 master `a3f897d`；`ai_chatbot_demo` master 的 `backend/app/` 与 `tasks/todo.md` 批次 08–10。
 > 实施顺序（Kelvin 2026-10-30 认可）：先做只涉及 CRM 的 1、2，不等 chatbot；3、4 两边一起推。
 > 第 3 项（窗口外模板消息）Kelvin 2026-10-30 审阅时确认保留（原话「保留」）。
+> **第 4 阶段修订（待批准）**：回复归 Chatbot 工作台、CRM 收件箱的 WhatsApp 会话改只读，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件四项各自的去留集中在第十六节，第一至十五节原文不动。
 
 ## 一、第 3 阶段做到什么
 
@@ -495,3 +496,16 @@ chatbot **不缓存、不落盘**。Meta 对入站媒体可取回多久没有核
     - 「访客回复过」= 有一条 WhatsApp 入站消息的时间**严格晚于**最新那条模板消息的创建时间，同一秒算没回复。入站时间来自 chatbot（与 CRM 时钟相差最多 300 秒），
       偏差能放过第二条模板的情形只在访客刚来过消息、窗口开着时出现，那时前端不给发模板的入口，接受。
     - 白名单项只有正文里 `{{n}}` 的序号集合恰好是 1 到参数个数时才算合规，否则丢弃并打 WARNING；这样渲染后不会留下未替换的占位。
+
+## 十六、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 待批准）
+
+依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准）：工作台是唯一的回复界面（K-1），CRM 只留对话的只读副本（K-2）。
+
+| 项 | 之后 |
+|---|---|
+| 1 实时刷新（5.1） | 保留。第 5 项清理时推送钩子的监听列去掉认领两列（chatbot-workbench.md 第七节）；工作台与手机 App 的回复照样写消息、照样推送 |
+| 2 认领与转派（5.2） | 认领、释放、接手、409 `CLAIMED`、列表小标在第 4 项上线后作废；认领两列在第 5 项先取消映射、再删列。**转派保留**（改的是 CRM 负责人，变更经 `owner_service.set_owner` 通知 Chatbot，chatbot-workbench.md 4.2、M-2） |
+| 3 窗口外模板（5.3） | 读白名单、发模板、模板重试、模板弹窗在第 4 项上线后作废；`template_name`、`template_language`、`template_params` 三列保留（历史消息要用，工作台的模板回复也写前两列）。Chatbot 的 `CRM_TEMPLATES` 与 `/internal/crm/templates` 由 Chatbot 在 CRM 第 4 项之后删 |
+| 4 媒体（5.4） | 出站（客服发图片与 PDF）作废，从未登记。入站（访客发来的图片、文件、语音在 CRM 里看）也从未登记：要做另写设计，并按副本与删除规则（chatbot-workbench.md 3.4）核对附件怎么随 Chatbot 删 |
+| 第六、七节对契约的增补 | `send-template`、`send-media`、`media`、`templates` 四个接口 CRM 不再调用；`customer_message` 的 `media` 字段 CRM 照旧忽略 |
+| 第八节 CRM 的处理规则（发送类校验顺序） | 第 4 项上线后作废 |
