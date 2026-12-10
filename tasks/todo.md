@@ -24,6 +24,23 @@
 
 ---
 
+## CRM-TASK-020 删除联系人表的 is_gateway 列（2026-12-10）
+
+### 做了什么
+
+- 新迁移 `backend/alembic/versions/022_drop_contact_is_gateway.py`（`down_revision` 为 021）：upgrade 先删索引 `idx_contacts_is_gateway`（SQLite 不能删带索引的列），再删 `contacts.is_gateway`；downgrade 重建该列（布尔、非空、数据库默认 false）与索引，原来为真的值不还原，写在 docstring。没有改模型、服务、接口与前端（CRM-TASK-019 已取消映射）。
+- 新测试 `backend/tests/test_migration_022.py`：迁移号与 `down_revision`；在内存 SQLite 的最小 `contacts` 表（id、is_gateway 与索引，一真一假两行）上执行 upgrade 再 downgrade，断言列与索引先消失、行还在，回来后列为布尔非空带默认值、索引在、全部为 false，新插入的行取默认值；用 MySQL 方言离线生成的语句里先删索引再删列、回退时先加列再建索引。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-105 AI 功能读消息时把工作台与手机回复记作客服（2026-12-10）
 
 ### 做了什么
