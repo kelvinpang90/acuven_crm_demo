@@ -9,7 +9,6 @@ usual `ok()` wrapper: the chatbot reads only the top-level `result`.
 
 import hashlib
 import hmac
-import json
 import logging
 import re
 import time
@@ -18,6 +17,7 @@ from typing import Annotated, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
+from pydantic_core import from_json
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -113,9 +113,10 @@ def _validation_fields(exc: ValidationError) -> dict:
 
 
 def _parse_object(raw_body: bytes) -> Optional[dict]:
-    """The body as a JSON object, or None when it is not one."""
+    """The body as a JSON object, or None when it is not one. pydantic's parser,
+    as before: a lone surrogate, a BOM or deep nesting stays a 422."""
     try:
-        data = json.loads(raw_body)
+        data = from_json(raw_body)
     except ValueError:
         return None
     return data if isinstance(data, dict) else None

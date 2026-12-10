@@ -140,6 +140,23 @@ async def test_non_object_or_no_string_type_is_still_422(client, async_session_m
     await _unchanged(async_session_maker)
 
 
+@pytest.mark.parametrize(
+    "raw",
+    [
+        b'{"type": "foo_bar", "note": "\\ud800"}',
+        b"\xef\xbb\xbf" + _encode({"type": "foo_bar"}),
+        b'{"type": "foo_bar", "x": ' + b"[" * 3000 + b"]" * 3000 + b"}",
+    ],
+    ids=["lone_surrogate", "bom", "deep_nesting"],
+)
+async def test_bodies_the_json_parser_rejects_are_still_422(client, async_session_maker, raw):
+    """AC1: bodies that were 422 before (pydantic's JSON parser) stay 422, not a 500."""
+    await _seed(async_session_maker)
+    resp = await _post(client, raw)
+    assert resp.status_code == 422
+    await _unchanged(async_session_maker)
+
+
 # --- AC2: conversation_ref ---
 
 
@@ -408,6 +425,16 @@ async def test_reply_duplicate_and_no_triage(client, async_session_maker, monkey
     assert first.json() == {"result": "stored"}
     assert again.json() == {"result": "duplicate"}
     queued.assert_not_awaited()
+
+
+@pytest.mark.parametrize("event_type", ["workbench_reply", "phone_reply"])
+async def test_reply_bot_id_is_not_passed(client, monkeypatch, event_type):
+    """AC3: a valid bot_id on a reply is accepted but not handed to the service."""
+    mocked = AsyncMock(return_value="stored")
+    monkeypatch.setattr(chatbot_event_service, "process_event", mocked)
+    resp = await _post(client, _reply(event_type, bot_id="bot-1"))
+    assert resp.json() == {"result": "stored"}
+    assert mocked.await_args.kwargs["bot_id"] is None
 
 
 async def test_reply_keys_on_other_types_are_ignored(client, monkeypatch, caplog):
