@@ -340,7 +340,9 @@ async def test_phone_reply_without_user_and_bsuid_only_visitor(async_session_mak
     assert message.author_kind == "phone"
     assert message.sent_by is None
     assert message.recipient_id == BSUID
+    assert message.sender_id == "ai_chatbot_demo"
     assert message.direction == "outbound"
+    assert message.is_read is True
     assert (await _contact(async_session_maker, message.contact_id)).whatsapp_bsuid == BSUID
 
 

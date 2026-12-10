@@ -72,10 +72,12 @@ async def purge_messages(
     if not rows:
         return IGNORED
 
+    # The ids are already known, so the session needs no extra lookup to sync; the
+    # caller's request session holds no loaded messages or triage rows.
     await db.execute(
         delete(Message)
         .where(Message.id.in_([row.id for row in rows]))
-        .execution_options(synchronize_session="fetch")
+        .execution_options(synchronize_session=False)
     )
 
     # Step 3: intent and urgency come from the latest messages; with some of them
@@ -85,7 +87,7 @@ async def purge_messages(
         await db.execute(
             delete(ConversationTriage)
             .where(ConversationTriage.contact_id.in_(contact_ids))
-            .execution_options(synchronize_session="fetch")
+            .execution_options(synchronize_session=False)
         )
 
     await db.flush()

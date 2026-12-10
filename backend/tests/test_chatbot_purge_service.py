@@ -133,6 +133,37 @@ async def test_purge_copies_without_ref_by_visitor(async_session_maker):
     assert await _count(async_session_maker, Contact) == 2
 
 
+async def test_unnormalizable_phone_falls_back_to_bsuid(async_session_maker):
+    """AC5: a number that can't be normalized counts as none; the BSUID still finds the
+    visitor's ref-less copies, and a copy stored under the raw text is not matched."""
+    t = datetime(2026, 10, 20, 9, 0, 0)
+    await _seed(
+        async_session_maker,
+        _msg("m-bsuid", t, visitor=BSUID),
+        _msg("m-raw", t, visitor="not a number"),
+    )
+    result = await _purge(
+        async_session_maker, conversation_ref=None, phone="not a number", bsuid=BSUID
+    )
+    assert result == "stored"
+    assert await _message_ids(async_session_maker) == {"m-raw"}
+
+
+async def test_ref_step_reaches_soft_deleted_contacts(async_session_maker):
+    """AC5: step 1 ignores whether the contact is deleted; its triage goes too."""
+    t = datetime(2026, 10, 20, 9, 0, 0)
+    await _seed(
+        async_session_maker,
+        Contact(id="c0", name="C0", phone=PHONE, deleted_at=t),
+        _msg("m-deleted-contact", t, contact_id="c0", conversation_ref="501"),
+        _triage("c0"),
+    )
+    assert await _purge(async_session_maker, conversation_ref="501") == "stored"
+    assert await _message_ids(async_session_maker) == set()
+    assert await _triaged(async_session_maker) == set()
+    assert await _count(async_session_maker, Contact) == 1
+
+
 async def test_purge_by_bsuid(async_session_maker):
     """AC5: a BSUID-only visitor's ref-less copies are found by the BSUID."""
     t = datetime(2026, 10, 20, 9, 0, 0)
