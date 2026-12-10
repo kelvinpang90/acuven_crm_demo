@@ -1,4 +1,5 @@
-"""Conversation events pushed by ai_chatbot_demo (docs/chatbot-events.md section 4).
+"""Conversation events pushed by ai_chatbot_demo (docs/chatbot-events.md section 4,
+docs/chatbot-workbench.md 3.1 to 3.4).
 
 Reachable only on the shared Docker network; nginx forwards nothing under
 /internal/. The signature is checked against the raw body before the body is
@@ -8,6 +9,7 @@ usual `ok()` wrapper: the chatbot reads only the top-level `result`.
 
 import hashlib
 import hmac
+import json
 import logging
 import re
 import time
@@ -22,8 +24,18 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.database import get_db
 from app.models.message import Message
-from app.schemas.chatbot_event import ChatbotEvent
-from app.services import ai_api_client, chatbot_event_service, message_triage_service
+from app.schemas.chatbot_event import (
+    KNOWN_EVENT_TYPES,
+    MESSAGES_PURGED,
+    ChatbotEvent,
+    MessagesPurgedEvent,
+)
+from app.services import (
+    ai_api_client,
+    chatbot_event_service,
+    chatbot_purge_service,
+    message_triage_service,
+)
 from app.utils.response import fail
 
 router = APIRouter()
@@ -91,6 +103,24 @@ async def _queue_triage(
         logger.exception("triage not queued for external_id %s", wa_message_id)
 
 
+def _invalid_event(fields: dict):
+    logger.warning("chatbot event rejected: %s", sorted(fields))
+    return fail("Invalid event body", code="INVALID_EVENT", fields=fields, status_code=422)
+
+
+def _validation_fields(exc: ValidationError) -> dict:
+    return {".".join(str(p) for p in e["loc"]) or "body": e["msg"] for e in exc.errors()}
+
+
+def _parse_object(raw_body: bytes) -> Optional[dict]:
+    """The body as a JSON object, or None when it is not one."""
+    try:
+        data = json.loads(raw_body)
+    except ValueError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 @router.post("/events")
 async def chatbot_event(
     request: Request,
@@ -109,13 +139,35 @@ async def chatbot_event(
     if not signature_ok(x_acuven_timestamp, x_acuven_signature, raw_body, secrets):
         return fail("Invalid signature or timestamp", code="UNAUTHORIZED", status_code=401)
 
+    data = _parse_object(raw_body)
+    if data is None:
+        return _invalid_event({"body": "must be a JSON object"})
+    event_type = data.get("type")
+    if not isinstance(event_type, str):
+        return _invalid_event({"type": "must be a string"})
+    event_id = data.get("event_id") if isinstance(data.get("event_id"), str) else None
+
+    # 3.1: a type this version does not know is answered, not dead-lettered.
+    if event_type not in KNOWN_EVENT_TYPES:
+        logger.info("chatbot event %s type=%r ignored: unknown type", event_id, event_type)
+        return JSONResponse({"result": chatbot_event_service.IGNORED})
+
+    if event_type == MESSAGES_PURGED:
+        try:
+            purge = MessagesPurgedEvent.model_validate(data)
+        except ValidationError as exc:
+            return _invalid_event(_validation_fields(exc))
+        kwargs = purge.service_kwargs()
+        kwargs["before"] = chatbot_event_service.to_naive_utc(kwargs["before"])
+        result = await chatbot_purge_service.purge_messages(db, **kwargs)
+        await db.commit()
+        logger.info("chatbot event %s type=%s result=%s", event_id, event_type, result)
+        return JSONResponse({"result": result})
+
     try:
-        event = ChatbotEvent.model_validate_json(raw_body)
+        event = ChatbotEvent.model_validate(data)
     except ValidationError as exc:
-        errors = exc.errors()
-        fields = {".".join(str(p) for p in e["loc"]) or "body": e["msg"] for e in errors}
-        logger.warning("chatbot event rejected: %s", sorted(fields))
-        return fail("Invalid event body", code="INVALID_EVENT", fields=fields, status_code=422)
+        return _invalid_event(_validation_fields(exc))
 
     if event.type == "agent_reply":
         result = await chatbot_event_service.store_agent_reply(
@@ -123,6 +175,7 @@ async def chatbot_event(
             crm_message_id=event.crm_message_id,
             wa_message_id=event.message.wa_message_id,
             body=event.message.body,
+            conversation_ref=event.conversation_ref,
         )
     else:
         result = await chatbot_event_service.process_event(db, **event.service_kwargs())

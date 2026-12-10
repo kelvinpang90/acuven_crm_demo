@@ -27,6 +27,24 @@
 
 ---
 
+## CRM-TASK-103 事件接口认不出的类型回忽略，接收对话编号、工作台与手机回复和删除事件（2026-12-10）
+
+### 做了什么
+
+- `backend/app/routers/internal_chatbot.py`：验签照旧在前；之后先把请求体读成 JSON 对象，不是对象或没有字符串 `type` 时 422 `INVALID_EVENT`；`type` 不在九种里时回 200 `ignored`、记一条 INFO（`event_id` 是字符串才记）、不校验其余字段、不调用服务；`messages_purged` 用新的宽松模型校验，`before` 转成 naive UTC 后交给 `chatbot_purge_service.purge_messages`，提交后只回 `result`；其余八种照旧校验，`agent_reply` 把编号传给 `store_agent_reply`。意图标注照旧只给存下来的 `customer_message` 排队。
+- `backend/app/schemas/chatbot_event.py`：事件类型加 `workbench_reply`、`phone_reply`（消息与必需字段同 `customer_message`）；新增三个可选键 `conversation_ref`、`template`、`crm_user_ref`，在事件其余部分校验通过后按 M-11 宽松处理（缺省或 null 当作没有、不记日志；有值但不合规当作没有、记 WARNING，不记取值本身）；编号只对消息类事件、`handover_changed` 与 `agent_reply` 检查并传给服务，模板与 `crm_user_ref` 只对两种回复；新模型 `MessagesPurgedEvent`：必须有 `conversation_ref` 与 `before` 键，`before` 为 null 或 ISO 字符串（数字 422），`visitor` 不是对象、`phone`/`bsuid` 不是字符串都当作没有，其余键不校验。
+- 测试：新文件 `backend/tests/test_chatbot_events_api_phase4.py`（认不出的类型、编号各种取值与传给哪些服务、两种回复的模板与 `crm_user_ref`、经消息接口读出 `author_kind` 与 `sent_by_name`、删除事件第 3.4 节表格逐项与 422 的几种、意图标注只排顾客消息），每条测试写明守住的验收标准；`test_chatbot_events_api.py` 原「未知 type 为 422」的用例改为 200 `ignored` 且不改数据，422 表加 `type` 为数字与 null 两例；`test_chatbot_reply_api.py` 只把断言 `store_agent_reply` 参数的那一处多带 `conversation_ref=None`。
+
+### 偏离了什么
+
+- 请求体不是 JSON 对象或没有字符串 `type` 时，422 的外壳不变，但 `fields` 的内容由 pydantic 的逐项错误改为一句固定说明（`body` 或 `type`）。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-102 事件存对话编号并补旧消息，存工作台与手机回复，按删除事件清掉副本（2026-12-10）
 
 ### 做了什么
