@@ -289,6 +289,12 @@ export default function ConversationView({ contactId, contactName, channel, now,
         ? t('authorAgentWithName', { name: message.sent_by_name })
         : t('authorAgent');
     }
+    if (message.author_kind === 'workbench') {
+      return message.sent_by_name
+        ? t('authorWorkbenchWithName', { name: message.sent_by_name })
+        : t('authorWorkbench');
+    }
+    if (message.author_kind === 'phone') return t('authorPhone');
     if (message.author_kind === 'console') return t('authorConsole');
     if (message.author_kind !== 'ai') return null;
     if (!message.bot_id) return t('authorAi');
@@ -545,7 +551,7 @@ export default function ConversationView({ contactId, contactName, channel, now,
               )}
               <div className="flex flex-wrap items-center justify-end gap-x-2 text-[10px] text-text-muted mt-1">
                 {authorLabel(msg) && <span>{authorLabel(msg)}</span>}
-                {msg.author_kind === 'agent' && msg.template_name && <span>{t('templateLabel', { name: msg.template_name })}</span>}
+                {(msg.author_kind === 'agent' || msg.author_kind === 'workbench' || msg.author_kind === 'phone') && msg.template_name && <span>{t('templateLabel', { name: msg.template_name })}</span>}
                 {deliveryLabel(msg) && <span>{deliveryLabel(msg)}</span>}
                 <span>{dayjs(msg.created_at).format('HH:mm')}</span>
               </div>
