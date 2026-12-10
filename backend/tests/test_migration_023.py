@@ -176,7 +176,9 @@ def test_mysql_statements_use_datetime_3():
     assert "ADD COLUMN owner_set_at DATETIME(3) NOT NULL" not in upgrade
     assert "owner_set_at DATETIME(3) NOT NULL" in upgrade
     (update,) = [line for line in upgrade.splitlines() if line.startswith("UPDATE contacts")]
-    assert update.startswith("UPDATE contacts SET owner_set_at = '")
+    # Offline mode without literal_binds renders the :now parameter as the MySQL
+    # placeholder; the moment itself is checked by the SQLite upgrade test.
+    assert update.startswith("UPDATE contacts SET owner_set_at =")
     assert "WHERE" not in update
     assert f"CREATE INDEX {_INDEX} ON {_OUTBOX} (next_attempt_at)" in upgrade
     assert "FOREIGN KEY" not in upgrade
