@@ -2,6 +2,7 @@ from app.database import Base
 from app.models.activity import Activity
 from app.models.ai_request import AiRequest
 from app.models.autocount_document import AutocountDocument
+from app.models.chatbot_owner_outbox import ChatbotOwnerOutbox
 from app.models.contact import Contact
 from app.models.conversation_triage import ConversationTriage
 from app.models.deal import Deal
@@ -29,4 +30,5 @@ __all__ = [
     "ProjectStepHistory",
     "AutocountDocument",
     "ConversationTriage",
+    "ChatbotOwnerOutbox",
 ]

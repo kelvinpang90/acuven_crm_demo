@@ -31,6 +31,30 @@
 
 ---
 
+## CRM-TASK-106 联系人加负责人设定时刻，新建负责人通知发件箱表（2026-12-10）
+
+### 做了什么
+
+- 新迁移 `backend/alembic/versions/023_add_owner_set_at_and_owner_outbox.py`（`down_revision` 为 022），按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 4.1、4.4 节、第八节与第十七节第 3 条：
+  `contacts` 加 `owner_set_at`（MySQL 上 `DATETIME(3)`、其他方言普通时间类型，可空），随后一条不带条件的 `UPDATE` 把所有联系人（含已软删除的）填成迁移时在 Python 里取的 UTC 现在（截到毫秒，作为参数传入）；
+  新建 `chatbot_owner_outbox`（自增主键 `id`、`contact_id`、`phone`、`bsuid`、`owner_ref`、毫秒的 `owner_set_at`、数据库默认 0 的 `attempts`、`next_attempt_at` 与索引 `idx_owner_outbox_next_attempt`、`last_error`、`created_at`），不加外键。
+  downgrade 删索引、删表、删列，docstring 写明会丢失设定时刻与未发的通知。
+- 模型：`Contact` 映射 `owner_set_at`，注释写明只由 `owner_service.set_owner` 与负责人一起写、随负责人发给 Chatbot、不返回给接口；新模型 `ChatbotOwnerOutbox`（`backend/app/models/chatbot_owner_outbox.py`），在 `models/__init__.py` 导入并列入 `__all__`。
+  `contact_service._contact_to_dict` 逐键写出，本来就不带新列，没有改。
+- `test_contact_model_unmapped.py` 的期望列集合只加 `owner_set_at`。
+- 新测试 `backend/tests/test_migration_023.py`：迁移号与 `down_revision`；在内存 SQLite 的最小 `contacts` 表（一行正常、一行已软删除）上执行 upgrade 再 downgrade，断言列、表、索引先有后无，回填后两行是同一个时刻、毫秒以下为 0、落在执行前后之间，`attempts` 取数据库默认 0；
+  MySQL 方言离线生成的语句含 `DATETIME(3)`、一条不带条件的回填、索引、没有外键；docstring 写明丢失的内容；按模型建表后反射与迁移结果比较列名、类型、可空、默认值与索引；模型存取毫秒时刻与发件箱行；联系人字典不含 `owner_set_at`。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## 登记 CRM-TASK-106 至 113：第 4 阶段第 2 项「负责人」与第 3 项「进入工作台」（2026-12-10）
 
 ### 做了什么

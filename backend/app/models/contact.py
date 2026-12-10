@@ -12,6 +12,7 @@ from sqlalchemy import (
     Text,
     false,
 )
+from sqlalchemy.dialects import mysql
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -53,6 +54,13 @@ class Contact(Base):
     # A claim is valid only while reply_claimed_until is in the future.
     reply_claimed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     reply_claimed_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # When assigned_to was last set, naive UTC to the millisecond (DATETIME(3)
+    # on MySQL). Written only by owner_service.set_owner, together with
+    # assigned_to; sent with the owner to the chatbot, which keeps only the
+    # newest (docs/chatbot-workbench.md 4.1, 4.2). Not returned by the API.
+    owner_set_at: Mapped[datetime | None] = mapped_column(
+        DateTime().with_variant(mysql.DATETIME(fsp=3), "mysql"), nullable=True
+    )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(

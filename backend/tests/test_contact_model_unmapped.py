@@ -33,6 +33,7 @@ EXPECTED_COLUMNS = {
     "wa_conversation_ref",
     "reply_claimed_by",
     "reply_claimed_until",
+    "owner_set_at",
     "deleted_at",
     "created_at",
     "updated_at",
