@@ -25,6 +25,24 @@
 
 ---
 
+## CRM-TASK-105 AI 功能读消息时把工作台与手机回复记作客服（2026-12-10）
+
+### 做了什么
+
+- `backend/app/services/ai_assist_service.py`：新函数 `prompt_author_kind` 与对照表，`workbench`、`phone` 记作 `agent`，其余取值原样，为空时仍按方向推断（入站为 `customer`、出站为 `agent`）；会话简报的消息组装改用它（从聊天生成跟进草稿复用这段组装，随之生效）。判断未确认送出的客服消息仍看存下的 `author_kind`，没有改。
+- `contact_summary_service.py`、`contact_extract_service.py`、`deal_next_step_service.py`、`message_triage_service.py`：组装消息的 `author_kind` 改为从 `ai_assist_service` 引入同一个函数，不各写一份；提示词、截断长度、条数、时间范围与其他字段都没动。
+- 新测试 `backend/tests/test_ai_author_kind.py`：函数本身对八种取值；五处各一例（简报、信息提取、意图标注直接组装，客户摘要与商机下一步经各自的快照函数读库），`workbench`、`phone` 为 `agent`，其余与改前相同；未确认送出只对 `agent`；其余四个服务用的是同一个函数。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-104 收件箱显示工作台回复与手机回复的来源（2026-12-10）
 
 ### 做了什么
