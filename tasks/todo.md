@@ -29,6 +29,83 @@
 
 ---
 
+## 登记 CRM-TASK-101 至 105：第 4 阶段第 1 项「收事件」（2026-12-10）
+
+### 做了什么
+
+- `.platform/tasks.yaml` 登记五项，都是 `ready`，对应 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第十一节草案 CR-1 至 CR-5：
+  101 数据库（迁移 021：消息对话编号与索引、`author_kind` 加 `workbench` 与 `phone`、联系人最近的对话编号）、102 业务规则（存编号与补旧消息、两种新来源的存法、`created_at` 截到秒、新的删除服务，依赖 101）、
+  103 接口（认不出的类型回 `ignored`、宽松的编号与可选字段、两种回复与 `messages_purged`，依赖 102）、104 前端（收件箱显示两种来源，依赖 103）、105 业务规则（AI 把两种来源记作 `agent`，依赖 101）。
+- CRM-TASK-020（删 `is_gateway` 列）的迁移号再顺延为 022，`down_revision` 改为 021，依赖由 096 改为 101；范围不变。
+- 设计加第十六节：登记时写死的 10 条细节（迁移号对调、降级把两种来源改成 `agent`、分层、编号写在哪、截到秒的范围、`messages_purged` 什么时候 422、接口细节、消息接口不用改、AI 共用对照、由人工会话实现）。
+- planning-v1：五项放「后续计划」，排在 CRM-TASK-020 之前。OpenClaw 对 `crm_os` 已暂停（2026-12-09），由人工会话实现，不进「当前计划」。
+- 第 2 至 5 项（CR-6 至 CR-18）这次不登记：第 2、3 项等第 1 项上线、Chatbot 开始带编号后再登记；第 4、5 项要等 LINK 第 9 节第 4 步真机验收。
+
+### 设计闸门与预审
+
+- 设计闸门：`docs/chatbot-workbench.md`（kelvinpang90/acuven_crm_demo#288，Kelvin 2026-12-10 批准，原话「批准，都按建议」）；第十六节是登记时的补充，请 Kelvin 在本登记 PR 上批准。
+  101（改表结构）、102（存与删顾客、销售的对话正文）、103（收这些数据的接口）适用；104 只展示已有字段、105 不改发给模型的数据范围，不适用，仍引用同一 PR。
+- `contract_check`（对登记分支的干净克隆）：ready to register，五项都没有拆分 WARN；planning-v1 `ok, next: no next task`（「当前计划」为空）。WARN 只有原有的四条，与本次无关。
+- 预审（`docs/chatbot-workbench.md`，对登记分支的干净克隆）：
+  - 101 第 1 轮 `NOT_READY`：`SCOPE_GAP` `test_contact_model_unmapped.py` 写死了联系人模型的列集合，加进路径并写明只加一列；同时自查到 `test_migration_012.py` 写死了 `author_kind` 的四个取值，一并加进路径。
+    第 2 轮 `NOT_READY`：`DESIGN_DEFECT` 012 的测试逐列比较 SQLite 形状，枚举加宽后长度不同，「只改取值那一行」过不了；改为该循环跳过 `author_kind`、由 021 的测试比较加宽后的形状。第 3 轮 `READY`、没有发现。
+  - 102 第 1 轮 `READY`，1 条 `UNDECIDED`（`phone_reply` 带模板存不存）：按设计第 3.3 节「同形，带了也照收」写死为存，写进验收标准与第十六节第 7 条。
+  - 103 第 1 轮 `READY`，3 条 `UNDECIDED`：WARNING 只在有值但不合规时记、`messages_purged` 的 `visitor` 不是对象当作没有、`bot_id` 照现有模型校验且不存；写进验收标准与第十六节第 7 条。只补细节，没有再跑第 2 轮。
+  - 它调模型、不是确定性的，READY 不保证没有缺陷。
+
+```text
+=== 第 1 轮 CRM-TASK-101:
+PRECHECK_FINDING: SCOPE_GAP backend/tests/test_contact_model_unmapped.py :: This test asserts the Contact model's exact column set, so adding wa_conversation_ref breaks it and the required backend check fails, but this file is not in allowed_change_paths.
+session verdict: NOT_READY
+PRECHECK_RESULT: NOT_READY
+用量：Claude 会话 1 次，共 27.4 万 token（其中缓存读取 22.8 万），折合 API 价约 $0.45；周额度读数 20%。
+退出码 1
+=== 第 1 轮 CRM-TASK-102:
+PRECHECK_FINDING: UNDECIDED 3.3 :: The design table shows no template columns for phone_reply, but the acceptance criteria store template_name/template_language for both new types when both are given; it is unclear whether phone_reply stores the template.
+session verdict: READY
+PRECHECK_RESULT: READY
+用量：Claude 会话 1 次，共 31.7 万 token（其中缓存读取 26.8 万），折合 API 价约 $0.51；周额度读数 20%。
+退出码 0
+=== 第 1 轮 CRM-TASK-103:
+PRECHECK_FINDING: UNDECIDED 3.3 :: Whether a null or absent crm_user_ref or template logs a WARNING is not stated, and design 3.3 treats null crm_user_ref as the normal case, so a literal reading warns on almost every phone_reply.
+PRECHECK_FINDING: UNDECIDED 3.4 :: For messages_purged, a visitor that is present but not an object (string, number, list) is neither allowed nor listed as a 422 case.
+PRECHECK_FINDING: UNDECIDED backend/app/schemas/chatbot_event.py :: The criteria say to ignore bot_id for workbench_reply and phone_reply, but the shared model enforces max_length 50, so whether an over-long bot_id is still a 422 is undecided.
+session verdict: READY
+PRECHECK_RESULT: READY
+用量：Claude 会话 1 次，共 41.4 万 token（其中缓存读取 36.3 万），折合 API 价约 $0.56；周额度读数 20%。
+退出码 0
+=== 第 2 轮 CRM-TASK-101:
+PRECHECK_FINDING: DESIGN_DEFECT backend/tests/test_migration_012.py :: test_model_matches_migration compares SQLite column shapes including author_kind; six values make the model VARCHAR(9) vs 012's VARCHAR(7), so "only change the enum-values line, leave other assertions" cannot pass CI.
+session verdict: NOT_READY
+PRECHECK_RESULT: NOT_READY
+用量：Claude 会话 1 次，共 23.3 万 token（其中缓存读取 18.7 万），折合 API 价约 $0.45；周额度读数 20%。
+退出码 1
+=== 第 3 轮 CRM-TASK-101:
+(no findings)
+session verdict: READY
+PRECHECK_RESULT: READY
+用量：Claude 会话 1 次，共 27.8 万 token（其中缓存读取 23 万），折合 API 价约 $0.47；周额度读数 20%。
+退出码 0
+```
+- 104 预审：不适用。纯前端，只展示已有字段，没有设计闸门，5 个路径，没有拆分 WARN。
+- 105 预审：不适用。五处组装各改一个取值，不改发给模型的数据范围，没有设计闸门，7 个路径，没有拆分 WARN。
+
+### 独立冷审
+
+另起一个审查代理冷审本登记（只给文件与规则，不给结论），审的是第 2 轮预审改完之后的版本，结论「修后可送」。逐条处理：
+
+| # | 任务 | 严重度 | 发现 | 处理 |
+|---|---|---|---|---|
+| 1 | 103 | 会出错 | `test_chatbot_reply_api.py` 断言 `store_agent_reply` 的调用参数一个不多，传 `conversation_ref` 后失败，文件不在路径里 | 加进路径；验收标准写明只把那一处断言改成多带 `conversation_ref=None` |
+| 2 | 登记 PR | 不明确 | 注释指向的「登记 CRM-TASK-101 至 105」记录段不存在 | 本节即是，含预审完整输出 |
+| 3 | 105 | 小问题 | 跟进草稿直接复用 `_snapshot_message`，改映射会一并生效，与「只改五处」的字面不符 | 目的里写明一并生效、不算偏离 |
+| 4 | 103 | 小问题 | `messages_purged` 编号不合规记不记 WARNING；`before` 为数字时 pydantic 会当 Unix 时间 | 写明记 WARNING；数字 422，与现有时间字段一致 |
+| 5 | 设计 | 小问题 | 023 不变则其 `down_revision` 是 022，CR-6 要依赖 CRM-TASK-020 | 第十六节第 1 条补上 |
+
+审查者核对过、没有问题的：101 的两处旧测试改动正好够用、其他模型测试不受影响、MySQL 离线生成可做；102 直接调服务的测试都用关键字参数、现有 `occurred_at` 都是整秒；103 原 422 用例与未签名 401 用例的位置；消息接口确实不用改；104 前端用到 `author_kind` 的只有两个文件；设计第三节、M-11、M-12、例 1 至 6 都有任务；依赖与迁移号链；格式规则。
+
+---
+
 ## 第 4 阶段设计：收件箱只读、回复归工作台（2026-12-10，同日 Kelvin 批准）
 
 设计：[docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 0.2。依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准，kelvinpang90/acuven_chatbot#41），它第 8 节要求 CRM 登记任务前先修订本仓库的对接设计。
