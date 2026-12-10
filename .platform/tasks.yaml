@@ -3083,7 +3083,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 3.3 节，收件箱会话里给 author_kind 为 workbench 与 phone 的消息标明来源：工作台加回复人名字、手机 App。
       只改前端：不改后端、不加页面或路由，不改发送、重试与认领的显示。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-103
     acceptance_criteria:
