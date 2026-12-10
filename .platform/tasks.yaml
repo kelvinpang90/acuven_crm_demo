@@ -3135,3 +3135,258 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  # 以下八个是第 4 阶段的第 2 项「负责人」（106 至 110）与第 3 项「进入工作台」（111 至 113），设计见 docs/chatbot-workbench.md 第四、五、八节与第十七节
+  # （Kelvin 2026-12-10 批准，设计闸门引用 kelvinpang90/acuven_crm_demo#288），依据 acuven_chatbot 的 DESIGN_CRM_LINK 0.3（kelvinpang90/acuven_chatbot#41）。
+  # 对应设计第十一节草案 CR-6 至 CR-12；CR-7 拆成 107（一个函数与六个调用处）与 108（落点变化），对应关系见第十七节第 1 条。
+  # 上线顺序：LINK 第 9 节第 3 步，排在 Chatbot 第 2 步之后；109 上线前要确认 Chatbot 已有接收负责人通知的接口（第十七节第 2 条）。WORKBENCH_URL 先留空，第 4 步再填。
+  # 迁移号：106 取 023（down_revision 022）。设计预审的完整输出在 tasks/todo.md「登记 CRM-TASK-106 至 113」。
+  # OpenClaw 对 crm_os 暂停（2026-12-09），八项由人工会话实现，放在 planning-v1「后续计划」。
+  - id: CRM-TASK-106
+    title: 联系人加负责人设定时刻，新建负责人通知发件箱表
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 4.1、4.4 节、第八节与第十七节第 3 条，给 contacts 加 owner_set_at（毫秒、UTC，迁移时全部回填），并新建 chatbot_owner_outbox 表，
+      供 CRM-TASK-107 的设定函数与 CRM-TASK-109 的发送任务使用。只做表结构与模型：不写任何读写这两处的业务代码、不改接口与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-020
+      - CRM-TASK-101
+    acceptance_criteria:
+      - 新增迁移 023，down_revision 为 022：contacts 加 owner_set_at，MySQL 上为 DATETIME(3)、其他方言为普通时间类型，可空；同一迁移里把所有联系人（含已软删除的）的 owner_set_at 填成迁移那一刻（在 Python 里取 UTC 现在、截到毫秒，作为参数传给一条 UPDATE）
+      - 同一迁移新建表 chatbot_owner_outbox：id 自增整数主键；contact_id 字符串 36 非空；phone 字符串 30 可空；bsuid 字符串 128 可空；owner_ref 字符串 36 可空；owner_set_at 同上的毫秒时间、非空；attempts 小整数、非空、数据库默认 0；next_attempt_at 时间、非空、加索引 idx_owner_outbox_next_attempt；last_error 字符串 300 可空；created_at 时间、非空；不加外键
+      - downgrade 删表、删列；docstring 写明 downgrade 丢失设定时刻与未发的通知
+      - 模型：Contact 映射 owner_set_at（注释说明是谁写、何时用）；新模型 ChatbotOwnerOutbox 放在 models/chatbot_owner_outbox.py，在 models/__init__.py 导入并列入 __all__；联系人转成字典给接口的地方不返回 owner_set_at
+      - test_contact_model_unmapped.py 的期望列集合只加 owner_set_at 一列，其余不动
+      - 新增测试：用 Alembic 的 Operations 在内存 SQLite 的最小 contacts 表（id，含一行已软删除）上执行 023 的 upgrade 再 downgrade，断言列与表、索引先有后无，回填后每行都有同一个时刻且毫秒以下为 0；用 MySQL 方言离线生成的语句含 DATETIME(3)；模型声明与迁移一致（按模型建表后反射比较列名、可空与索引）；每条测试写明守住的是哪一条验收标准；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-106 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不写业务逻辑、不改接口与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/023_add_owner_set_at_and_owner_outbox.py
+      - backend/app/models/contact.py
+      - backend/app/models/chatbot_owner_outbox.py
+      - backend/app/models/__init__.py
+      - backend/tests/test_migration_023.py
+      - backend/tests/test_contact_model_unmapped.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-107
+    title: 改负责人只走一个函数，记设定时刻，换人时给号码的落点写通知
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 4.2 节、第 4.3 节第 1 条、第 4.4 节「什么时候写」与第十七节第 4、5 条，新建 owner_service：联系人负责人与设定时刻唯一的写入处，
+      新建联系人的五个地方记时刻、不发通知，编辑联系人真的换了负责人时为落点写发件箱。只做业务规则：落点变化（删联系人、改号码、补身份）留给 CRM-TASK-108，发送留给 CRM-TASK-109；不改接口、前端与表结构。
+    status: ready
+    depends_on:
+      - CRM-TASK-106
+    acceptance_criteria:
+      - 新文件 backend/app/services/owner_service.py 的 set_owner(db, contact, owner_id, *, notify)：对象还没写进库（新联系人第一次 flush 之前）时不锁、不比旧值、不 flush，只赋值 assigned_to 与「UTC 现在截到毫秒」并返回；已写进库时先 flush，再用 SELECT FOR UPDATE 加 populate_existing 锁住并重读这一行（SQLite 上忽略锁），新时刻取现在与锁后旧值加 1 毫秒中较晚的（旧值为空只取现在），写 assigned_to 与 owner_set_at；最后 flush 并返回新时刻
+      - 落点：同文件提供按身份求落点的函数，号码落到号码等于它的未删除联系人里 created_at 最早、再按 id 最小的，BSUID 落到 whatsapp_bsuid 等于它的未删除联系人，把 chatbot_event_service 现有的 _contact_by_phone 与 _contact_by_bsuid 移到这里、事件服务改为引用（不反向导入，避免循环导入；不各写一份）；联系人的号码身份是 normalize_phone(phone) 的结果，规范化不了就没有号码身份
+      - 通知：notify 为真时，对被改联系人的每个身份（规范化号码、BSUID）求落点，落点是它自己的才在发件箱写一行（contact_id 为落点联系人的 id，phone 与 bsuid 只放这一个身份，owner_ref 为新负责人，owner_set_at 为新时刻，attempts 0，next_attempt_at 与 created_at 为现在）；CHATBOT_SEND_URL 或 CHATBOT_SEND_SECRET 有一个为空就不写；与改负责人同一个事务，只 flush 不 commit
+      - 调用处：contact_service 的 create_contact（含路由指派之后）、import_contacts 新建联系人、chatbot_event_service 事件建联系人、email_service 入站建联系人、autocount_service 同步新建（没有负责人也记时刻）都在新联系人必填字段赋完值之后、第一次 flush 之前调 set_owner(…, 初始负责人, notify=False) 记下时刻；email_service 建联系人时传了模型没有的 status 参数、现在一运行就抛错，一并去掉（修复现有缺陷，记录段偏离里写一句）；flush 之后才有的路由指派仍在原处、改由 set_owner(…, notify=False) 写；原来直接写 assigned_to 的赋值都改由它写；contact_service.update_contact 只在真的换了负责人时调 set_owner(…, notify=True)，在其他字段写入之后调用、按改后的号码求落点，消息 assigned_to 的同步与清认领照旧；其他地方不写 assigned_to
+      - 不改接口的请求与应答、不改前端、不改表结构；收件箱刷新只在原来就会触发的地方触发（路由指派那次更新、编辑换人），新建没有路由指派的联系人不因记时刻而触发
+      - 新增测试，对应设计第十二节例 7、8 与 9 的前半：新建五处都有时刻且不写通知；转派写一行通知、内容正确；同一毫秒两次转派时刻相差 1 毫秒、两行通知；同号码较晚的联系人转派只改它自己、不写通知；号码规范化不了只有 BSUID 时按 BSUID 写；两者都没有不写；未配置发送时不写；没换人（同一负责人）不调用；新建不带路由指派的联系人不触发收件箱刷新；编辑时另一个会话已推过时刻，新时刻仍晚于库里的值；每条测试写明守住的是哪一条验收标准；现有联系人、导入、事件、邮件与 AutoCount 的测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-107 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/owner_service.py
+      - backend/app/services/contact_service.py
+      - backend/app/services/chatbot_event_service.py
+      - backend/app/services/email_service.py
+      - backend/app/services/autocount_service.py
+      - backend/tests/test_owner_service.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-108
+    title: 删联系人、改号码与补身份时给新落点推时刻并写负责人通知
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 4.3 节第 2 至 5 条与第十七节第 6 条，四种会改变访客落到哪个联系人的写入，在同一事务里给新落点推设定时刻并写通知，落空时写负责人为空的通知。
+      只做业务规则，复用 CRM-TASK-107 的 owner_service；不改接口、前端与表结构，不发送。
+    status: ready
+    depends_on:
+      - CRM-TASK-107
+    acceptance_criteria:
+      - set_owner 加可选关键字参数 not_before：新时刻取现在、旧值加 1 毫秒与 not_before 三者中最晚的（不传时与 CRM-TASK-107 相同）；owner_service 新增 reland(db, changed, identities)：先 set_owner(changed, changed 现在的负责人, notify=False) 推被改联系人 X 的时刻 t；再对每个身份求落点，落到 Y 时锁住 Y、再核一次 Y 仍未删除且仍是落点（不是就重新求，最多三次，仍不稳定就按最后一次的结果），然后 set_owner(Y, Y 现在的负责人, notify=False, not_before=M 加 1 毫秒)，Y 可以就是 X，M 为 t 与当前持有这个身份的所有未删除联系人的 owner_set_at 中最大的（这样新时刻严格晚于这个身份以前落点的时刻），再写一行这个身份（contact_id 为 Y）、Y 的负责人与 Y 的新时刻的通知；落空时写一行 owner_ref 为空的通知，时刻为 X 刚推的时刻；配置与身份为空时不写的规则同 CRM-TASK-107
+      - contact_service.soft_delete_contact 在设 deleted_at 之后调用它，身份为被删联系人的规范化号码与 BSUID；assigned_to 不变；不写被删联系人自己负责人的通知（例 11）
+      - contact_service.update_contact 在规范化后的号码真的变了时调用它，身份为旧号码与新号码（规范化不了的那个不算）；与换负责人同时发生时先按 CRM-TASK-107 处理换人、再处理号码；BSUID 现在不能经编辑接口修改，不处理
+      - autocount_service 同步更新未删除的已有联系人时，规范化后的号码真的变了才调用它（身份为旧号码与新号码）；号码没变、或联系人已软删除时不推时刻、不写任何行，不让每 60 秒的同步把行写脏
+      - chatbot_event_service 给已有联系人补上 BSUID 或号码时调用它，身份为补上的那一个，同一事务
+      - 新增测试，对应设计第十二节例 9 的后半与例 11：删唯一的联系人写一行空负责人通知且时刻晚于它原来的时刻；删最早的同号码联系人后落点改到下一个、它的时刻严格晚于删除者新推的时刻（含新落点旧时刻比现在还晚的情况）、通知带它的负责人、不写空通知；改号码时旧号码与新号码各按落点写；改号码后 X 自己成为新号码的落点、而原落点的时刻比现在还晚时，X 的新时刻仍晚于它；AutoCount 号码不变时联系人行与发件箱都不变；事件补 BSUID 写一行；只有不能规范化的号码时不写；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-108 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/owner_service.py
+      - backend/app/services/contact_service.py
+      - backend/app/services/chatbot_event_service.py
+      - backend/app/services/autocount_service.py
+      - backend/tests/test_owner_reland.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-109
+    title: 后台每十秒把负责人通知发给 Chatbot，失败退避重试，满一天放弃
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 4.4 节与第十七节第 2、7 条，新建后台任务发送 chatbot_owner_outbox 里的通知；签名函数移到共用文件，发送服务改为引用它。
+      只做发送：不改写通知的规则、接口与前端。上线前由人确认 Chatbot 已有接收负责人通知的接口，否则通知会在一天后全部放弃并记 ERROR。
+    status: ready
+    depends_on:
+      - CRM-TASK-107
+    acceptance_criteria:
+      - 新文件 backend/app/utils/chatbot_signature.py 放签名函数（HMAC-SHA256，密钥为 CHATBOT_SEND_SECRET 的 UTF-8 字节，签「时间戳 + 点 + 原始请求体」，返回 sha256= 前缀加十六进制）与组请求头的函数；chatbot_send_service 删掉自己的那份、改为引用它，发送、重试、模板与交还的行为与测试都不变
+      - 新文件 backend/app/tasks/owner_notifier.py 照 autocount_poller 的写法用调度器每 10 秒跑一次（同一时刻只跑一个），main.py 在启动与关闭时开停它；CHATBOT_SEND_URL 或 CHATBOT_SEND_SECRET 为空时启动只记一条 INFO、不跑
+      - 每次取 next_attempt_at 不晚于现在的行，按 id 升序最多 50 行；created_at 已满 24 小时的不发，记 ERROR（行 id 与联系人 id）后删行
+      - 逐行 POST 到 CHATBOT_SEND_URL 去掉末尾斜杠加 /internal/crm/owner，请求体为 type owner_changed、visitor（phone 与 bsuid 两个键，只有一个有值）、owner_ref、owner_set_at（UTC、三位毫秒、以 Z 结尾），用共用的签名与请求头，单次总时限 10 秒
+      - 结果：200 删行；422 记 ERROR 后删行；其他状态码、超时与连接失败记 WARNING，attempts 加 1，next_attempt_at 为现在加 min(10 秒乘 2 的 attempts 次方, 1 小时)（attempts 取加 1 之后的值），last_error 存状态码或异常类名（不超过 300 字符）；每行处理完各自提交，一行出错不影响其他行
+      - 日志不写号码、BSUID 与请求体，只写行 id、联系人 id 与结果；代码注释写明后台单进程、以后多实例要加行锁
+      - 新增测试（不发真实请求，替换发送那一步）：200、422、503、超时、连接失败五种结果；退避时间的计算；满 24 小时放弃不发；每次最多 50 行且按 id 先后；未配置时不跑；请求体与签名可用同一密钥验出；chatbot_send_service 引用的是共用签名函数；每条测试写明守住的是哪一条验收标准；现有发送、重试、模板、交还测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-109 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]；改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/utils/chatbot_signature.py
+      - backend/app/services/chatbot_send_service.py
+      - backend/app/tasks/owner_notifier.py
+      - backend/app/main.py
+      - backend/tests/test_owner_notifier.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-110
+    title: 会话事件的应答带上访客当前的负责人与设定时刻
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 4.5 节与第十七节第 8 条，收事件的应答在找到联系人时加 owner_ref 与 owner_set_at，设定时刻为空时就地补上。
+      只做接口与它用到的一个查询函数：不改事件的存法、不改其他接口与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-107
+    acceptance_criteria:
+      - chatbot_event_service 新增函数：按与事件处理相同的找法（号码先规范化，先号码后 BSUID，只找未删除的，不建、不补）找联系人，找到时若 owner_set_at 为空就 set_owner(它, 它现在的负责人, notify=False) 补上，返回负责人与时刻；找不到返回空
+      - 接口在提交之前调用它：消息类事件（五种）结果为 stored 或 duplicate、以及 handover_changed（任何结果）时，找到联系人就在应答加 owner_ref（CRM 用户 id 或 null）与 owner_set_at（UTC、三位毫秒、以 Z 结尾）
+      - 不加这两个键：没找到联系人、delivery_status、agent_reply、messages_purged、认不出的类型与所有错误应答；它们的应答与现在完全相同
+      - 现有事件接口测试（test_chatbot_events_api.py、test_chatbot_events_api_phase4.py、test_chatbot_event_triage.py、test_chatbot_reply_api.py）里因此失败的、断言整个应答的地方，只改成断言 result 或加上这两个键，不删用例、不放宽其他断言、不改这几个文件的其他地方
+      - 新增测试：五种消息事件 stored 与 duplicate 都带两个键且值与库里一致；handover_changed 更旧被忽略也带；找不到联系人的 handover_changed 不带；空时刻就地补上且不写通知；时刻格式；同号码多个联系人时取落点那一个；不带的那几类逐一断言应答只有 result；每条测试写明守住的是哪一条验收标准；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-110 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改事件的存法与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/internal_chatbot.py
+      - backend/app/services/chatbot_event_service.py
+      - backend/tests/test_chatbot_events_api.py
+      - backend/tests/test_chatbot_events_api_phase4.py
+      - backend/tests/test_chatbot_event_triage.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_chatbot_events_owner.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-111
+    title: 签发进入工作台的一次性令牌，新增工作台地址、租户与登录密钥三项配置
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 5.1 节第 3 条、第 5.3 节与第十七节第 9 条，新建签令牌的业务函数与三项配置。
+      只做业务规则与配置：接口、联系人详情的新字段与部署文档留给 CRM-TASK-112，按钮留给 CRM-TASK-113。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - config.py 新增 workbench_url、workbench_tenant、chatbot_login_secret 三项，默认空串；workbench_url 用 Settings 的字段校验器在构造配置时校验一次：去掉末尾斜杠后必须是 http 或 https 开头、只有协议、主机与可选端口（没有路径、查询、片段与用户信息），不合格时改为空串并记一条 ERROR（不记密钥），之后读取不再校验、不再记
+      - 新文件 backend/app/services/workbench_link_service.py：is_configured() 在三项都非空时为真；build_link(user_id, conversation_ref) 签 JWT：HS256，密钥为 chatbot_login_secret 的 UTF-8 字节，头里 kid 为 current；声明 iss crm、aud acuven-workbench、sub 为传入的用户 id、ten 为 workbench_tenant、conv 为编号（为空不放这个声明）、iat 与 exp 为现在与现在加 60 秒的整数秒、jti 为新的随机 UUID；返回工作台地址加 /workbench/#crm= 加令牌
+      - 用已有依赖 python-jose；不记令牌与网址；未配置时调用 build_link 抛错
+      - 新增测试：用同一密钥与 aud 解出全部声明；kid；conv 为空时没有该声明；exp 减 iat 为 60；两次签的 jti 不同；网址形状；地址带末尾斜杠、带路径、ftp 开头、空串各一例（直接构造 Settings 测校验器，其余用例照仓库惯例替换 settings 的属性）；三项缺一项时 is_configured 为假；每条测试写明守住的是哪一条验收标准；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-111 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不加接口、不改前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/config.py
+      - backend/app/services/workbench_link_service.py
+      - backend/tests/test_workbench_link_service.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-112
+    title: 新增签工作台链接的接口，联系人详情返回能否去工作台回复
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 5.1、5.2 节「显示条件」、第 5.3 节最后一句与第十七节第 10 条，新增 POST /api/contacts/{contact_id}/workbench-link，
+      联系人详情返回 workbench_reply_available，部署文档补三项环境变量。只做接口：不改前端、不改签令牌的规则。
+    status: ready
+    depends_on:
+      - CRM-TASK-111
+      - CRM-TASK-101
+    acceptance_criteria:
+      - 新接口要登录、无请求体：未配置（is_configured 为假）回 503 NOT_CONFIGURED；联系人不存在、已删除或 may_access_contact 不过一律回 403 NOT_ASSIGNED（不泄露存在与否）；否则用当前登录用户的 id 与联系人的 wa_conversation_ref 调 build_link，回 200，体为项目统一的成功外壳、data 为只有 url 一个键的对象；这个接口自己返回的 200、403、503 都带 Cache-Control no-store（共用登录依赖抛出的 401 不在此列，不改共用依赖）
+      - 不从请求里取任何身份；令牌与网址不写日志
+      - 联系人详情（GET /api/contacts/{contact_id}）新增 workbench_reply_available：配置齐全且这个联系人至少有一条 channel 为 whatsapp 的消息时为真，用一次 EXISTS 查询；列表接口不返回
+      - DEPLOY.md 的环境变量清单补 WORKBENCH_URL、WORKBENCH_TENANT、CHATBOT_LOGIN_SECRET 三项（空值），并写一句：登录密钥与 Chatbot 的 CRM_LOGIN_SECRET 同值，且与事件、发送密钥及 CRM 自己的登录密钥都不同；不写真实地址
+      - 新增测试，对应设计第十二节例 12：负责人签到的令牌 sub 为自己、conv 为联系人的编号；没有编号时不带 conv；无权的销售、不存在与已删除的联系人都是 403 且应答相同；未配置 503；管理员可签、sub 为管理员；应答头；详情字段在未配置、没有 WhatsApp 消息、只有邮件、配置齐全且有 WhatsApp 消息四种情况下的值；列表不含该字段；每条测试写明守住的是哪一条验收标准；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-112 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署工作流与 compose 文件；不装依赖；不改前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/contacts.py
+      - backend/app/services/contact_service.py
+      - DEPLOY.md
+      - backend/tests/test_workbench_link_api.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-113
+    title: 收件箱会话与联系人详情加去回复按钮，在新标签页打开工作台
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 5.2 节与第十七节第 11 条，在收件箱 WhatsApp 会话头部与联系人详情加「去回复」按钮，按 LINK 6.2 第 1 步的开窗做法打开工作台。
+      只改前端：回复框照旧（它的去留属于第 4 项），不改后端。
+    status: ready
+    depends_on:
+      - CRM-TASK-112
+    acceptance_criteria:
+      - 按钮只在联系人详情接口返回的 workbench_reply_available 为真时显示：收件箱会话头部只对 WhatsApp 会话显示（会话已读详情接口）；联系人详情面板拿到的是列表行、没有这个字段，所以面板按当前联系人 id 自己调一次详情接口取它，切换联系人后丢弃旧请求的结果、取不到就不显示；为假或字段缺失时不显示
+      - 点击时在点击处理函数里同步先开一个空白新标签页；被浏览器拦下（返回空）就提示浏览器拦下了新标签页、不调接口；否则调签链接接口，成功后把那个标签页的 opener 置空再导到返回的网址，失败就关掉那个标签页并按错误码提示（403 无权、503 未配置、其他暂时无法打开工作台）；请求进行中按钮不可再点
+      - services/contacts.ts 新增调用签链接接口的函数；types/index.ts 的 Contact 接口（列表与详情共用）加可选的 workbench_reply_available；网址不写进日志与控制台
+      - 新文案（按钮与四种提示）同时加在 en 与 zh 的 inbox 与 contacts 命名空间，不写硬编码文字
+      - 不改回复框、发送、模板、认领、交还与重试；不改其他页面
+      - 前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/todo.md 新增 CRM-TASK-113 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288，开工作台的入口），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Inbox/ConversationView.tsx
+      - frontend/src/pages/Contacts/ContactDetailPanel.tsx
+      - frontend/src/services/contacts.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/inbox.json
+      - frontend/src/locales/zh/inbox.json
+      - frontend/src/locales/en/contacts.json
+      - frontend/src/locales/zh/contacts.json
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
