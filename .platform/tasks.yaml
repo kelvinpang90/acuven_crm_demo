@@ -2989,7 +2989,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 3.2、3.3 节、第八节与第十六节第 1、2 条，给 messages 加 conversation_ref（Chatbot 的对话编号，按它删副本用）并把 author_kind 的取值加上 workbench 与 phone，
       给 contacts 加 wa_conversation_ref（最近一次的对话编号）。一次 Alembic 迁移，模型同步。只做表结构：不改服务、接口、前端，不改存量数据。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - messages 新增 conversation_ref（字符串 64，可空）与普通索引 idx_msg_conversation_ref；contacts 新增 wa_conversation_ref（字符串 64，可空，不加索引）；都不加外键；存量行为空
