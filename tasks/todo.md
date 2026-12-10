@@ -28,6 +28,29 @@
 
 ---
 
+## CRM-TASK-102 事件存对话编号并补旧消息，存工作台与手机回复，按删除事件清掉副本（2026-12-10）
+
+### 做了什么
+
+- `backend/app/services/chatbot_event_service.py`：
+  - `process_event` 多四个可选参数 `conversation_ref`、`crm_user_ref`、`template_name`、`template_language`（接口层已校验的值或空），传给 `store_message`、`update_handover`；`store_agent_reply` 多 `conversation_ref`。
+  - 消息类事件加 `workbench_reply`、`phone_reply`：作者分别为 `workbench`、`phone`，出站、已读、发件人为 Chatbot 一方、收件人为访客，`sent_by` 取 `crm_user_ref`；模板名与语言两者都有才存，`template_params` 留空。`crm_user_ref` 与模板只用于这两种，其他消息事件忽略。找或建联系人、去重、负责人照旧。
+  - 新消息存 `conversation_ref`；新函数 `_record_conversation_ref`：带编号时写联系人的 `wa_conversation_ref`，原来为空时同一事务把该联系人 `whatsapp`、`author_kind` 非空、编号为空的消息补上。消息事件在存消息之后调用，`handover_changed` 在找到联系人之后、判断新旧之前调用（被忽略的也写）；`duplicate` 与找不到联系人时不调用。
+  - `store_agent_reply` 返回 `stored` 时，带编号且那条客服消息编号为空就补上。
+  - 事件新建的消息 `created_at` 去掉秒以下部分（新函数 `_whole_seconds`）；接管时刻不变。
+- 新文件 `backend/app/services/chatbot_purge_service.py`：`purge_messages(db, *, conversation_ref, before, phone, bsuid)` 按设计第 3.4 节第 1 至 5 步，先查出要删的消息 id 与联系人，再删消息、删这些联系人的 `conversation_triage`，只 flush；删到返回 `stored`，否则 `ignored`。
+- 新测试 `backend/tests/test_chatbot_event_conversation_ref.py`（编号、补旧消息、两种新来源、截到秒，含设计第十二节例 2、4）与 `backend/tests/test_chatbot_purge_service.py`（删除的各条规则与边界，含例 5、6）。每条测试写明守住的验收标准。现有事件服务测试未改。
+
+### 偏离了什么
+
+- 无
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-101 消息加对话编号与工作台、手机两种来源，联系人记最近的对话编号（2026-12-10）
 
 ### 做了什么
