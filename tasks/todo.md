@@ -24,7 +24,7 @@
 
 ---
 
-## 第 4 阶段设计：收件箱只读、回复归工作台（2026-12-10，待 Kelvin 批准）
+## 第 4 阶段设计：收件箱只读、回复归工作台（2026-12-10，同日 Kelvin 批准）
 
 设计：[docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 0.2。依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准，kelvinpang90/acuven_chatbot#41），它第 8 节要求 CRM 登记任务前先修订本仓库的对接设计。
 同一个 PR 给 `docs/chatbot-events.md`、`docs/chatbot-replies.md`、`docs/chatbot-phase3.md` 各加文件头指向与一节修订（第十、十五、十六节），原有各节不动。只改设计文档，不登记任务、不改 `.platform/`、不写代码。
@@ -32,7 +32,7 @@
 - [x] 读 LINK 全文与本仓库三份对接设计、第 1 至 3 阶段记录，只读核对事件处理、负责人写入、收件箱前后端、AI 功能的现状
 - [x] 写 0.1，独立冷审（另起的审查者，只给文件不给结论）
 - [x] 按冷审改成 0.2，同一位审查者局部复核：可以送批准，另 5 条小改已改（见下）
-- [ ] Kelvin 批准设计（含第十三节 Q1 至 Q5）
+- [x] Kelvin 批准设计（#288，原话「批准，都按建议」：第十三节 Q1 至 Q5 全部按建议）
 - [ ] 批准后另开 PR 登记第一批（第 1 项，CR-1 至 CR-5），按条件跑设计预审
 - [ ] 告诉 `acuven_chatbot` 那边：3.3 的 `workbench_reply` 字段形状是双方契约，L-T4 照它推；第 5 步要等 CRM 第 4、5 项都上线再删接口
 

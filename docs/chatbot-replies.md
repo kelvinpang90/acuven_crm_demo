@@ -2,7 +2,7 @@
 
 > 状态：**已批准**（Kelvin 2026-10-13，原话「Q1–Q7 都按建议，批准，开 PR 登记 012 到 019」）。第 2 阶段任务的设计闸门引用本文件所在的 PR kelvinpang90/acuven_crm_demo#28；设计一变，批准作废。
 > 第一至十三节如上已批准；**第十四节**是登记 CRM-TASK-012 至 020 时按设计预审补的（含把原 019 拆成 019、020，第八至十节同步改了），Kelvin 2026-10-13 在登记 PR kelvinpang90/acuven_crm_demo#31 上批准（原话「继续」，回复的是请他批准第十四节与 020 拆分的那条消息）。
-> **第 4 阶段修订（待批准）**：回复归 Chatbot 工作台、CRM 收件箱的 WhatsApp 会话改只读，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件哪些规则何时作废集中在第十五节，第一至十四节原文不动。
+> **第 4 阶段修订（Kelvin 2026-12-10 批准，原话「批准，都按建议」，PR kelvinpang90/acuven_crm_demo#288）**：回复归 Chatbot 工作台、CRM 收件箱的 WhatsApp 会话改只读，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件哪些规则何时作废集中在第十五节，第一至十四节原文不动。
 > 上位设计：`acuven_hub` 的 `CHATBOT_DEMO_CRM_MULTIAGENT_2026-10-12.md`（下称 MULTI，D1–D11），现行索引 `DECISIONS.md` 的 J-04、A-18。
 > 第 1 阶段契约：[chatbot-events.md](chatbot-events.md)（已批准）。本文件只在它上面**增补**，不改它已定的规则；增补处集中在第四节。
 > 这里是两个仓库共用的接口契约：`ai_chatbot_demo` 的发送与交还接口按本文件实现。
@@ -381,7 +381,7 @@ Kelvin 手工（不在仓库里）：
     前端「发送中」到 45 秒由定时器按创建时间自行切成「未确认送出 + 重试」，不额外请求；交还后仍显示接管中时，5 秒后重新读取一次联系人、只刷新头部。
     发送时联系人不存在或已软删除（管理员也一样），服务返回 `NOT_FOUND`，接口返回同一个 403 `NOT_ASSIGNED`，不存消息、不调用 chatbot。
 
-## 十五、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 待批准）
+## 十五、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 批准）
 
 依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准）：工作台是唯一的回复界面（K-1），CRM 只留对话的只读副本（K-2）。
 

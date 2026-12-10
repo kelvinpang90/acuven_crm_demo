@@ -8,7 +8,7 @@
 > 依据（2026-10-30 只读核对，**都没有运行**）：本仓库 master `a3f897d`；`ai_chatbot_demo` master 的 `backend/app/` 与 `tasks/todo.md` 批次 08–10。
 > 实施顺序（Kelvin 2026-10-30 认可）：先做只涉及 CRM 的 1、2，不等 chatbot；3、4 两边一起推。
 > 第 3 项（窗口外模板消息）Kelvin 2026-10-30 审阅时确认保留（原话「保留」）。
-> **第 4 阶段修订（待批准）**：回复归 Chatbot 工作台、CRM 收件箱的 WhatsApp 会话改只读，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件四项各自的去留集中在第十六节，第一至十五节原文不动。
+> **第 4 阶段修订（Kelvin 2026-12-10 批准，原话「批准，都按建议」，PR kelvinpang90/acuven_crm_demo#288）**：回复归 Chatbot 工作台、CRM 收件箱的 WhatsApp 会话改只读，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件四项各自的去留集中在第十六节，第一至十五节原文不动。
 
 ## 一、第 3 阶段做到什么
 
@@ -497,7 +497,7 @@ chatbot **不缓存、不落盘**。Meta 对入站媒体可取回多久没有核
       偏差能放过第二条模板的情形只在访客刚来过消息、窗口开着时出现，那时前端不给发模板的入口，接受。
     - 白名单项只有正文里 `{{n}}` 的序号集合恰好是 1 到参数个数时才算合规，否则丢弃并打 WARNING；这样渲染后不会留下未替换的占位。
 
-## 十六、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 待批准）
+## 十六、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 批准）
 
 依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准）：工作台是唯一的回复界面（K-1），CRM 只留对话的只读副本（K-2）。
 

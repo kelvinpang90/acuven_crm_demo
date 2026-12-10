@@ -2,7 +2,7 @@
 
 > 状态：**已批准**（Kelvin 2026-10-12）。CRM-TASK-006 至 011 的设计闸门引用本文件所在的 PR kelvinpang90/acuven_crm_demo#17；设计一变，批准作废。
 > 第一至八节如上已批准；**第九节**与第七节里 007 拆出 011 是登记 CRM-TASK-006 至 011 时补的，Kelvin 2026-10-12 在登记 PR 上批准（原话「批准第九节，合并 PR」）。
-> **第 4 阶段修订（待批准）**：收件箱改只读、回复归 Chatbot 工作台，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件因此改动的规则集中在第十节，第一至九节原文不动。
+> **第 4 阶段修订（Kelvin 2026-12-10 批准，原话「批准，都按建议」，PR kelvinpang90/acuven_crm_demo#288）**：收件箱改只读、回复归 Chatbot 工作台，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件因此改动的规则集中在第十节，第一至九节原文不动。
 > 上位设计：`acuven_hub` 的 `CHATBOT_DEMO_CRM_MULTIAGENT_2026-10-12.md`（D1–D11，2026-10-12 批准），现行索引 `DECISIONS.md` 的 J-04、A-18。
 > 本文件只管第 1 阶段「入站进 CRM」；CRM 经 chatbot 发送、交还 AI、作废沙盒号凭据在第 2 阶段另行设计。
 > 这里是两个仓库共用的接口契约：`ai_chatbot_demo` 那边的推送按本文件实现。
@@ -204,7 +204,7 @@ chatbot 按顺序投递：队首没成功之前不发后面的，保证同一访
 另：原 CRM-TASK-007 验收标准 10 条，超过拆分线，Kelvin 2026-10-12 定拆成 007（号码规范化、各保存入口、冲突查询）与 011（第五节事件处理），见第七节。
 
 
-## 十、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 待批准）
+## 十、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 批准）
 
 依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准）。下面各条在对应任务上线后生效，细节以 chatbot-workbench.md 为准。
 
