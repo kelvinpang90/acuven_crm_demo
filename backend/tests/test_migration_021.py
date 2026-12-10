@@ -132,7 +132,10 @@ def test_upgrade_adds_columns_and_index_then_downgrade_removes_them():
 
             _run(conn, migration.downgrade)
 
-            assert set(_columns(conn, "messages")) == {"id", "author_kind"}
+            downgraded = _columns(conn, "messages")
+            assert set(downgraded) == {"id", "author_kind"}
+            # Back to the 020 shape: SQLite sizes the enum VARCHAR to its longest value.
+            assert str(downgraded["author_kind"]["type"]) == "VARCHAR(8)"
             assert set(_columns(conn, "contacts")) == {"id"}
             assert sa.inspect(conn).get_indexes("messages") == []
             rows = conn.execute(sa.text("SELECT id, author_kind FROM messages ORDER BY id")).all()
