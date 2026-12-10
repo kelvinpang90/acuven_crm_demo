@@ -1,5 +1,5 @@
 """Handling of ai_chatbot_demo conversation events (docs/chatbot-events.md
-sections 5 and 9.1, 9.4).
+sections 5 and 9.1, 9.4; docs/chatbot-workbench.md 3.2 and 3.3).
 
 Business rules only: the entry point takes plain, already validated values,
 never the API layer's request models, and makes no outbound requests. Changes
@@ -29,8 +29,23 @@ IGNORED = "ignored"
 
 logger = logging.getLogger(__name__)
 
-MESSAGE_EVENTS = ("customer_message", "ai_reply", "console_reply")
-_AUTHOR_KIND = {"customer_message": "customer", "ai_reply": "ai", "console_reply": "console"}
+MESSAGE_EVENTS = (
+    "customer_message",
+    "ai_reply",
+    "console_reply",
+    "workbench_reply",
+    "phone_reply",
+)
+_AUTHOR_KIND = {
+    "customer_message": "customer",
+    "ai_reply": "ai",
+    "console_reply": "console",
+    "workbench_reply": "workbench",
+    "phone_reply": "phone",
+}
+# Replies sent from the chatbot workbench or the WhatsApp phone app: they carry the
+# CRM user who replied and, optionally, the template used (docs/chatbot-workbench.md 3.3).
+_REPLY_EVENTS = ("workbench_reply", "phone_reply")
 
 # The chatbot side of a message's sender / recipient fields.
 CHATBOT_PARTY = "ai_chatbot_demo"
@@ -42,6 +57,13 @@ DELIVERY_ERROR_MAX = 300
 # replace no status, `sent` or `delivered`, and nothing replaces it (9.4).
 _DELIVERY_RANK = {None: 0, "sent": 1, "delivered": 2, "read": 3}
 _FAILED_REPLACES = (None, "sent", "delivered")
+
+
+def _whole_seconds(value: datetime) -> datetime:
+    """Messages store created_at to the second; drop the fraction instead of letting
+    MySQL round it up, so a purge `before` never misses a copy the chatbot has
+    already deleted (docs/chatbot-workbench.md 3.4)."""
+    return value.replace(microsecond=0)
 
 
 def to_naive_utc(value: Optional[datetime]) -> Optional[datetime]:
@@ -68,8 +90,15 @@ async def process_event(
     status: Optional[str] = None,
     error_code: Optional[str] = None,
     error_title: Optional[str] = None,
+    conversation_ref: Optional[str] = None,
+    crm_user_ref: Optional[str] = None,
+    template_name: Optional[str] = None,
+    template_language: Optional[str] = None,
 ) -> str:
-    """Apply one event. Fields a type doesn't use are ignored."""
+    """Apply one event. Fields a type doesn't use are ignored.
+
+    `conversation_ref`, `crm_user_ref` and the template are already validated by
+    the API layer: a valid value or None (docs/chatbot-workbench.md M-11)."""
     if event_type in MESSAGE_EVENTS:
         return await store_message(
             db,
@@ -81,6 +110,10 @@ async def process_event(
             wa_message_id=wa_message_id,
             body=body,
             bot_id=bot_id,
+            conversation_ref=conversation_ref,
+            crm_user_ref=crm_user_ref,
+            template_name=template_name,
+            template_language=template_language,
         )
     if event_type == "handover_changed":
         return await update_handover(
@@ -90,6 +123,7 @@ async def process_event(
             bsuid=bsuid,
             active=bool(handover_active),
             expires_at=handover_expires_at,
+            conversation_ref=conversation_ref,
         )
     if event_type == "delivery_status":
         return await update_delivery_status(
@@ -202,6 +236,33 @@ async def _find_or_create_contact(
     return contact
 
 
+async def _record_conversation_ref(
+    db: AsyncSession, contact: Contact, conversation_ref: Optional[str]
+) -> None:
+    """Keep the contact's latest conversation ref (docs/chatbot-workbench.md 3.2).
+
+    The first time a contact gets one, its earlier chatbot copies -- WhatsApp
+    messages with an author_kind and no ref -- get it too, so the chatbot can later
+    delete them by it. Messages without an author_kind predate the chatbot and are
+    not copies; they are left alone. A later, different ref backfills nothing."""
+    if not conversation_ref:
+        return
+    if contact.wa_conversation_ref is None:
+        await db.execute(
+            update(Message)
+            .where(
+                Message.contact_id == contact.id,
+                Message.channel == "whatsapp",
+                Message.author_kind.is_not(None),
+                Message.conversation_ref.is_(None),
+            )
+            .values(conversation_ref=conversation_ref)
+            .execution_options(synchronize_session="fetch")
+        )
+    contact.wa_conversation_ref = conversation_ref
+    await db.flush()
+
+
 # ---------------------------------------------------------------------------
 # Event handlers
 # ---------------------------------------------------------------------------
@@ -218,8 +279,12 @@ async def store_message(
     wa_message_id: str,
     body: str,
     bot_id: Optional[str] = None,
+    conversation_ref: Optional[str] = None,
+    crm_user_ref: Optional[str] = None,
+    template_name: Optional[str] = None,
+    template_language: Optional[str] = None,
 ) -> str:
-    """customer_message / ai_reply / console_reply."""
+    """customer_message / ai_reply / console_reply / workbench_reply / phone_reply."""
     if event_type not in MESSAGE_EVENTS:
         raise ValueError(f"not a message event: {event_type!r}")
 
@@ -237,6 +302,9 @@ async def store_message(
     visitor = phone or bsuid
 
     inbound = event_type == "customer_message"
+    reply = event_type in _REPLY_EVENTS
+    # The template is stored only when both parts are there (3.3).
+    has_template = reply and bool(template_name) and bool(template_language)
     db.add(
         Message(
             id=str(uuid.uuid4()),
@@ -249,12 +317,17 @@ async def store_message(
             external_id=wa_message_id,
             is_read=not inbound,
             assigned_to=contact.assigned_to,
+            sent_by=crm_user_ref if reply else None,
             author_kind=_AUTHOR_KIND[event_type],
             bot_id=bot_id if event_type == "ai_reply" else None,
-            created_at=to_naive_utc(occurred_at),
+            template_name=template_name if has_template else None,
+            template_language=template_language if has_template else None,
+            conversation_ref=conversation_ref,
+            created_at=_whole_seconds(to_naive_utc(occurred_at)),
         )
     )
     await db.flush()
+    await _record_conversation_ref(db, contact, conversation_ref)
     return STORED
 
 
@@ -264,12 +337,14 @@ async def store_agent_reply(
     crm_message_id: str,
     wa_message_id: str,
     body: str,
+    conversation_ref: Optional[str] = None,
 ) -> str:
     """Confirm a CRM-originated agent message from its chatbot callback.
 
     The event router has already validated the event shape.  ``body`` is
     deliberately unused: this callback confirms the durable CRM message and
-    must never overwrite the text the agent originally sent.
+    must never overwrite the text the agent originally sent. A conversation ref
+    fills in the message's own ref when it has none (docs/chatbot-workbench.md 3.2).
     """
     del body
     result = await db.execute(select(Message).where(Message.id == crm_message_id))
@@ -295,6 +370,8 @@ async def store_agent_reply(
         return DUPLICATE
 
     message.external_id = wa_message_id
+    if conversation_ref and message.conversation_ref is None:
+        message.conversation_ref = conversation_ref
     if message.delivery_status is None:
         message.delivery_status = "sent"
     await db.flush()
@@ -309,11 +386,15 @@ async def update_handover(
     bsuid: Optional[str],
     active: bool,
     expires_at: Optional[datetime],
+    conversation_ref: Optional[str] = None,
 ) -> str:
-    """handover_changed: only finds the contact, never creates or fills it in."""
+    """handover_changed: only finds the contact, never creates or fills it in. The
+    conversation ref is recorded even when the event is too old to apply: it is
+    about the conversation, not the takeover state."""
     contact = await _find_contact(db, normalize_phone(phone), bsuid or None)
     if contact is None:
         return IGNORED
+    await _record_conversation_ref(db, contact, conversation_ref)
 
     occurred_at = to_naive_utc(occurred_at)
     # A replayed older event must not overwrite a newer state.
