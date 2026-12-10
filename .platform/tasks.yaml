@@ -3020,7 +3020,7 @@ tasks:
       按 docs/chatbot-workbench.md 第 3.2 至 3.4 节与第十六节第 3 至 6 条，在事件服务里：消息类事件与接管事件存对话编号、联系人记最近的编号、第一次得到编号时给旧消息补上；
       新增 workbench_reply 与 phone_reply 的存法；事件建消息时 created_at 截到秒；新建删除服务处理 messages_purged（按编号删、切换前的副本按访客删、删会话标签）。
       只做业务规则层，由 CRM-TASK-103 的接口调用：不改路由与请求模型、不改表结构、不改前端与 AI 服务。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-101
     acceptance_criteria:
