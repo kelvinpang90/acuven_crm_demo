@@ -3111,7 +3111,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第二节 M-12，会话简报、客户摘要、信息提取、商机下一步与意图标注组装消息时，把 author_kind 为 workbench、phone 的消息记作 agent，
       让提示词里「顾客、客服、AI」三种作者的说法不变；从聊天生成跟进草稿直接复用 ai_assist_service 的消息组装，随之一并生效，不算偏离。只改这五处组装：不改提示词、发给模型的消息范围与条数、接口与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-101
     acceptance_criteria:

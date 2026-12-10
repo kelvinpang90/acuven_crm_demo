@@ -19,7 +19,6 @@
 
 ### 后续计划
 
-- `CRM-TASK-105` AI 功能读消息时把工作台与手机回复记作客服
 - `CRM-TASK-020` 删除联系人表的 is_gateway 列
 <!-- openclaw:planning-v1:end -->
 
