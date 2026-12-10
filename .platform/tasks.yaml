@@ -3052,7 +3052,7 @@ tasks:
       按 docs/chatbot-workbench.md 第 3.1 至 3.4 节与第十六节第 7 至 9 条，改会话事件接口：认不出的类型回 200 ignored；
       认得的事件接受可选的对话编号（不合规当作没有）；接收 workbench_reply、phone_reply 与按宽松格式接收 messages_purged，交给 CRM-TASK-102 的服务。
       只做接口层：不改业务规则、不改表结构、不改前端；消息接口已原样返回 author_kind 与 sent_by_name，不改。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-102
     acceptance_criteria:
