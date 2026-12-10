@@ -642,7 +642,7 @@ tasks:
       登记 CRM-TASK-039 时 016 给了审计表 contact_id 改可空，顺延为 017（docs/dashboard-ai-insight.md 第七节）；
       登记 CRM-TASK-065 时 017 给了会话标签表，再顺延为 018（docs/inbox-ai-triage.md 第三节）；
       017 后来被商机来源占用、065 改为 018，再顺延为 019；登记 CRM-TASK-091 时 019 给了联系人认领两列，再顺延为 020（docs/chatbot-phase3.md 第十四节第 2 条）；登记 CRM-TASK-096 时 020 给了消息的模板三列，再顺延为 021（同一设计第十五节第 2 条）；登记 CRM-TASK-101 时 021 给了消息的对话编号，再顺延为 022（docs/chatbot-workbench.md 第十六节第 1 条）。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-019
       - CRM-TASK-101
