@@ -2,6 +2,7 @@
 
 > 状态：**已批准**（Kelvin 2026-10-12）。CRM-TASK-006 至 011 的设计闸门引用本文件所在的 PR kelvinpang90/acuven_crm_demo#17；设计一变，批准作废。
 > 第一至八节如上已批准；**第九节**与第七节里 007 拆出 011 是登记 CRM-TASK-006 至 011 时补的，Kelvin 2026-10-12 在登记 PR 上批准（原话「批准第九节，合并 PR」）。
+> **第 4 阶段修订（Kelvin 2026-12-10 批准，原话「批准，都按建议」，PR kelvinpang90/acuven_crm_demo#288）**：收件箱改只读、回复归 Chatbot 工作台，见 [chatbot-workbench.md](chatbot-workbench.md)；本文件因此改动的规则集中在第十节，第一至九节原文不动。
 > 上位设计：`acuven_hub` 的 `CHATBOT_DEMO_CRM_MULTIAGENT_2026-10-12.md`（D1–D11，2026-10-12 批准），现行索引 `DECISIONS.md` 的 J-04、A-18。
 > 本文件只管第 1 阶段「入站进 CRM」；CRM 经 chatbot 发送、交还 AI、作废沙盒号凭据在第 2 阶段另行设计。
 > 这里是两个仓库共用的接口契约：`ai_chatbot_demo` 那边的推送按本文件实现。
@@ -202,3 +203,15 @@ chatbot 按顺序投递：队首没成功之前不发后面的，保证同一访
 
 另：原 CRM-TASK-007 验收标准 10 条，超过拆分线，Kelvin 2026-10-12 定拆成 007（号码规范化、各保存入口、冲突查询）与 011（第五节事件处理），见第七节。
 
+
+## 十、第 4 阶段的修订（2026-12-10，随 [chatbot-workbench.md](chatbot-workbench.md) 批准）
+
+依据 `acuven_chatbot` 的 `docs/product/DESIGN_CRM_LINK.md` 0.3（Kelvin 2026-12-10 批准）。下面各条在对应任务上线后生效，细节以 chatbot-workbench.md 为准。
+
+1. **认不出的事件类型**（第四节「返回」表）：验签通过、请求体是带字符串 `type` 的 JSON 对象，而 `type` 不是本版认得的，回 200 `ignored`、不改数据；不再回 422 进死信。认得的类型里，消息必需的字段不合法仍 422。（chatbot-workbench.md 3.1）
+2. **新增事件类型**（第四节「各类型的附加字段」表）：`workbench_reply`、`phone_reply`（工作台与手机 App 的回复，进只读副本）、`messages_purged`（Chatbot 删消息前通知 CRM 删副本；格式要求放到最宽，格式正确的必须回 200）。（3.3、3.4）
+3. **对话编号与可选字段**：每个事件可带 `conversation_ref`，CRM 存在消息与联系人上，第一次得到时给联系人名下 Chatbot 推来的旧消息补上。编号、模板名与语言、回复人这些可选字段不合规时当作没有、记 WARNING，不 422。（3.2、3.3、M-11）
+4. **应答**（第四节「返回」表）：按访客找到或建了联系人的事件，`{"result": …}` 之外再带 `owner_ref`、`owner_set_at`（负责人与毫秒级设定时刻）。（4.5）
+5. **第五节「消息」**：重复的消息事件（`duplicate`）返回前再按访客找一次联系人（只找，不建、不补），用来带负责人；事件建消息时 `created_at` 先截到秒。（3.4、4.5）
+6. **第六节表结构**：`messages` 加 `conversation_ref`，`author_kind` 加 `workbench`、`phone` 两个取值；`contacts` 加 `wa_conversation_ref`、`owner_set_at`。（第八节）
+7. **`agent_reply`**：第 5 项清理时删掉它的处理，之后按第 1 条回 `ignored`。（第七节）
