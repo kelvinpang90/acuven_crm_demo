@@ -45,7 +45,7 @@
 
 ### 设计闸门与预审
 
-- 设计闸门：`docs/chatbot-workbench.md`（kelvinpang90/acuven_crm_demo#288，Kelvin 2026-12-10 批准）；第十七节是登记时的补充，要 Kelvin 在本登记 PR 上批准。
+- 设计闸门：`docs/chatbot-workbench.md`（kelvinpang90/acuven_crm_demo#288，Kelvin 2026-12-10 批准）；第十七节是登记时的补充，Kelvin 2026-12-10 在本登记 PR（#302）上批准，原话「批准，合并」。
   106（改表结构）、107 至 110（负责人这一个人员数据的写入与外发）、111 至 112（登录令牌）适用；113 只是入口按钮，引用同一 PR。
 - `contract_check`（对登记分支的干净克隆）：ready to register，八项都没有拆分 WARN；planning-v1 `ok, next: no next task`。WARN 只有原有的四条，与本次无关。
 - 预审（`docs/chatbot-workbench.md`，对登记分支的干净克隆，八项都跑）：
