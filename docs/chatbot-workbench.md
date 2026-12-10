@@ -482,7 +482,7 @@ CR-14、CR-15 删的测试文件多，`allowed_change_paths` 可能超过 12 个
 4. **编号写在哪**：`handover_changed` 找不到联系人时什么都不写（它本来就不建联系人）；`agent_reply` 只在返回 `stored`（第一次确认）时补那条客服消息的编号；`delivery_status` 不看编号。
 5. **截到秒**只对事件新建的消息（含两种新来源），接管时刻等其他时间的存法不变。
 6. **`messages_purged` 什么时候 422**：缺 `conversation_ref` 或 `before` 键，或 `before` 既不是 `null` 也解析不了。第 3.4 节只要求合规时必须回 200，这几种是 Chatbot 的 bug，进它的告警。`visitor` 里不是字符串的 `phone`、`bsuid` 当作没有。
-7. **接口细节**：认不出的类型记 INFO 时，`event_id` 是字符串才记；`conversation_ref` 为布尔时不算整数，当作没有。
+7. **接口细节**：认不出的类型记 INFO 时，`event_id` 是字符串才记；`conversation_ref` 为布尔时不算整数，当作没有。M-11 的 WARNING 只在键有值但不合规时记，缺省或 `null` 是正常情况、不记（`phone_reply` 通常不带 `crm_user_ref`）。`phone_reply` 带了合规的 `template` 也存模板名与语言（第 3.3 节「同形，带了也照收」）。`bot_id` 的校验照现有模型（所有事件相同），两种新来源不存它。`messages_purged` 的 `visitor` 不是对象时也当作没有。
 8. **消息接口不用改**：会话、联系人消息等接口已原样返回 `author_kind` 与按 `sent_by` 查出的 `sent_by_name`，所以 CR-3 的「消息接口返回新来源」只加测试，不改 `routers/messages.py`。
 9. **AI 的对照**（105）：五处共用一个小函数，不各写一份；只改作者取值，不改提示词与消息范围。
 10. **谁来做**：OpenClaw 对 `crm_os` 已暂停（2026-12-09），五项由人工会话实现（分支、Draft PR、另一个会话独立审查、CI 全绿后 Claude 验证合并），放在 planning-v1「后续计划」。按第十节第 1 步，101 至 103 合并部署之后才告诉 Chatbot 可以推新事件、带对话编号。
