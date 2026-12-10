@@ -3147,7 +3147,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 4.1、4.4 节、第八节与第十七节第 3 条，给 contacts 加 owner_set_at（毫秒、UTC，迁移时全部回填），并新建 chatbot_owner_outbox 表，
       供 CRM-TASK-107 的设定函数与 CRM-TASK-109 的发送任务使用。只做表结构与模型：不写任何读写这两处的业务代码、不改接口与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-020
       - CRM-TASK-101
