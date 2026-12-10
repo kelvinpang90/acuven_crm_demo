@@ -25,6 +25,7 @@ from app.services.ai_assist_service import (
     NOT_CONFIGURED,
     OK,
     AiAssistResult,
+    prompt_author_kind,
     write_ai_request,
 )
 from app.services.ai_features import (
@@ -167,8 +168,7 @@ async def build_deal_snapshot(
         item = {
             "at": _utc(message.created_at),
             "direction": message.direction,
-            "author_kind": message.author_kind
-            or ("customer" if message.direction == "inbound" else "agent"),
+            "author_kind": prompt_author_kind(message),
             "channel": message.channel,
             "body": body,
         }

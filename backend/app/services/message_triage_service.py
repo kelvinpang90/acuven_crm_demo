@@ -22,6 +22,7 @@ from app.services.ai_assist_service import (
     SKIPPED,
     SUPERSEDED,
     AiAssistResult,
+    prompt_author_kind,
     write_ai_request,
 )
 from app.services.ai_features import (
@@ -55,8 +56,7 @@ def _message_item(message: Message) -> dict[str, Any]:
     return {
         "at": _utc(message.created_at),
         "direction": message.direction,
-        "author_kind": message.author_kind
-        or ("customer" if message.direction == "inbound" else "agent"),
+        "author_kind": prompt_author_kind(message),
         "channel": message.channel,
         "body": (message.body or "")[:500],
     }

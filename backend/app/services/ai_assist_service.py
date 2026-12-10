@@ -117,13 +117,26 @@ def _tags(value: Any) -> tuple[list[str], bool]:
     return tags, len(value) > 10 or any(len(str(tag)) > 30 for tag in value[:10])
 
 
+# Workbench and phone replies are a person on CRM's side, so prompts read them as
+# the agent and keep their three authors: customer, agent, AI
+# (docs/chatbot-workbench.md M-12).
+_PROMPT_AUTHOR_KINDS = {"workbench": "agent", "phone": "agent"}
+
+
+def prompt_author_kind(message: Message) -> str:
+    """The author a prompt sees. Shared by every AI feature that lists messages.
+    Without a stored author: inbound is the customer, outbound the agent."""
+    if message.author_kind:
+        return _PROMPT_AUTHOR_KINDS.get(message.author_kind, message.author_kind)
+    return "customer" if message.direction == "inbound" else "agent"
+
+
 def _snapshot_message(message: Message, now: datetime) -> tuple[dict[str, Any], bool]:
     body, truncated = _truncate(message.body, 2000)
     item: dict[str, Any] = {
         "at": _as_utc_string(message.created_at),
         "direction": message.direction,
-        "author_kind": message.author_kind
-        or ("customer" if message.direction == "inbound" else "agent"),
+        "author_kind": prompt_author_kind(message),
         "channel": message.channel,
         "body": body or "",
     }
