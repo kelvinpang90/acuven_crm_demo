@@ -138,7 +138,7 @@ export interface Task {
 // === Message ===
 export type MessageChannel = 'whatsapp' | 'email';
 export type MessageDirection = 'inbound' | 'outbound';
-export type MessageAuthorKind = 'customer' | 'ai' | 'console' | 'agent';
+export type MessageAuthorKind = 'customer' | 'ai' | 'console' | 'agent' | 'workbench' | 'phone';
 export type MessageDeliveryStatus = 'sent' | 'delivered' | 'read' | 'failed';
 
 export interface Message {

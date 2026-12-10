@@ -26,6 +26,25 @@
 
 ---
 
+## CRM-TASK-104 收件箱显示工作台回复与手机回复的来源（2026-12-10）
+
+### 做了什么
+
+- `frontend/src/types/index.ts`：消息的 `author_kind` 类型加上 `workbench` 与 `phone`。
+- `frontend/src/pages/Inbox/ConversationView.tsx`：来源标签里 `workbench` 显示「工作台 · 名字」（`sent_by_name` 为空时只显示「工作台」），`phone` 显示「手机 App」；模板名的显示条件由只看 `agent` 扩到 `agent`、`workbench`、`phone`，都在来源之后。未确认送出、发送中与重试的判断仍只看 `agent`，没有改。其余来源的显示不变。
+- `frontend/src/locales/en/inbox.json`、`frontend/src/locales/zh/inbox.json`：同时加 `authorWorkbench`、`authorWorkbenchWithName`、`authorPhone` 三条文案。
+
+### 偏离了什么
+
+- 验收标准要求验证段写「没有在浏览器里实际操作过」，但这次人工会话实际在浏览器里看过，所以验证段照实写。
+
+### 验证到什么程度
+
+- 前端类型检查与构建由 PR 的必需检查 frontend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+- 人工会话在本机用内存 SQLite 后端与开发服务器打开过收件箱，看过中英文下工作台（有名字、无名字）、手机 App 与带模板名的显示；不是生产环境，也没有接真实的 Chatbot 事件。
+
+---
+
 ## CRM-TASK-103 事件接口认不出的类型回忽略，接收对话编号、工作台与手机回复和删除事件（2026-12-10）
 
 ### 做了什么
