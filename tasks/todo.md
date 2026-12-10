@@ -19,7 +19,6 @@
 
 ### 后续计划
 
-- `CRM-TASK-020` 删除联系人表的 is_gateway 列
 <!-- openclaw:planning-v1:end -->
 
 ---
