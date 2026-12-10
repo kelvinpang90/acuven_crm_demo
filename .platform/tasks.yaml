@@ -3141,7 +3141,7 @@ tasks:
   # 对应设计第十一节草案 CR-6 至 CR-12；CR-7 拆成 107（一个函数与六个调用处）与 108（落点变化），对应关系见第十七节第 1 条。
   # 上线顺序：LINK 第 9 节第 3 步，排在 Chatbot 第 2 步之后；109 上线前要确认 Chatbot 已有接收负责人通知的接口（第十七节第 2 条）。WORKBENCH_URL 先留空，第 4 步再填。
   # 迁移号：106 取 023（down_revision 022）。设计预审的完整输出在 tasks/todo.md「登记 CRM-TASK-106 至 113」。
-  # OpenClaw 对 crm_os 暂停（2026-12-09），八项由人工会话实现，放在 planning-v1「后续计划」。
+  # 登记时 OpenClaw 对 crm_os 暂停（2026-12-09），八项放在 planning-v1「后续计划」；Kelvin 2026-12-10 改为交给 Worker 做，逐项移进「当前计划」（设计第十七节第 12 条）。
   - id: CRM-TASK-106
     title: 联系人加负责人设定时刻，新建负责人通知发件箱表
     purpose: >-
