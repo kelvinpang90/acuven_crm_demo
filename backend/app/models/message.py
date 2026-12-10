@@ -27,9 +27,20 @@ class Message(Base):
     assigned_to: Mapped[str | None] = mapped_column(String(36), nullable=True)
     sent_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
-    # Who wrote it; NULL for messages from before ai_chatbot_demo events.
+    # Who wrote it; NULL for messages from before ai_chatbot_demo events. `workbench` and
+    # `phone` are replies from the chatbot workbench and the WhatsApp phone app
+    # (docs/chatbot-workbench.md 3.3).
     author_kind: Mapped[str | None] = mapped_column(
-        Enum("customer", "ai", "console", "agent", name="message_author_kind"), nullable=True
+        Enum(
+            "customer",
+            "ai",
+            "console",
+            "agent",
+            "workbench",
+            "phone",
+            name="message_author_kind",
+        ),
+        nullable=True,
     )
     # Industry bot that wrote an `ai` message.
     bot_id: Mapped[str | None] = mapped_column(String(50), nullable=True)
@@ -42,6 +53,9 @@ class Message(Base):
     template_name: Mapped[str | None] = mapped_column(String(100), nullable=True)
     template_language: Mapped[str | None] = mapped_column(String(20), nullable=True)
     template_params: Mapped[list[str] | None] = mapped_column(JSON, nullable=True)
+    # The chatbot's conversation id, set from its events; the chatbot deletes copies by it
+    # (docs/chatbot-workbench.md 3.2 and 3.4).
+    conversation_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
 
     __table_args__ = (
@@ -49,4 +63,5 @@ class Message(Base):
         Index("idx_msg_channel", "channel"),
         Index("idx_msg_sender_id", "sender_id"),
         Index("idx_msg_created_at", "created_at"),
+        Index("idx_msg_conversation_ref", "conversation_ref"),
     )

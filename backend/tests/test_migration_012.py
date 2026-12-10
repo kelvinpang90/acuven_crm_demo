@@ -153,7 +153,9 @@ def test_model_matches_migration(conn):
 
     for name in CONTACT_COLUMNS:
         assert shape(migrated_contacts[name]) == shape(model_contacts[name]), name
-    for name in MESSAGE_COLUMNS:
+    # author_kind is skipped: SQLite stores an enum as a VARCHAR sized to its longest
+    # value, and migration 021 widened it (workbench); test_migration_021 compares it.
+    for name in MESSAGE_COLUMNS - {"author_kind"}:
         assert shape(migrated_messages[name]) == shape(model_messages[name]), name
     for name in CONTACT_INDEXES:
         assert migrated_indexes[name]["column_names"] == model_indexes[name]["column_names"]
@@ -161,7 +163,14 @@ def test_model_matches_migration(conn):
 
     # SQLite stores the enums as VARCHAR, so check the allowed values on the model.
     columns = Message.__table__.c
-    assert columns.author_kind.type.enums == ["customer", "ai", "console", "agent"]
+    assert columns.author_kind.type.enums == [
+        "customer",
+        "ai",
+        "console",
+        "agent",
+        "workbench",
+        "phone",
+    ]
     assert columns.delivery_status.type.enums == ["sent", "delivered", "read", "failed"]
 
 
