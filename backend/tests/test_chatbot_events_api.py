@@ -3,8 +3,10 @@
 
 Each test names the acceptance criterion of CRM-TASK-008 it guards:
 AC1 the endpoint and its signature check, AC2 body validation, AC3 handing the
-event over and the response shape. Signatures are recomputed here from the
-contract, not with the endpoint's own helper.
+event over and the response shape; CRM-TASK-103 AC1 (unknown types are ignored)
+changed the unknown-type case. Signatures are recomputed here from the
+contract, not with the endpoint's own helper. Phase 4 events are covered in
+test_chatbot_events_api_phase4.py.
 """
 
 import hashlib
@@ -432,8 +434,9 @@ def _bad_bodies() -> dict:
     unknown_status = {"wa_message_id": "wamid.out", "status": "seen"}
     code_list = {"wa_message_id": "wamid.out", "status": "failed", "error_code": [1]}
     return {
-        "unknown_type": _valid(cm, type="customer_typing"),
         "type_missing": _valid(cm, type=_DROP),
+        "type_not_string": _valid(cm, type=5),
+        "type_null": _valid(cm, type=None),
         "occurred_at_naive": _valid(cm, occurred_at="2026-10-12T08:00:00"),
         "occurred_at_not_a_time": _valid(cm, occurred_at="yesterday"),
         "occurred_at_number": _valid(cm, occurred_at=1760256000),
@@ -476,6 +479,16 @@ async def test_signed_non_object_body_is_422(client, async_session_maker, raw):
     await _seed(async_session_maker)
     resp = await _post(client, raw)
     assert resp.status_code == 422
+    await _unchanged(async_session_maker)
+
+
+async def test_signed_unknown_type_is_ignored(client, async_session_maker):
+    """CRM-TASK-103 AC1 (was AC2's 422 case): a correctly signed body of a type this
+    version does not know -> 200 ignored, nothing stored."""
+    await _seed(async_session_maker)
+    resp = await _post(client, _valid("customer_message", type="customer_typing"))
+    assert resp.status_code == 200
+    assert resp.json() == {"result": "ignored"}
     await _unchanged(async_session_maker)
 
 

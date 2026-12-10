@@ -443,7 +443,9 @@ async def test_agent_reply_delegates_to_rule(client, monkeypatch):
         ),
     )
     assert response.json() == {"result": "stored"}
-    mocked.assert_awaited_once_with(ANY, crm_message_id="crm", wa_message_id="wa", body="reply")
+    mocked.assert_awaited_once_with(
+        ANY, crm_message_id="crm", wa_message_id="wa", body="reply", conversation_ref=None
+    )
 
 
 @pytest.mark.parametrize(
