@@ -46,6 +46,9 @@ class Contact(Base):
     )
     wa_handover_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     wa_handover_updated_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # The chatbot's conversation id from the latest event for this contact
+    # (docs/chatbot-workbench.md 3.2).
+    wa_conversation_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # Conversation claim: who is replying right now and until when (naive UTC).
     # A claim is valid only while reply_claimed_until is in the future.
     reply_claimed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)

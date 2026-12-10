@@ -30,6 +30,7 @@ EXPECTED_COLUMNS = {
     "wa_handover_active",
     "wa_handover_expires_at",
     "wa_handover_updated_at",
+    "wa_conversation_ref",
     "reply_claimed_by",
     "reply_claimed_until",
     "deleted_at",

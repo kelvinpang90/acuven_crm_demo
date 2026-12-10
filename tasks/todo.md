@@ -29,6 +29,26 @@
 
 ---
 
+## CRM-TASK-101 消息加对话编号与工作台、手机两种来源，联系人记最近的对话编号（2026-12-10）
+
+### 做了什么
+
+- 新迁移 `backend/alembic/versions/021_add_conversation_ref.py`（`down_revision` 为 020）：upgrade 先用批量改表把 `messages.author_kind` 的取值加上 `workbench`、`phone`（同名枚举、仍可空；MySQL 上是 `MODIFY`，SQLite 上是复制表），再给 `messages` 加 `conversation_ref`（字符串 64，可空）与普通索引 `idx_msg_conversation_ref`，给 `contacts` 加 `wa_conversation_ref`（字符串 64，可空，不加索引）；不加外键、不改存量数据。downgrade 删掉两列与索引，把 `author_kind` 为 `workbench`、`phone` 的行改成 `agent`，再把取值收窄回四个；不可还原，写在 docstring。
+- `backend/app/models/message.py`、`backend/app/models/contact.py`：各加一个字段，`author_kind` 加两个取值，`messages` 加索引声明，各一句注释说明来源；不加行为。
+- 新测试 `backend/tests/test_migration_021.py`：迁移号与 `down_revision`；在内存 SQLite 的最小表上执行 upgrade 再 downgrade（列、索引、没有外键、存量行为空、能存两种新来源、降级后两种新来源变成 `agent`、列与索引消失、行保留）；upgrade 后三列的反射形状与按模型建的表相同；用 MySQL 方言离线生成 upgrade 与 downgrade 的 SQL（六个取值、收窄回四个、改值在收窄之前）；模型声明与迁移一致；按模型建表后存取带编号与新来源的消息、带最近编号的联系人。每条测试写明守住的验收标准。
+- 两处旧测试随之的最小改动：`test_contact_model_unmapped.py` 的期望列集合加 `wa_conversation_ref`；`test_migration_012.py` 断言取值的那一行改为六个取值，逐列比较形状的循环跳过 `author_kind` 并加注释（SQLite 的枚举按最长取值定长，021 加宽后与 012 不同，改由 021 的测试比较）。
+- 没有改服务、路由、schema、前端。
+
+### 偏离了什么
+
+- 无
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## 登记 CRM-TASK-101 至 105：第 4 阶段第 1 项「收事件」（2026-12-10）
 
 ### 做了什么
