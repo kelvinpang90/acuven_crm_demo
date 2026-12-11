@@ -41,6 +41,19 @@
 
 ---
 
+## CRM-TASK-108 第一次 run 失败后改契约（2026-12-11）
+
+- 现象：run 8fba2d53 以 `unexpected_changes` 停下。实现会话写到一半发现允许路径不够，声明 `CONTRACT_SCOPE_INSUFFICIENT`，但已经建了新测试文件，所以没有归到 `contract_scope_insufficient`。没有提交，没有 PR。
+- 原因：CRM-TASK-107 新增的 `backend/tests/test_owner_service.py` 有两条测试断言的是 108 之前的行为，按 108 的验收标准必然失败，而这个文件不在允许路径里，又要求「现有测试继续通过」。
+  - `test_reassign_with_new_number_notifies_new_number`：同一次编辑换人又改号码，原来只写新号码一行；108 之后先按换人写一行，再按改号码给旧号码（落空）与新号码各写一行，共三行。
+  - `test_autocount_new_contact_records_time_without_owner`：已有联系人没有号码，同步带来了号码，原来时刻不动；108 之后号码真的变了，要推时刻并写通知。
+- 核对：在临时检出里照验收标准写了一版原型跑全量后端测试，1955 条里只有这两条失败；按下面的预期改完后全部通过。原型不提交，实现仍由 Worker 做。
+- 改动：`.platform/tasks.yaml` 只改 CRM-TASK-108：允许路径加 `backend/tests/test_owner_service.py`，测试那条验收标准点名这两条测试改成什么，其余现有测试仍不改。规则、设计与 planning-v1 不变。
+- 设计闸门：kelvinpang90/acuven_crm_demo#288，规则没有变。预审：不重跑，登记时已跑过两轮，这次只补路径，缺口用原型加全量测试核对过。
+- 教训见 `tasks/lessons.md` L9。
+
+---
+
 ## CRM-TASK-107 改负责人只走一个函数，记设定时刻，换人时给号码的落点写通知（2026-12-11）
 
 ### 做了什么
