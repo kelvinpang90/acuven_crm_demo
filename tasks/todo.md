@@ -37,6 +37,28 @@
 
 ---
 
+## CRM-TASK-113 收件箱会话与联系人详情加去回复按钮，在新标签页打开工作台（2026-12-11）
+
+### 做了什么
+
+- `frontend/src/types/index.ts`：`Contact`（列表与详情共用）加可选的 `workbench_reply_available`。
+- `frontend/src/services/contacts.ts`：新增 `createWorkbenchLink(id)`（`POST /contacts/{id}/workbench-link`，返回 `{ url }`），网址不写日志与控制台。
+- `frontend/src/pages/Inbox/ConversationView.tsx`：按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 5.2 节与第十七节第 11 条，WhatsApp 会话头部在会话已读的联系人详情 `workbench_reply_available` 为真时显示「去回复」；点击时在处理函数里同步 `window.open('', '_blank')`，返回空就提示浏览器拦下了新标签页、不调接口；否则调签链接接口，成功后把那个标签页的 `opener` 置空再导到返回的网址，失败就关掉那个标签页并按状态码提示（403 无权、503 未配置、其他暂时无法打开工作台）；请求进行中按钮不可再点，切换会话时复位。
+- `frontend/src/pages/Contacts/ContactDetailPanel.tsx`：面板按当前联系人 id 自己调一次详情接口取 `workbench_reply_available`，切换联系人后丢弃旧请求的结果，取不到、为假或缺失都不显示；按钮放在操作区最上面，点击做法与提示同收件箱。
+- `frontend/src/locales/{en,zh}/inbox.json`、`frontend/src/locales/{en,zh}/contacts.json`：按钮与四种提示的文案同时加在两个语言的两个命名空间。
+- 回复框、发送、模板、认领、交还与重试都没有改。
+
+### 偏离了什么
+
+- 无。
+
+### 验证到什么程度
+
+- 前端类型检查与构建由 PR 的必需检查 frontend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+- 没有在浏览器里实际操作过。
+
+---
+
 ## CRM-TASK-112 新增签工作台链接的接口，联系人详情返回能否去工作台回复（2026-12-11）
 
 ### 做了什么

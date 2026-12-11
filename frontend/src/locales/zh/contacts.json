@@ -119,6 +119,11 @@
     "id": "客户编号（只加商机）"
   },
   "phoneConflict": "号码冲突",
+  "workbenchReply": "去回复",
+  "workbenchPopupBlocked": "浏览器拦下了新标签页，请允许本站弹出窗口后再试。",
+  "workbenchForbidden": "你无权回复这个客户",
+  "workbenchNotConfigured": "工作台尚未配置",
+  "workbenchUnavailable": "暂时无法打开工作台",
   "duplicateTitle": "可能重复",
   "duplicateOwner": "负责人：{{name}}",
   "duplicateRules": {

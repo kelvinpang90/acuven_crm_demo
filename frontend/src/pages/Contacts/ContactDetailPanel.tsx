@@ -1,5 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
+import axios from 'axios';
 import { useIsMobile } from '@/hooks/useBreakpoint';
 import Badge from '@/components/common/Badge';
 import Modal from '@/components/common/Modal';
@@ -44,6 +46,48 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
   const [newDeal, setNewDeal] = useState({ title: '', status: 'lead', priority: 'mid', amount: '0' });
   const [savingDeal, setSavingDeal] = useState(false);
   const [duplicates, setDuplicates] = useState<DuplicateResult | null>(null);
+  const [workbenchAvailable, setWorkbenchAvailable] = useState(false);
+  const [openingWorkbench, setOpeningWorkbench] = useState(false);
+  const activeContactId = useRef(contact.id);
+  activeContactId.current = contact.id;
+
+  // The list row has no workbench_reply_available, so the detail is read for it
+  // (docs/chatbot-workbench.md 5.2); a result for a previous contact is dropped
+  // and a failed read hides the button.
+  useEffect(() => {
+    let current = true;
+    setWorkbenchAvailable(false);
+    setOpeningWorkbench(false);
+    contactsApi.getContact(contact.id)
+      .then((res) => { if (current) setWorkbenchAvailable(res.data.data.workbench_reply_available === true); })
+      .catch(() => { /* ignore */ });
+    return () => { current = false; };
+  }, [contact.id]);
+
+  // LINK 6.2 step 1: the blank tab opens synchronously in the click, so the
+  // browser does not treat it as a pop-up; the URL is never logged.
+  const openWorkbench = async () => {
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      toast.error(t('workbenchPopupBlocked'));
+      return;
+    }
+    const requestedContactId = contact.id;
+    setOpeningWorkbench(true);
+    try {
+      const response = await contactsApi.createWorkbenchLink(requestedContactId);
+      tab.opener = null;
+      tab.location.href = response.data.data.url;
+    } catch (error: unknown) {
+      tab.close();
+      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+      toast.error(status === 403
+        ? t('workbenchForbidden')
+        : status === 503 ? t('workbenchNotConfigured') : t('workbenchUnavailable'));
+    } finally {
+      if (activeContactId.current === requestedContactId) setOpeningWorkbench(false);
+    }
+  };
 
   // Possible duplicates (docs/contact-duplicate-hints.md 5.2, 6.4); a result for a
   // previous contact that arrives after switching is dropped.
@@ -184,6 +228,11 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
 
           {/* Actions */}
           <div className="flex gap-2 flex-wrap">
+            {workbenchAvailable && (
+              <button type="button" onClick={openWorkbench} disabled={openingWorkbench} className="btn-primary text-sm w-full">
+                {t('workbenchReply')}
+              </button>
+            )}
             <button onClick={onEdit} className="btn-primary text-sm flex-1">
               {t('common:edit')}
             </button>

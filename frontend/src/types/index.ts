@@ -42,6 +42,8 @@ export interface Contact {
   reply_claimed_by_name: string | null;
   reply_claimed_until: string | null;
   phone_conflict: boolean;
+  // Only the detail endpoint returns it (docs/chatbot-workbench.md 5.2).
+  workbench_reply_available?: boolean;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;
