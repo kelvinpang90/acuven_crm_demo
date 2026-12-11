@@ -57,7 +57,7 @@
 
 ### 设计闸门与预审
 
-- 设计闸门：`docs/chatbot-workbench.md`（kelvinpang90/acuven_crm_demo#288，Kelvin 2026-12-10 批准）；第十八节是登记时的补充，随本登记 PR 请 Kelvin 批准。123 改表结构，适用；其余是删功能，引用同一 PR。
+- 设计闸门：`docs/chatbot-workbench.md`（kelvinpang90/acuven_crm_demo#288，Kelvin 2026-12-10 批准）；第十八节是登记时的补充，Kelvin 2026-12-11 在本登记 PR（#307）的会话里批准，原话「批准，合并」。123 改表结构，适用；其余是删功能，引用同一 PR。
 - `contract_check`：ready to register，十一项都没有拆分 WARN；planning-v1 `ok, next: CRM-TASK-107`。WARN 只有原有的四条，与本次无关。
 - 预审（`docs/chatbot-workbench.md`，对登记分支的干净克隆）。前两轮之后各拆过一次，编号往后移；下面括号里是现在的编号：
   - 第 1 轮（当时九项，114 至 122，全跑）：七项 `READY` 无发现。115（现 115、116）`NOT_READY`：`DESIGN_DEFECT` 整个删模板的两个测试文件，会丢掉重试功能仅有的测试，而重试那时还在；`TOO_LARGE` 约 1800 行。
