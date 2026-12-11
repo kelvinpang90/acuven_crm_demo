@@ -3390,3 +3390,356 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  # 以下十一个是第 4 阶段的第 4 项「收件箱改只读」（114 至 121）与第 5 项「清理」（122 至 124），设计见 docs/chatbot-workbench.md 第六、七节与第十八节
+  # （设计 Kelvin 2026-12-10 批准，kelvinpang90/acuven_crm_demo#288）。对应设计第十一节草案 CR-13 至 CR-18；CR-14、CR-15 按代码依赖重拆成 115 至 121，见第十八节第 2 条。
+  # ⚠️ 要等 LINK 第 9 节第 4 步真机验收通过才能做：114 放在 planning-v1「已阻塞」，其余都直接或间接依赖它、放「后续计划」，114 没完成就排不上。
+  #    解除阻塞之前先照第十八节第 1 条对照当时的 master 复核这十一项（107 至 113 会改到同一批文件）。
+  # 迁移号：123 取 024（down_revision 023）。设计预审的完整输出在 tasks/todo.md「登记 CRM-TASK-114 至 124」。
+  - id: CRM-TASK-114
+    title: 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节前端部分、第 6.2 节与第十八节第 3 条，WhatsApp 会话去掉回复框、模板弹窗、认领、交还、重试与发送中计时，原位置换成一行提示加去回复按钮；邮件会话照旧能回复。
+      只改前端，后端接口留给后面的任务删。
+    status: ready
+    depends_on:
+      - CRM-TASK-113
+    acceptance_criteria:
+      - WhatsApp 会话底部不再有回复框，换成一行提示（回复请到工作台）；旁边放去回复按钮，显示条件与点击做法同会话头部那个（CRM-TASK-113），两处共用同一个处理函数、共用请求进行中的禁用状态，不各写一份；按钮不显示时提示照样显示；头部的按钮保留
+      - 邮件会话的 ReplyBox 照旧：主题、正文、发送、AI 起草（channel 固定 email）、回复框翻译与覆盖确认的行为都不变；ReplyBox 删掉全部 WhatsApp 分支（24 小时窗口、缺号码提示、发模板、认领冲突与接手并发送、4096 字上限），TemplateDialog.tsx 整个删除
+      - ConversationView 删掉认领状态与认领、释放、接手按钮，交还 AI 的按钮、确认与延时刷新，重试按钮，以及发送中的 45 秒计时；author_kind 为 agent 且没有 external_id 的历史 WhatsApp 消息一律显示未确认送出、没有按钮（M-9），判断条件不变、仍只在会话渠道为 WhatsApp 时显示；接管状态、送达状态与失败原因、消息来源、模板标签、会话简报、每条消息的翻译、转派、推送刷新与加载更早的消息都不变
+      - MessageList 去掉别人正在处理的小标，Inbox 的 index.tsx 去掉为认领重算的 30 秒时钟，now 这个属性从三个组件一并去掉；意图与紧急度标签、未读数、排序与筛选不变
+      - services/messages.ts 删 sendWhatsApp、getWhatsAppTemplates、sendWhatsAppTemplate、retryWhatsApp，services/contacts.ts 删 handbackWhatsApp、claim、releaseClaim、activeClaim 与只给它们用的类型，services/ai.ts 的 createReplyDraft 只接受 email；types/index.ts 删模板、认领的类型，以及 Contact 与 Conversation 上的 wa_reply_window_until 和三个 reply_claimed 字段；全前端不再出现对这些接口、字段以及 retryErrorMessage、handbackErrorMessage、claimedMessage、claimErrorMessage 的引用，也不留没人用的函数、状态与属性（构建不检查这一点）
+      - en 与 zh 的 inbox.json 同步加提示文案、删掉只被上述代码用到的文案；仍被引用的、以及改动之前就没人引用的文案不动；两个文件的键集合一致
+      - 不改其他页面与后端；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/todo.md 新增 CRM-TASK-114 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]；改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Inbox/ConversationView.tsx
+      - frontend/src/pages/Inbox/ReplyBox.tsx
+      - frontend/src/pages/Inbox/TemplateDialog.tsx
+      - frontend/src/pages/Inbox/MessageList.tsx
+      - frontend/src/pages/Inbox/index.tsx
+      - frontend/src/services/messages.ts
+      - frontend/src/services/contacts.ts
+      - frontend/src/services/ai.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/inbox.json
+      - frontend/src/locales/zh/inbox.json
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-115
+    title: 删掉读模板与发模板的接口，重试模板消息的测试先搬走
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条，删掉 WhatsApp 模板的两个接口与请求模型。
+      模板服务留给 CRM-TASK-116，文字发送与重试留给 CRM-TASK-117、118；重试此时还在，它的测试不能跟着丢。
+    status: ready
+    depends_on:
+      - CRM-TASK-114
+    acceptance_criteria:
+      - routers/messages.py 删 GET /api/messages/whatsapp/templates 与 POST /api/messages/whatsapp/send-template 两个路由、_template_dict、对 chatbot_template_service 的引用，以及 _send_result 里只有模板发送才会返回的分支（NO_OPT_IN、TEMPLATE_PENDING、TEMPLATE_UNKNOWN、TEMPLATE_PARAMS）；文字发送与重试（含重试模板消息）的行为不变
+      - schemas/message.py 删 WhatsAppTemplateSendRequest 与只给它用的常量和导入；chatbot_template_service.py 与 chatbot_send_service.py 不改
+      - 消息上的 template_name、template_language、template_params 三列与各消息接口返回的 template_name 不变（历史消息与工作台的模板回复要用）
+      - tests/test_template_api.py 整个删除，删之前先搬走守住保留行为的用例，断言不减：test_messages_carry_template_name 搬到 tests/test_chatbot_fields_api.py；四条 test_template_retry 开头的与 test_text_send_returns_empty_template_name 搬到 tests/test_chatbot_reply_api.py，连同它们要用的夹具
+      - 新文件 backend/tests/test_whatsapp_write_routes_removed.py：管理员登录后请求这两个路径得到 404，且没有新增消息；测试不引用任何发送服务或模板服务，要断言没有发出请求时替换的是 httpx 的客户端；每条测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-115 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端、表结构与配置；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/messages.py
+      - backend/app/schemas/message.py
+      - backend/tests/test_template_api.py
+      - backend/tests/test_chatbot_fields_api.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_whatsapp_write_routes_removed.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-116
+    title: 删掉模板服务，重试模板消息的测试搬到发送服务的测试里
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条，删掉接口删完后没有人用的模板服务。
+      重试模板消息的代码在发送服务里，留给 CRM-TASK-118，所以它的测试先搬家、不删。
+    status: ready
+    depends_on:
+      - CRM-TASK-115
+    acceptance_criteria:
+      - services/chatbot_template_service.py 整个删除；backend 下不再引用它；chatbot_send_service.py 不改
+      - tests/test_chatbot_template_service.py 整个删除，删之前把重试一节的四条（test_template_retry_with_the_window_closed_calls_send_template、test_template_retry_keeps_the_row_whatever_the_outcome、test_template_retry_keeps_the_other_retry_checks、test_text_retry_still_calls_the_text_send）连同要用的夹具搬到 tests/test_chatbot_send_service.py，断言不减
+      - 每条搬动的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-116 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口、前端、表结构与配置；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/chatbot_template_service.py
+      - backend/tests/test_chatbot_template_service.py
+      - backend/tests/test_chatbot_send_service.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-117
+    title: 删掉 WhatsApp 文字发送与重试的接口和接口测试
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条，删掉 CRM 经 Chatbot 发 WhatsApp 回复与重试的两个接口。
+      发送服务里的业务函数与它们的测试留给 CRM-TASK-118；交还、认领、邮件发送不动。
+    status: ready
+    depends_on:
+      - CRM-TASK-116
+    acceptance_criteria:
+      - routers/messages.py 删 POST /api/messages/whatsapp/send 与 POST /api/messages/{message_id}/whatsapp/retry 两个路由、_send_result 与用不到的导入；schemas/message.py 删 WhatsAppSendRequest；POST /api/messages/email/send 的行为不变
+      - chatbot_send_service.py、claim_service.py 与 routers/contacts.py 不改；contact_service 里认领冲突的拼装仍给认领接口用，不改
+      - 测试：test_chatbot_reply_api.py 删经接口发送与重试的用例（含 CRM-TASK-115 搬来的），留交还、agent_reply、消息字段与窗口字段的；test_contact_claim_api.py 删发送与重试遇到认领的用例
+      - test_message_permission.py 里验证发送接口拒绝无权用户的那条改为对 POST /api/messages/email/send 验证：403、错误码 NOT_ASSIGNED、没有调用 email_service 的发送函数；权限矩阵那条不变
+      - backend/tests/test_whatsapp_write_routes_removed.py 加两条路径：对有号码且 24 小时内来过消息的联系人请求发送、对一条未确认的客服消息请求重试，都是 404，不新增也不改动消息、不发出任何请求（替换 httpx 的客户端来断言，不引用 chatbot_send_service；设计第十二节例 13）；每条新增或改写的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-117 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端、表结构与配置；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/messages.py
+      - backend/app/schemas/message.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_contact_claim_api.py
+      - backend/tests/test_message_permission.py
+      - backend/tests/test_whatsapp_write_routes_removed.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-118
+    title: 发送服务删掉发送与重试的函数，只留交还 AI 用到的
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条，删掉接口删完后没有人用的发送与重试函数和它们的测试。
+      交还 AI 用到的部分先留着，由 CRM-TASK-119 删；认领接口与认领服务留给 CRM-TASK-120。
+    status: ready
+    depends_on:
+      - CRM-TASK-117
+    acceptance_criteria:
+      - chatbot_send_service.py 删 send_agent_reply、retry_agent_reply、SendReplyResult 与只给它们用的函数、常量和导入（含对 claim_service 的引用）；只留交还要用的 handback_to_ai、HandbackResult、发请求与解析接管状态的函数、它用到的结果常量；交还的行为不变
+      - 测试：tests/test_chatbot_send_service.py 整个删除；test_chatbot_send_claim.py 只留换负责人清认领那条及它用到的夹具；test_chatbot_reply_rules.py 删重试的用例，留 agent_reply 与交还的
+      - 不新增测试；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-118 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口、前端、表结构与配置；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/chatbot_send_service.py
+      - backend/tests/test_chatbot_send_service.py
+      - backend/tests/test_chatbot_send_claim.py
+      - backend/tests/test_chatbot_reply_rules.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-119
+    title: 删掉交还 AI 的接口与整个发送服务
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、6 条，删掉交还 AI 的接口，发送服务不再有人用、整个删除。
+      负责人通知的后台任务、收事件写接管状态都不动；认领留给 CRM-TASK-120。
+    status: ready
+    depends_on:
+      - CRM-TASK-118
+      - CRM-TASK-109
+    acceptance_criteria:
+      - routers/contacts.py 删 POST /api/contacts/{contact_id}/whatsapp/handback；contact_service.py 删只给它用的 handover_to_dict；联系人与会话仍照旧返回接管状态的三个字段
+      - services/chatbot_send_service.py 整个删除；chatbot_event_service.py 删只给它用的 write_response_handover；handover_changed 事件的处理（update_handover）不变；backend/app 下不再引用 chatbot_send_service
+      - utils/chatbot_signature.py 与 tasks/owner_notifier.py 不改，负责人通知照旧发送、签名不变；config.py 的 chatbot_send_url 与 chatbot_send_secret 保留，只把注释改成只用来通知 Chatbot 负责人变了
+      - 测试：test_chatbot_reply_rules.py 删交还的用例、留 agent_reply 的；test_chatbot_reply_api.py 删交还的用例；test_owner_notifier.py 只去掉断言发送服务引用共用签名函数的那处，用同一密钥验出签名的断言保留
+      - test_inbox_events.py 里借 write_response_handover 验证批量更新接管列会推送一次的那条，改为直接执行同样写接管三列的批量更新语句，断言不变（提交前不推送、提交后推送一次）
+      - backend/tests/test_whatsapp_write_routes_removed.py 加交还的路径：对正在接管中的联系人请求得到 404，接管三列不变；每条新增或改写的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-119 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端、表结构与环境变量；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/contacts.py
+      - backend/app/services/chatbot_send_service.py
+      - backend/app/services/contact_service.py
+      - backend/app/services/chatbot_event_service.py
+      - backend/app/config.py
+      - backend/tests/test_chatbot_reply_rules.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_owner_notifier.py
+      - backend/tests/test_inbox_events.py
+      - backend/tests/test_whatsapp_write_routes_removed.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-120
+    title: 删掉认领的接口与服务，联系人和会话不再返回认领与回复窗口
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 7 条，删掉认领与释放的接口、认领服务，联系人与会话列表不再返回回复窗口与认领字段。
+      联系人表的认领两列与模型映射先留着，由 CRM-TASK-122、123 分两次删。
+    status: ready
+    depends_on:
+      - CRM-TASK-118
+    acceptance_criteria:
+      - routers/contacts.py 删 POST 与 DELETE /api/contacts/{contact_id}/claim 及只给它们用的辅助函数；services/claim_service.py 整个删除；schemas/contact.py 删 ClaimRequest，ContactResponse 删 wa_reply_window_until 与三个 reply_claimed 字段
+      - contact_service.py 删回复窗口的查询、认领的全部查询与拼装函数以及只给它们用的辅助函数；联系人接口（列表、详情，以及新建、编辑等返回联系人的接口）与 routers/messages.py 的会话列表都不再返回 wa_reply_window_until、reply_claimed_by、reply_claimed_by_name、reply_claimed_until 这四个键，其余键与值不变
+      - 编辑联系人换负责人时不再清认领两列；设定时刻、负责人通知与消息 assigned_to 的同步照旧；除 models/contact.py 与 services/inbox_events.py 外，backend/app 下不再出现 reply_claimed
+      - 测试：test_claim_service.py、test_contact_claim_api.py、test_chatbot_send_claim.py 整个删除；test_chatbot_reply_api.py 删回复窗口的用例；test_owner_service.py 若用到认领两列，造数与断言都去掉、只测清认领的用例整条删，没有就不改这个文件；做完后 backend/tests 里只有 test_contact_model_unmapped.py、test_inbox_events.py 与各迁移测试还给联系人设或读这两列
+      - backend/tests/test_whatsapp_write_routes_removed.py 加认领与释放两条路径，只断言 404、不碰认领两列；同一文件里新增断言：联系人列表、详情与会话列表的每一项都没有这四个键；每条新增的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-120 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端、模型与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/contacts.py
+      - backend/app/routers/messages.py
+      - backend/app/services/claim_service.py
+      - backend/app/services/contact_service.py
+      - backend/app/schemas/contact.py
+      - backend/tests/test_claim_service.py
+      - backend/tests/test_contact_claim_api.py
+      - backend/tests/test_chatbot_send_claim.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_owner_service.py
+      - backend/tests/test_whatsapp_write_routes_removed.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-121
+    title: AI 起草回复只支持邮件，WhatsApp 起草请求回 422
+    purpose: >-
+      按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 8 条，起草回复去掉 WhatsApp 用法，评测样例随之改成邮件。
+      不改提示词与发给模型的数据范围，所以不用重新评测；会话简报、翻译与其他 AI 功能不动。
+    status: ready
+    depends_on:
+      - CRM-TASK-114
+    acceptance_criteria:
+      - schemas/ai.py 的 ReplyDraftRequest 只接受 channel 为 email：whatsapp 与其他值都是 422，这个字段仍必填；routers/ai.py 不用改
+      - ai_assist_service.generate_reply_draft 的 channel 参数保留、只接受 email，传 whatsapp 返回 INVALID_INPUT 且不调用模型、不写 AI 请求记录；发给模型的数据块的键与取值不变（channel 为 email，快照照旧含 WhatsApp 与邮件消息）
+      - ai_features.py 删 WHATSAPP_DRAFT_SCHEMA，validate_reply_draft 去掉 channel 参数、只按邮件规则校验（正文 1 至 1500、主题 1 至 150、提醒 0 至 200 字符）；REPLY_DRAFT_SYSTEM 一个字不改
+      - evals/samples/reply_draft.json 里 8 个 WhatsApp 样例只把 params.channel 改为 email，covers 里的渠道说明随之改写，消息、单据、员工要求与禁止出现的内容不变，仍是 16 个样例；docs/ai-eval.md 样例表里起草回复那一行改成只有邮件
+      - 测试：test_ai_api.py 加 whatsapp 为 422 的一例、原来用 whatsapp 的成功用例改用 email；test_ai_features.py 与 test_reply_draft_documents.py 改用 email 与 EMAIL_DRAFT_SCHEMA，WhatsApp 专有的长度用例删掉或改成邮件的上限；test_evals_samples_inbox.py 的渠道计数改为 16 个 email，其他计数不变
+      - 每条新增或改写的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-121 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端、提示词与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/schemas/ai.py
+      - backend/app/services/ai_assist_service.py
+      - backend/app/services/ai_features.py
+      - backend/evals/samples/reply_draft.json
+      - backend/tests/test_ai_api.py
+      - backend/tests/test_ai_features.py
+      - backend/tests/test_reply_draft_documents.py
+      - backend/tests/test_evals_samples_inbox.py
+      - docs/ai-eval.md
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-122
+    title: 联系人模型取消认领两列的映射，收件箱推送不再监听它们
+    purpose: >-
+      按 docs/chatbot-workbench.md 第七节第 1 步与第十八节第 9 条，模型不再映射 reply_claimed_by 与 reply_claimed_until，收件箱推送的监听列去掉这两列。
+      只改模型与推送钩子：库里的列先留着，等这一版上线后由 CRM-TASK-123 删。
+    status: ready
+    depends_on:
+      - CRM-TASK-120
+    acceptance_criteria:
+      - models/contact.py 删 reply_claimed_by、reply_claimed_until 两个字段及其注释，其他字段与索引不变；不加迁移
+      - services/inbox_events.py 的监听列去掉这两列，模块说明随之改；接管三列与 assigned_to 变化仍推送，消息写入仍推送；backend/app 下不再出现 reply_claimed
+      - 测试：test_contact_model_unmapped.py 的期望列去掉这两列、说明补一句，索引不变；test_inbox_events.py 删认领变化会推送的那条；test_migration_019.py 删依赖模型有这两列的两条（模型与迁移一致、不带这两列新建为空）及用不到的导入，迁移本身的用例保留
+      - 新增测试：在带这两列的旧表结构上（由现有模型建表后手工加上两个可空列），新建、读取与修改联系人都成功，两列保持原值；每条新增或改写的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-122 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/models/contact.py
+      - backend/app/services/inbox_events.py
+      - backend/tests/test_contact_model_unmapped.py
+      - backend/tests/test_inbox_events.py
+      - backend/tests/test_migration_019.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-123
+    title: 删除联系人表的认领两列
+    purpose: >-
+      按 docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条，加迁移 024 删掉 contacts 的 reply_claimed_by 与 reply_claimed_until。
+      只加迁移与它的测试。CRM-TASK-122 部署之后才能做，这样运行中的版本与回滚用的上一版都已不映射这两列。
+    status: ready
+    depends_on:
+      - CRM-TASK-122
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/024_drop_contact_reply_claim.py，revision 为 024、down_revision 为 023：upgrade 删 contacts 的 reply_claimed_until 与 reply_claimed_by，不动其他列、索引与数据
+      - downgrade 按迁移 019 的定义加回两列（字符串 36 可空、时间可空，没有外键与索引），原来的值不还原，写在迁移说明里
+      - 新测试 backend/tests/test_migration_024.py：迁移号与 down_revision；在内存 SQLite 的最小 contacts 表（含这两列与一行有值的数据）上执行 upgrade 再 downgrade，断言两列先消失、行与其他列的值还在，回来后两列可空且为空；用 MySQL 方言离线生成的语句只含对这两列的删与加；每条测试写明守住的是哪一条验收标准；现有迁移测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-123 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改模型、服务、接口与前端；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/024_drop_contact_reply_claim.py
+      - backend/tests/test_migration_024.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-124
+    title: 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
+    purpose: >-
+      按 docs/chatbot-workbench.md 第七节第 3 步与第十八节第 10 条，CRM 不再发起发送，删掉 agent_reply 回调的请求模型、路由分支与业务函数。
+      只删这一种事件：其他事件、历史客服消息的显示与 AI 读消息的作者对照都不动。
+    status: ready
+    depends_on:
+      - CRM-TASK-119
+    acceptance_criteria:
+      - schemas/chatbot_event.py 的事件类型去掉 agent_reply，删只给它用的 crm_message_id 字段与校验；routers/internal_chatbot.py 删它的分支；chatbot_event_service.py 删 store_agent_reply
+      - 验签通过后收到 agent_reply（字段齐全或残缺都一样）：200，应答只有 result 为 ignored，不改任何数据，按认不出的类型记一条 INFO；签名不对仍 401；其他已知类型的校验、存法与应答不变
+      - models/message.py 的 author_kind 仍有 agent 取值，历史客服消息照旧列出并带发送人名字，AI 功能读消息的作者对照不变
+      - 测试：test_chatbot_reply_rules.py 此时只剩 agent_reply 的用例，整个删除；test_chatbot_reply_api.py 删 agent_reply 的用例，留其他类型照旧分派与消息发送人字段的；test_chatbot_event_conversation_ref.py 删两条 agent_reply 的用例；test_chatbot_event_triage.py 与 test_chatbot_events_api_phase4.py 去掉 agent_reply 的用例与参数以及对 store_agent_reply 的替换
+      - test_chatbot_events_owner.py 若把 agent_reply 当作已知类型，改为断言它的应答只有 result 为 ignored，没有就不改这个文件；test_chatbot_events_api_phase4.py 的认不出的类型用例加上字段齐全与残缺的 agent_reply 各一例，并断言库里对应的客服消息不变；每条新增或改写的测试写明守住的是哪一条验收标准；其余现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/todo.md 新增 CRM-TASK-124 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 planning-v1 块；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，只删功能；依据 kelvinpang90/acuven_crm_demo#288），不合并、不直推
+    allowed_change_paths:
+      - backend/app/schemas/chatbot_event.py
+      - backend/app/routers/internal_chatbot.py
+      - backend/app/services/chatbot_event_service.py
+      - backend/tests/test_chatbot_reply_rules.py
+      - backend/tests/test_chatbot_reply_api.py
+      - backend/tests/test_chatbot_event_conversation_ref.py
+      - backend/tests/test_chatbot_event_triage.py
+      - backend/tests/test_chatbot_events_api_phase4.py
+      - backend/tests/test_chatbot_events_owner.py
+      - tasks/todo.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
