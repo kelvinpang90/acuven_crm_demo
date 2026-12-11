@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import settings
 from app.models.contact import Contact
 from app.models.message import Message
-from app.services import routing_service
+from app.services import owner_service, routing_service
 
 logger = logging.getLogger(__name__)
 
@@ -135,13 +135,13 @@ async def _process_email(db: AsyncSession, msg: email.message.Message) -> bool:
             id=str(uuid.uuid4()),
             name=from_name or from_addr,
             email=from_addr,
-            status="lead",
         )
+        await owner_service.set_owner(db, contact, None, notify=False)
         db.add(contact)
         await db.flush()
         assigned = await routing_service.assign_contact(db, contact)
         if assigned:
-            contact.assigned_to = assigned
+            await owner_service.set_owner(db, contact, assigned, notify=False)
 
     # Save message
     message = Message(

@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.autocount_document import AutocountDocument
 from app.models.contact import Contact
-from app.services import autocount_client
+from app.services import autocount_client, owner_service
 from app.utils.phone import phone_for_storage
 
 logger = logging.getLogger(__name__)
@@ -73,7 +73,8 @@ async def _sync_customers(db: AsyncSession) -> int:
             select(Contact).where(Contact.autocount_customer_code == customer_code)
         )
         contact = existing.scalar_one_or_none()
-        if contact is None:
+        created = contact is None
+        if created:
             contact = Contact(id=str(uuid.uuid4()), autocount_customer_code=customer_code)
             db.add(contact)
 
@@ -85,6 +86,10 @@ async def _sync_customers(db: AsyncSession) -> int:
         # write AutoCount's raw form back over the normalized number.
         contact.phone = phone_for_storage(d.get("Phone1") or None)
         contact.address = d.get("Address") or None
+        if created:
+            # No owner from AutoCount, but the time is recorded all the same
+            # (docs/chatbot-workbench.md 4.2). Before the next query autoflushes it.
+            await owner_service.set_owner(db, contact, None, notify=False)
         # `updated_at` is deliberately not assigned. The column carries
         # `onupdate`, so it moves by itself when one of the fields above actually
         # changed -- and stays put when the pull brought back exactly what we

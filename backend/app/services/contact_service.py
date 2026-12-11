@@ -9,7 +9,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.message import Message
 from app.models.user import User
-from app.services import access_service, claim_service, routing_service
+from app.services import access_service, claim_service, owner_service, routing_service
 from app.utils.phone import normalize_phone, phone_for_storage
 
 VALID_STATUSES = {"lead", "following", "negotiating", "won", "lost"}
@@ -154,10 +154,10 @@ async def create_contact(db: AsyncSession, data: dict, current_user: User) -> di
         phone=phone_for_storage(data.get("phone")),
         address=data.get("address"),
         notes=data.get("notes"),
-        assigned_to=data.get("assigned_to"),
         tags=data.get("tags"),
         autocount_customer_code=data.get("autocount_customer_code"),
     )
+    await owner_service.set_owner(db, contact, data.get("assigned_to"), notify=False)
     db.add(contact)
     await db.flush()
 
@@ -165,8 +165,7 @@ async def create_contact(db: AsyncSession, data: dict, current_user: User) -> di
     if not contact.assigned_to:
         assigned = await routing_service.assign_contact(db, contact)
         if assigned:
-            contact.assigned_to = assigned
-            await db.flush()
+            await owner_service.set_owner(db, contact, assigned, notify=False)
 
     # Auto-create initial Deal
     from app.models.deal import Deal as DealModel
@@ -216,7 +215,6 @@ async def update_contact(
         "phone",
         "address",
         "notes",
-        "assigned_to",
         "tags",
         "last_contact",
         "is_archived",
@@ -230,6 +228,9 @@ async def update_contact(
     contact.updated_at = datetime.utcnow()
 
     if reassigned:
+        # After the other fields, so a number changed in the same edit is the
+        # one whose landing is notified (docs/chatbot-workbench.md 4.2, 4.3).
+        await owner_service.set_owner(db, contact, new_assignee, notify=True)
         # A claim says who is replying for the previous owner; it means nothing
         # after the handover (docs/chatbot-phase3.md 5.2).
         contact.reply_claimed_by = None
@@ -471,7 +472,6 @@ async def import_contacts(
                 address=row.get("address") or None,
                 notes=row.get("notes") or None,
                 tags=tags,
-                assigned_to=final_assigned,
             )
             # Rows carrying no owner of their own: without this, an import run by
             # an admin leaves every contact ownerless, and an ownerless contact is
@@ -484,7 +484,7 @@ async def import_contacts(
                     final_assigned = await routing_service.assign_by_strategy(
                         db, contact, assign_strategy
                     )
-                contact.assigned_to = final_assigned
+            await owner_service.set_owner(db, contact, final_assigned, notify=False)
 
             db.add(contact)
             await db.flush()

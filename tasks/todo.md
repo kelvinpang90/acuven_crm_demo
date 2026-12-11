@@ -42,6 +42,29 @@
 
 ---
 
+## CRM-TASK-107 改负责人只走一个函数，记设定时刻，换人时给号码的落点写通知（2026-12-11）
+
+### 做了什么
+
+- 新文件 `backend/app/services/owner_service.py`，按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 4.2 节、第 4.3 节第 1 条、第 4.4 节「什么时候写」与第十七节第 4、5 条：
+  `set_owner(db, contact, owner_id, *, notify)` 对还没写库的联系人只赋 `assigned_to` 与「UTC 现在截到毫秒」；已写库的先 flush，再 `SELECT … FOR UPDATE` 加 `populate_existing` 锁住重读，新时刻取现在与锁后旧值加 1 毫秒中较晚的，写两列、flush、返回新时刻。
+  `notify` 为真且 `CHATBOT_SEND_URL`、`CHATBOT_SEND_SECRET` 都配了时，对规范化号码与 BSUID 各求落点，落点是它自己的才在发件箱写一行（只放这一个身份、新负责人、新时刻、`attempts` 0），只 flush 不 commit。
+- 落点：事件服务的 `_contact_by_phone`、`_contact_by_bsuid` 移到 `owner_service`（改名 `contact_by_phone`、`contact_by_bsuid`），事件服务改为引用；`owner_service` 不引用别的服务。
+- 调用处：`create_contact`、`import_contacts`、事件建联系人、邮件入站建联系人、AutoCount 同步新建都在必填字段赋完值之后、第一次 flush 之前调 `set_owner(…, notify=False)`；create、事件、邮件在 flush 之后的路由指派改由 `set_owner(…, notify=False)` 写。
+  `update_contact` 不再在字段循环里写 `assigned_to`，只在真的换了负责人时、其他字段写入之后调 `set_owner(…, notify=True)`；消息负责人的同步与清认领照旧。
+- 邮件入站建联系人去掉模型没有的 `status` 参数。
+- 新测试 `backend/tests/test_owner_service.py`：新建五处都有时刻、不写通知（含创建时的路由指派）；例 7 转派一行通知及内容，号码与 BSUID 各一行；例 8 同一毫秒两次相差 1 毫秒、两行；例 9 前半同号码较晚的联系人只改自己、不写；号码规范化不了按 BSUID 写；都没有不写；未配置发送（三种组合）不写；同一负责人不调 `set_owner`；编辑同时改号码按新号码写；另一个会话推过时刻后仍晚 1 毫秒；未写库时只赋值不写库；新建不带路由指派不触发收件箱刷新，路由指派与编辑换人照旧触发。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 邮件入站建联系人原来传了模型没有的 `status` 参数、一运行就抛错，这里去掉，入站邮件从此能建出联系人（修复现有缺陷，验收标准要求一并去掉）。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## 登记 CRM-TASK-114 至 124：第 4 阶段第 4 项「收件箱改只读」与第 5 项「清理」（2026-12-11）
 
 ### 做了什么

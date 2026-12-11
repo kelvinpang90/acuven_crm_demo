@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.message import Message
-from app.services import routing_service
+from app.services import owner_service, routing_service
 from app.utils.phone import normalize_phone
 
 STORED = "stored"
@@ -141,35 +141,15 @@ async def process_event(
 # ---------------------------------------------------------------------------
 
 
-async def _contact_by_phone(db: AsyncSession, phone: str) -> Optional[Contact]:
-    """Earliest created live contact with this number (P2); ties go to the
-    smallest id."""
-    result = await db.execute(
-        select(Contact)
-        .where(Contact.phone == phone, Contact.deleted_at.is_(None))
-        .order_by(Contact.created_at.asc(), Contact.id.asc())
-        .limit(1)
-    )
-    return result.scalars().first()
-
-
-async def _contact_by_bsuid(db: AsyncSession, bsuid: str) -> Optional[Contact]:
-    result = await db.execute(
-        select(Contact)
-        .where(Contact.whatsapp_bsuid == bsuid, Contact.deleted_at.is_(None))
-        .limit(1)
-    )
-    return result.scalars().first()
-
-
 async def _find_contact(
     db: AsyncSession, phone: Optional[str], bsuid: Optional[str]
 ) -> Optional[Contact]:
     """Section 5 steps 1 and 2 without changing anything. `phone` is already
-    normalized (or None)."""
-    contact = await _contact_by_phone(db, phone) if phone else None
+    normalized (or None). Where a number or BSUID lands is owner_service's, as
+    owner notifications follow the same landing (docs/chatbot-workbench.md 4.3)."""
+    contact = await owner_service.contact_by_phone(db, phone) if phone else None
     if contact is None and bsuid:
-        contact = await _contact_by_bsuid(db, bsuid)
+        contact = await owner_service.contact_by_bsuid(db, bsuid)
     return contact
 
 
@@ -192,17 +172,21 @@ async def _find_or_create_contact(
 ) -> Contact:
     """Section 5 "找联系人" for message events. `phone` is already normalized
     (or None); at least one of `phone` and `bsuid` is set."""
-    contact = await _contact_by_phone(db, phone) if phone else None
+    contact = await owner_service.contact_by_phone(db, phone) if phone else None
     if contact is not None:
         # Fill in the BSUID unless another live contact already holds it.
-        if bsuid and not contact.whatsapp_bsuid and await _contact_by_bsuid(db, bsuid) is None:
+        if (
+            bsuid
+            and not contact.whatsapp_bsuid
+            and await owner_service.contact_by_bsuid(db, bsuid) is None
+        ):
             await _release_bsuid_from_deleted(db, bsuid)
             contact.whatsapp_bsuid = bsuid
             await db.flush()
         return contact
 
     if bsuid:
-        contact = await _contact_by_bsuid(db, bsuid)
+        contact = await owner_service.contact_by_bsuid(db, bsuid)
         if contact is not None:
             # The visitor has shared their number since.
             if phone and not contact.phone:
@@ -217,11 +201,12 @@ async def _find_or_create_contact(
         phone=phone,
         whatsapp_bsuid=bsuid,
     )
+    await owner_service.set_owner(db, contact, None, notify=False)
     db.add(contact)
     await db.flush()
     assigned = await routing_service.assign_contact(db, contact)
     if assigned:
-        contact.assigned_to = assigned
+        await owner_service.set_owner(db, contact, assigned, notify=False)
     db.add(
         Deal(
             id=str(uuid.uuid4()),
