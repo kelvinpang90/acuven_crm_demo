@@ -280,7 +280,8 @@ async def test_reassign_notifies_number_and_bsuid_separately(
     await _reassign(async_session_maker, "c1", "u-s2")
 
     rows = await _outbox(async_session_maker)
-    assert sorted((r.phone, r.bsuid) for r in rows) == sorted([(PHONE, None), (None, "MY.b1")])
+    assert len(rows) == 2
+    assert {(r.phone, r.bsuid) for r in rows} == {(PHONE, None), (None, "MY.b1")}
     assert all(r.owner_ref == "u-s2" and r.owner_set_at == NOW for r in rows)
 
 
