@@ -199,7 +199,7 @@ async def test_conversation_ref_variants(client, async_session_maker, caplog, re
     with caplog.at_level(logging.INFO, logger=LOGGER):
         resp = await _post(client, _valid("customer_message", conversation_ref=ref))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     message = (await _messages(async_session_maker))["wamid.in"]
     assert message.conversation_ref == stored
     assert (await _contact(async_session_maker)).wa_conversation_ref == stored
@@ -293,7 +293,7 @@ async def test_workbench_reply_with_template_is_stored_and_listed(client, async_
         conversation_ref="501",
     )
     resp = await _post(client, body)
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     message = (await _messages(async_session_maker))["wamid.workbench_reply"]
     assert message.direction == "outbound"
     assert message.author_kind == "workbench"
@@ -314,7 +314,7 @@ async def test_phone_reply_is_stored_with_its_template(client, async_session_mak
     body = _reply("phone_reply", template={"name": "hello", "language": "ms"})
     with caplog.at_level(logging.INFO, logger=LOGGER):
         resp = await _post(client, body)
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     message = (await _messages(async_session_maker))["wamid.phone_reply"]
     assert message.author_kind == "phone"
     assert message.sent_by is None
@@ -357,7 +357,7 @@ async def test_invalid_template_counts_as_none(
     await _seed(async_session_maker)
     with caplog.at_level(logging.INFO, logger=LOGGER):
         resp = await _post(client, _reply(template=template))
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     message = (await _messages(async_session_maker))["wamid.workbench_reply"]
     assert (message.template_name, message.template_language) == (None, None)
     assert (_warnings(caplog) != []) is warned
@@ -381,7 +381,7 @@ async def test_crm_user_ref_variants(client, async_session_maker, caplog, ref, s
     await _seed(async_session_maker)
     with caplog.at_level(logging.INFO, logger=LOGGER):
         resp = await _post(client, _reply(crm_user_ref=ref))
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     message = (await _messages(async_session_maker))["wamid.workbench_reply"]
     assert message.sent_by == stored
     assert (_warnings(caplog) != []) is warned
@@ -422,8 +422,8 @@ async def test_reply_duplicate_and_no_triage(client, async_session_maker, monkey
     monkeypatch.setattr(internal_chatbot, "_queue_triage", queued)
     first = await _post(client, _reply(event_type, bot_id="bot-1"))
     again = await _post(client, _reply(event_type, bot_id="bot-1"))
-    assert first.json() == {"result": "stored"}
-    assert again.json() == {"result": "duplicate"}
+    assert first.json()["result"] == "stored"
+    assert again.json()["result"] == "duplicate"
     queued.assert_not_awaited()
 
 

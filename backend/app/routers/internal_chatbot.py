@@ -4,7 +4,8 @@ docs/chatbot-workbench.md 3.1 to 3.4).
 Reachable only on the shared Docker network; nginx forwards nothing under
 /internal/. The signature is checked against the raw body before the body is
 parsed. A handled event answers `{"result": ...}` at the top level, without the
-usual `ok()` wrapper: the chatbot reads only the top-level `result`.
+usual `ok()` wrapper: the chatbot reads only the top-level `result`. Events about
+a visitor with a contact also carry `owner_ref` and `owner_set_at` (4.5).
 """
 
 import hashlib
@@ -12,6 +13,7 @@ import hmac
 import logging
 import re
 import time
+from datetime import datetime
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, Request
@@ -103,6 +105,21 @@ async def _queue_triage(
         logger.exception("triage not queued for external_id %s", wa_message_id)
 
 
+def _answers_owner(event_type: str, result: str) -> bool:
+    """Events whose answer carries the visitor's owner (docs/chatbot-workbench.md
+    4.5): message events stored or duplicate, and handover_changed whatever its
+    result. Whether a contact is found decides the rest."""
+    if event_type in chatbot_event_service.MESSAGE_EVENTS:
+        return result in (chatbot_event_service.STORED, chatbot_event_service.DUPLICATE)
+    return event_type == "handover_changed"
+
+
+def _utc_ms(value: datetime) -> str:
+    """UTC with three millisecond digits and a trailing Z, e.g. 2026-12-10T08:00:00.123Z."""
+    value = chatbot_event_service.to_naive_utc(value)
+    return value.strftime("%Y-%m-%dT%H:%M:%S") + f".{value.microsecond // 1000:03d}Z"
+
+
 def _invalid_event(fields: dict):
     logger.warning("chatbot event rejected: %s", sorted(fields))
     return fail("Invalid event body", code="INVALID_EVENT", fields=fields, status_code=422)
@@ -180,8 +197,18 @@ async def chatbot_event(
         )
     else:
         result = await chatbot_event_service.process_event(db, **event.service_kwargs())
+    owner = None
+    if _answers_owner(event.type, result):
+        owner = await chatbot_event_service.response_owner(
+            db, event.visitor.phone, event.visitor.bsuid
+        )
     await db.commit()
     if event.type == "customer_message" and result == chatbot_event_service.STORED:
         await _queue_triage(db, background_tasks, event.message.wa_message_id)
     logger.info("chatbot event %s type=%s result=%s", event.event_id, event.type, result)
-    return JSONResponse({"result": result})
+    content = {"result": result}
+    if owner is not None:
+        owner_ref, owner_set_at = owner
+        content["owner_ref"] = owner_ref
+        content["owner_set_at"] = _utc_ms(owner_set_at)
+    return JSONResponse(content)

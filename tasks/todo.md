@@ -40,6 +40,25 @@
 
 ---
 
+## CRM-TASK-110 会话事件的应答带上访客当前的负责人与设定时刻（2026-12-11）
+
+### 做了什么
+
+- `chatbot_event_service.response_owner(db, phone, bsuid)`，按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 4.5 节与第十七节第 8 条：号码先规范化，用事件现有的 `_find_contact`（先号码后 BSUID、只找未删除的，不建、不补）找联系人；找不到返回空；找到时 `owner_set_at` 为空就 `set_owner(它, 它现在的负责人, notify=False)` 补上，返回（负责人, 时刻）。
+- 事件接口在提交之前调它：消息类五种事件结果为 `stored` 或 `duplicate`、以及 `handover_changed`（任何结果）时调用，找到联系人就在应答加 `owner_ref` 与 `owner_set_at`（UTC、三位毫秒、以 `Z` 结尾）。`process_event` 的返回值与事件的存法不变；没找到联系人、`delivery_status`、`agent_reply`、`messages_purged`、认不出的类型与错误应答照旧只有 `result` 或原来的错误外壳。
+- 现有测试只改因此失败的整个应答断言，改为断言 `result`：`test_chatbot_events_api.py` 十处、`test_chatbot_events_api_phase4.py` 七处、`test_chatbot_event_triage.py` 六处；`test_chatbot_reply_api.py` 里两处事件断言不涉及已有联系人，不受影响，没改。
+- 新测试 `backend/tests/test_chatbot_events_owner.py`：五种消息事件 `stored` 与 `duplicate` 都带两个键且与库里一致、已有时刻不被推；新建联系人带新负责人与时刻；只有 BSUID 的访客按 BSUID 找到；`handover_changed` 存下与更旧被忽略都带；找不到联系人（含只有已删除的）不带；空时刻就地补上、负责人不变、配了发送也不写通知；服务函数只找不建；时刻格式（整秒、前导零、最后一毫秒）与 `owner_ref` 为 null；同号码多个联系人取落点（最早建的未删除者）；`delivery_status`、`agent_reply`、`messages_purged`、认不出的类型、被忽略的消息事件只有 `result`，422、401、503 不带。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-108 删联系人、改号码与补身份时给新落点推时刻并写负责人通知（2026-12-11）
 
 ### 做了什么

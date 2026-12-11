@@ -153,6 +153,22 @@ async def _find_contact(
     return contact
 
 
+async def response_owner(
+    db: AsyncSession, phone: Optional[str], bsuid: Optional[str]
+) -> Optional[tuple[Optional[str], datetime]]:
+    """The owner and owner_set_at an event's answer carries (docs/chatbot-workbench.md
+    4.5): the visitor's contact found the way events find it, only finding, never
+    creating or filling in. A contact without a time (the deployment gap of 4.1)
+    gets one now, its owner unchanged and nobody notified. None when no live
+    contact is found."""
+    contact = await _find_contact(db, normalize_phone(phone), bsuid or None)
+    if contact is None:
+        return None
+    if contact.owner_set_at is None:
+        await owner_service.set_owner(db, contact, contact.assigned_to, notify=False)
+    return contact.assigned_to, contact.owner_set_at
+
+
 async def _release_bsuid_from_deleted(db: AsyncSession, bsuid: str) -> None:
     """The unique index on whatsapp_bsuid also covers soft-deleted contacts;
     take the BSUID off them before a live contact uses it (9.1)."""
