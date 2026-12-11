@@ -3307,7 +3307,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 5.1 节第 3 条、第 5.3 节与第十七节第 9 条，新建签令牌的业务函数与三项配置。
       只做业务规则与配置：接口、联系人详情的新字段与部署文档留给 CRM-TASK-112，按钮留给 CRM-TASK-113。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - config.py 新增 workbench_url、workbench_tenant、chatbot_login_secret 三项，默认空串；workbench_url 用 Settings 的字段校验器在构造配置时校验一次：去掉末尾斜杠后必须是 http 或 https 开头、只有协议、主机与可选端口（没有路径、查询、片段与用户信息），不合格时改为空串并记一条 ERROR（不记密钥），之后读取不再校验、不再记
