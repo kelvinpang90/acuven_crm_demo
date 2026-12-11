@@ -3363,7 +3363,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 5.2 节与第十七节第 11 条，在收件箱 WhatsApp 会话头部与联系人详情加「去回复」按钮，按 LINK 6.2 第 1 步的开窗做法打开工作台。
       只改前端：回复框照旧（它的去留属于第 4 项），不改后端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-112
     acceptance_criteria:
