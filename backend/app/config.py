@@ -1,4 +1,30 @@
+import logging
+from urllib.parse import urlsplit
+
+from pydantic import field_validator
 from pydantic_settings import BaseSettings
+
+logger = logging.getLogger(__name__)
+
+
+def _is_origin_url(url: str) -> bool:
+    """True when url is http(s)://host[:port] with nothing else."""
+    if any(ch in url for ch in "?#@ \t\r\n"):
+        return False
+    try:
+        parts = urlsplit(url)
+        _ = parts.port  # raises ValueError on a malformed port
+    except ValueError:
+        return False
+    return (
+        parts.scheme in ("http", "https")
+        and bool(parts.hostname)
+        and parts.path == ""
+        and parts.query == ""
+        and parts.fragment == ""
+        and parts.username is None
+        and parts.password is None
+    )
 
 
 class Settings(BaseSettings):
@@ -69,6 +95,29 @@ class Settings(BaseSettings):
     # Off by default; with it on, customer conversations are sent to the AI
     # module without a staff click. Missing AI settings also count as off.
     ai_triage_enabled: bool = False
+
+    # Entering the Chatbot workbench (docs/chatbot-workbench.md section 5.3).
+    # WORKBENCH_URL is the browser-facing address, scheme, host and optional
+    # port only; a malformed value is treated as not configured. Any of the
+    # three empty: the workbench link is not offered.
+    workbench_url: str = ""
+    workbench_tenant: str = ""
+    chatbot_login_secret: str = ""
+
+    @field_validator("workbench_url")
+    @classmethod
+    def _check_workbench_url(cls, value: str) -> str:
+        url = value.rstrip("/")
+        if url == "":
+            return ""
+        if not _is_origin_url(url):
+            # The value itself is not logged: it may carry user info.
+            logger.error(
+                "WORKBENCH_URL is not an http(s) origin (scheme, host, optional port); "
+                "treating the workbench as not configured"
+            )
+            return ""
+        return url
 
     @property
     def database_url(self) -> str:

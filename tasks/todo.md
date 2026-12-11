@@ -39,6 +39,24 @@
 
 ---
 
+## CRM-TASK-111 签发进入工作台的一次性令牌，新增工作台地址、租户与登录密钥三项配置（2026-12-11）
+
+### 做了什么
+
+- `config.py` 新增 `workbench_url`、`workbench_tenant`、`chatbot_login_secret`，默认空串，按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 5.3 节与第十七节第 9 条：`workbench_url` 由字段校验器在构造配置时校验一次，去掉末尾斜杠后必须是 `http` 或 `https`、只有主机与可选端口（有路径、查询、片段、用户信息、空白或端口不合法都不行），不合格改为空串并记一条 ERROR（不写地址本身与任何密钥）；空串照旧为空、不记。
+- 新文件 `backend/app/services/workbench_link_service.py`：`is_configured()` 三项都非空为真；`build_link(user_id, conversation_ref)` 用 `python-jose` 签 HS256 JWT（密钥为 `chatbot_login_secret` 的 UTF-8 字节，头里 `kid` 为 `current`），声明 `iss`、`aud`、`sub`、`ten`、`conv`（编号为空不放）、`iat`、`exp`（现在加 60 秒，整数秒）、`jti`（新的 UUID），返回 `<工作台地址>/workbench/#crm=<令牌>`；未配置时抛 `WorkbenchNotConfiguredError`；不写日志。
+- 新测试 `backend/tests/test_workbench_link_service.py`：同一密钥与 aud 解出全部声明；`alg` 与 `kid`；编号为 None 与空串时没有 `conv`；`exp - iat == 60`；两次 `jti` 不同；网址形状；未配置抛错；日志不含令牌、网址与密钥；三项都填时为真、缺任一项为假；三项默认空串；校验器四例（末尾斜杠、带路径（只记一条 ERROR、之后读取不再记）、`ftp` 开头、空串）直接构造 `Settings`，其余替换 `settings` 的属性。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-110 会话事件的应答带上访客当前的负责人与设定时刻（2026-12-11）
 
 ### 做了什么
