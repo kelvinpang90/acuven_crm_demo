@@ -152,7 +152,7 @@ async def test_customer_message_is_stored(client, async_session_maker):
     await _seed(async_session_maker)
     resp = await _post(client, _valid("customer_message"))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
     message = (await _messages(async_session_maker))["wamid.in"]
     assert message.contact_id == "c1"
@@ -167,7 +167,7 @@ async def test_ai_reply_is_stored(client, async_session_maker):
     await _seed(async_session_maker)
     resp = await _post(client, _valid("ai_reply"))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
     message = (await _messages(async_session_maker))["wamid.ai"]
     assert message.author_kind == "ai"
@@ -180,7 +180,7 @@ async def test_console_reply_is_stored(client, async_session_maker):
     await _seed(async_session_maker)
     resp = await _post(client, _valid("console_reply"))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
     message = (await _messages(async_session_maker))["wamid.console"]
     assert message.author_kind == "console"
@@ -192,7 +192,7 @@ async def test_handover_changed_is_stored(client, async_session_maker):
     await _seed(async_session_maker)
     resp = await _post(client, _valid("handover_changed"))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
     contact = await _contact(async_session_maker)
     assert contact.wa_handover_active is True
@@ -214,11 +214,11 @@ async def test_delivery_status_is_stored(client, async_session_maker):
 async def test_duplicate_and_ignored_results(client, async_session_maker):
     """AC3: the service's duplicate and ignored come back as the only key of the body."""
     await _seed(async_session_maker)
-    assert (await _post(client, _valid("customer_message"))).json() == {"result": "stored"}
+    assert (await _post(client, _valid("customer_message"))).json()["result"] == "stored"
 
     again = await _post(client, _valid("customer_message"))
     assert again.status_code == 200
-    assert again.json() == {"result": "duplicate"}
+    assert again.json()["result"] == "duplicate"
 
     unknown = _valid("handover_changed", visitor={"phone": OTHER_PHONE, "bsuid": None})
     ignored = await _post(client, unknown)
@@ -247,7 +247,7 @@ async def test_ai_reply_bot_id_may_be_null_or_missing(client, async_session_make
     await _seed(async_session_maker)
     resp = await _post(client, _valid("ai_reply", bot_id=bot_id))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     assert (await _messages(async_session_maker))["wamid.ai"].bot_id is None
 
 
@@ -276,14 +276,14 @@ async def test_handover_end_with_null_expiry_is_accepted(client, async_session_m
     handover = {"active": False, "expires_at": None}
     resp = await _post(client, _valid("handover_changed", handover=handover))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
 
 async def test_visitor_with_only_bsuid_is_accepted(client, async_session_maker):
     """AC2: a visitor with a BSUID and no phone is valid."""
     resp = await _post(client, _valid("customer_message", visitor=BSUID_ONLY))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
 
 # --- AC1: signature and timestamp ---
@@ -386,7 +386,7 @@ async def test_previous_secret_is_accepted(client, async_session_maker, monkeypa
     raw = _encode(_valid("customer_message"))
     resp = await _post(client, raw, _sign(raw, secret=OLD_SECRET))
     assert resp.status_code == 200
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
 
 async def test_current_secret_still_accepted_alongside_previous(

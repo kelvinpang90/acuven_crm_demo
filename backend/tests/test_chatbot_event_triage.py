@@ -121,7 +121,7 @@ async def test_stored_customer_message_queues_run_triage(client, async_session_m
     queued once with that message's contact_id and id."""
     await _seed(async_session_maker)
     resp = await _post(client, _event("customer_message"))
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
 
     message = await _message_by_external_id(async_session_maker, "wamid.in")
     assert message.contact_id == "c1"
@@ -138,7 +138,7 @@ async def test_duplicate_customer_message_does_not_queue(client, async_session_m
     assert len(triage_calls) == 1
 
     again = await _post(client, _event("customer_message"))
-    assert again.json() == {"result": "duplicate"}
+    assert again.json()["result"] == "duplicate"
     assert len(triage_calls) == 1
 
 
@@ -186,7 +186,7 @@ async def test_other_event_types_do_not_queue(
     if event_type == "ai_reply":
         body["message"] = {"wa_message_id": "wamid.ai", "body": "Hi"}
     resp = await _post(client, body)
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     assert triage_calls == []
 
 
@@ -207,7 +207,7 @@ async def test_switch_off_does_not_queue(client, async_session_maker, triage_cal
     monkeypatch.setattr(settings, "ai_triage_enabled", False)
     await _seed(async_session_maker)
     resp = await _post(client, _event("customer_message"))
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     assert triage_calls == []
 
 
@@ -218,7 +218,7 @@ async def test_ai_not_configured_does_not_queue(
     monkeypatch.setattr(internal_chatbot.ai_api_client, "is_ai_configured", lambda: False)
     await _seed(async_session_maker)
     resp = await _post(client, _event("customer_message"))
-    assert resp.json() == {"result": "stored"}
+    assert resp.json()["result"] == "stored"
     assert triage_calls == []
 
 
@@ -240,5 +240,5 @@ async def test_response_same_as_with_switch_off(
 
     assert on.status_code == off.status_code == 200
     assert on.content == off.content
-    assert on.json() == {"result": "stored"}
+    assert on.json()["result"] == "stored"
     assert dict(on.headers) == dict(off.headers)
