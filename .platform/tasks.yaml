@@ -3180,7 +3180,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 4.2 节、第 4.3 节第 1 条、第 4.4 节「什么时候写」与第十七节第 4、5 条，新建 owner_service：联系人负责人与设定时刻唯一的写入处，
       新建联系人的五个地方记时刻、不发通知，编辑联系人真的换了负责人时为落点写发件箱。只做业务规则：落点变化（删联系人、改号码、补身份）留给 CRM-TASK-108，发送留给 CRM-TASK-109；不改接口、前端与表结构。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-106
     acceptance_criteria:
