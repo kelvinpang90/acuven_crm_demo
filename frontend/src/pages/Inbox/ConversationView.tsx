@@ -73,6 +73,15 @@ function handbackErrorMessage(error: unknown, t: TFunction<'inbox'>) {
   }
 }
 
+function workbenchErrorMessage(error: unknown, t: TFunction<'inbox'>) {
+  if (!axios.isAxiosError(error)) return t('workbenchUnavailable');
+  switch (error.response?.status) {
+    case 403: return t('workbenchForbidden');
+    case 503: return t('workbenchNotConfigured');
+    default: return t('workbenchUnavailable');
+  }
+}
+
 function isHandoverActive(handover: WhatsAppHandover) {
   return handover.wa_handover_active && !!handover.wa_handover_updated_at;
 }
@@ -128,6 +137,7 @@ export default function ConversationView({ contactId, contactName, channel, now,
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [retryingId, setRetryingId] = useState<string | null>(null);
   const [handingBack, setHandingBack] = useState(false);
+  const [openingWorkbench, setOpeningWorkbench] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [briefing, setBriefing] = useState(false);
   const [brief, setBrief] = useState<{ contactId: string; data: AiConversationBrief } | null>(null);
@@ -247,6 +257,7 @@ export default function ConversationView({ contactId, contactName, channel, now,
     setHasOlder(false);
     setLoadingOlder(false);
     setHandingBack(false);
+    setOpeningWorkbench(false);
     setClaiming(false);
     setReassigning(false);
     setBrief(null);
@@ -353,6 +364,28 @@ export default function ConversationView({ contactId, contactName, channel, now,
       if (activeContactId.current === requestedContactId) toast.error(handbackErrorMessage(error, t));
     } finally {
       if (activeContactId.current === requestedContactId) setHandingBack(false);
+    }
+  };
+
+  // LINK 6.2 step 1: the blank tab opens synchronously in the click, so the
+  // browser does not treat it as a pop-up; the URL is never logged.
+  const openWorkbench = async () => {
+    const tab = window.open('', '_blank');
+    if (!tab) {
+      toast.error(t('workbenchPopupBlocked'));
+      return;
+    }
+    const requestedContactId = contactId;
+    setOpeningWorkbench(true);
+    try {
+      const response = await contactsApi.createWorkbenchLink(requestedContactId);
+      tab.opener = null;
+      tab.location.href = response.data.data.url;
+    } catch (error: unknown) {
+      tab.close();
+      toast.error(workbenchErrorMessage(error, t));
+    } finally {
+      if (activeContactId.current === requestedContactId) setOpeningWorkbench(false);
     }
   };
 
@@ -481,6 +514,11 @@ export default function ConversationView({ contactId, contactName, channel, now,
             )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
+          {channel === 'whatsapp' && contact?.workbench_reply_available === true && (
+            <button type="button" className="btn-primary text-xs" disabled={openingWorkbench} onClick={openWorkbench}>
+              {t('workbenchReply')}
+            </button>
+          )}
           {channel === 'whatsapp' && contact && (
             <button type="button" className="btn-secondary text-xs" disabled={claiming} onClick={changeClaim}>
               {!claim ? t('claim') : claimIsMine ? t('releaseClaim') : t('takeover')}

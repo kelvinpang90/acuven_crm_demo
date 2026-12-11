@@ -119,6 +119,11 @@
     "id": "Customer ID (add deal only)"
   },
   "phoneConflict": "Phone conflict",
+  "workbenchReply": "Reply in workbench",
+  "workbenchPopupBlocked": "The browser blocked the new tab. Allow pop-ups for this site and try again.",
+  "workbenchForbidden": "You do not have permission to reply to this customer",
+  "workbenchNotConfigured": "The workbench is not configured",
+  "workbenchUnavailable": "The workbench cannot be opened right now",
   "duplicateTitle": "Possible duplicates",
   "duplicateOwner": "Owner: {{name}}",
   "duplicateRules": {

@@ -55,6 +55,10 @@ export const contactsApi = {
   handbackWhatsApp: (id: string) =>
     api.post<ApiResponse<WhatsAppHandover>>(`/contacts/${id}/whatsapp/handback`),
 
+  // The URL carries a one-time login token; never log it.
+  createWorkbenchLink: (id: string) =>
+    api.post<ApiResponse<{ url: string }>>(`/contacts/${id}/workbench-link`),
+
   claim: (id: string, takeover = false) =>
     api.post<ApiResponse<ClaimResult>>(`/contacts/${id}/claim`, { takeover }),
 
