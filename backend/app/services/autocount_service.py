@@ -26,7 +26,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.autocount_document import AutocountDocument
 from app.models.contact import Contact
 from app.services import autocount_client, owner_service
-from app.utils.phone import phone_for_storage
+from app.utils.phone import normalize_phone, phone_for_storage
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +77,7 @@ async def _sync_customers(db: AsyncSession) -> int:
         if created:
             contact = Contact(id=str(uuid.uuid4()), autocount_customer_code=customer_code)
             db.add(contact)
+        old_phone = normalize_phone(contact.phone)
 
         contact.name = name
         contact.company = company_name or None
@@ -90,6 +91,13 @@ async def _sync_customers(db: AsyncSession) -> int:
             # No owner from AutoCount, but the time is recorded all the same
             # (docs/chatbot-workbench.md 4.2). Before the next query autoflushes it.
             await owner_service.set_owner(db, contact, None, notify=False)
+        elif contact.deleted_at is None:
+            # Only a real change of number moves a landing; anything else would
+            # dirty the row every run (docs/chatbot-workbench.md section 17
+            # item 6). A soft-deleted contact is no landing.
+            new_phone = normalize_phone(contact.phone)
+            if new_phone != old_phone:
+                await owner_service.reland(db, contact, [(old_phone, None), (new_phone, None)])
         # `updated_at` is deliberately not assigned. The column carries
         # `onupdate`, so it moves by itself when one of the fields above actually
         # changed -- and stays put when the pull brought back exactly what we

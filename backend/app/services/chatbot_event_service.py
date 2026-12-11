@@ -183,6 +183,8 @@ async def _find_or_create_contact(
             await _release_bsuid_from_deleted(db, bsuid)
             contact.whatsapp_bsuid = bsuid
             await db.flush()
+            # The BSUID now lands here (docs/chatbot-workbench.md 4.3 rule 2).
+            await owner_service.reland(db, contact, [(None, bsuid)])
         return contact
 
     if bsuid:
@@ -192,6 +194,7 @@ async def _find_or_create_contact(
             if phone and not contact.phone:
                 contact.phone = phone
                 await db.flush()
+                await owner_service.reland(db, contact, [(phone, None)])
             return contact
         await _release_bsuid_from_deleted(db, bsuid)
 

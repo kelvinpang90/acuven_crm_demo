@@ -41,6 +41,33 @@
 
 ---
 
+## CRM-TASK-108 删联系人、改号码与补身份时给新落点推时刻并写负责人通知（2026-12-11）
+
+### 做了什么
+
+- `owner_service.set_owner` 加可选关键字参数 `not_before`：新时刻取现在、锁后旧值加 1 毫秒与 `not_before` 三者中最晚的；不传时与 CRM-TASK-107 相同。
+- `owner_service.reland(db, changed, identities)`，按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 4.3 节第 2 条与第十七节第 6 条：
+  先 `set_owner(X, X 现在的负责人, notify=False)` 推被改联系人 X 的时刻 t；身份是（规范化号码, 空）或（空, BSUID）对，两者都空的跳过。
+  每个身份求落点 Y，锁住 Y 后再求一次，不是同一个就换成新结果重来，最多三次，仍不稳定按最后一次的结果；M 取 t 与持有这个身份的所有未删除联系人 `owner_set_at` 中最大的，`set_owner(Y, Y 现在的负责人, notify=False, not_before=M 加 1 毫秒)`，再写一行（`contact_id` 为 Y、这个身份、Y 的负责人、Y 的新时刻）。
+  落空时写一行 `owner_ref` 为空、时刻为 t、`contact_id` 为 X 的通知。没配发送时不写通知，时刻照推。写发件箱行的代码与第 1 条共用一个小函数。
+- 调用处：
+  `soft_delete_contact` 设 `deleted_at` 之后，身份为被删联系人的规范化号码与 BSUID，`assigned_to` 不变；
+  `update_contact` 在换负责人（如有）之后，规范化后的号码真的变了才调用，身份为旧号码与新号码（规范化不了的不算）；
+  AutoCount 同步只对未删除的已有联系人、规范化后的号码真的变了才调用；
+  事件给按号码找到的联系人补 BSUID、给按 BSUID 找到的联系人补号码时，身份为补上的那一个，同一事务。
+- 新测试 `backend/tests/test_owner_reland.py`：`not_before` 取最晚；例 11 删唯一的联系人写一行空负责人（含旧时刻比现在晚），号码与 BSUID 各一行；例 9 后半删最早的同号码联系人后落点改到下一个、时刻严格晚于删除者（含新落点旧时刻比现在晚），带它的负责人、不写空通知；只有不能规范化的号码不写；没配发送不写；改号码旧号码与新号码各按落点写；改号码后自己成为新号码的落点而原落点时刻比现在晚时仍晚于它；同一号码换写法不写；改成不能规范化的号码只写旧号码；AutoCount 号码不变时联系人行与发件箱都不变，已软删除的不写，号码变了写两行；事件补 BSUID、补号码各写一行。每条测试写明守住的验收标准。
+- `backend/tests/test_owner_service.py` 只改验收标准点名的两条：编辑同时换人改号码期望三行；AutoCount 那条给 `c-known` 补上与同步返回相同的号码，原有断言不变。
+
+### 偏离了什么
+
+- 无。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-108 第一次 run 失败后改契约（2026-12-11）
 
 - 现象：run 8fba2d53 以 `unexpected_changes` 停下。实现会话写到一半发现允许路径不够，声明 `CONTRACT_SCOPE_INSUFFICIENT`，但已经建了新测试文件，所以没有归到 `contract_scope_insufficient`。没有提交，没有 PR。
