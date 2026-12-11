@@ -38,6 +38,25 @@
 
 ---
 
+## CRM-TASK-112 新增签工作台链接的接口，联系人详情返回能否去工作台回复（2026-12-11）
+
+### 做了什么
+
+- `routers/contacts.py` 新增 `POST /api/contacts/{contact_id}/workbench-link`，按 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第 5.1 节与第十七节第 10 条：要登录、无请求体；未配置回 503 `NOT_CONFIGURED`；`may_access_contact` 不过、联系人不存在或已删除（管理员也查一次未删除的联系人）都回与交还、认领相同的 403 `NOT_ASSIGNED`；否则用当前登录用户的 id 与联系人的 `wa_conversation_ref` 调 `build_link`，回统一成功外壳、`data` 为 `{"url": …}`。这个接口自己返回的 200、403、503 都加 `Cache-Control: no-store`；共用登录依赖不改。不从请求取身份，不写日志。
+- `contact_service.get_contact` 新增 `workbench_reply_available`：`is_configured()` 为真且这个联系人至少有一条 `channel=whatsapp` 的消息（一次 `EXISTS` 查询）；列表接口不加。
+- `DEPLOY.md` 第 1.4 节环境变量清单补 `WORKBENCH_URL`、`WORKBENCH_TENANT`、`CHATBOT_LOGIN_SECRET`（空值），注明登录密钥与 Chatbot 的 `CRM_LOGIN_SECRET` 同值，且与事件、发送密钥及 CRM 自己的登录密钥 `SECRET_KEY` 都不同。
+- 新测试 `backend/tests/test_workbench_link_api.py`（对应设计例 12）：负责人签到的令牌 `sub` 为自己、`conv` 为编号；没有编号不带 `conv`；请求里带别人的身份仍签给登录用户；管理员可签、`sub` 为管理员；无权的销售、不存在与已删除的联系人（销售与管理员）都是 403 且应答逐字节相同；未配置 503；200、403、503 都带 `no-store`；日志不含令牌与网址；详情字段在未配置、没有消息、只有邮件、配置齐全且有 WhatsApp 消息（别的联系人的消息不算）时的值；列表不含该字段。每条测试写明守住的验收标准。
+
+### 偏离了什么
+
+- 无。
+
+### 验证到什么程度
+
+- 测试由 PR 的必需检查 backend 执行，检查结果由 Worker 和 CI 记录不写在这里。
+
+---
+
 ## CRM-TASK-111 签发进入工作台的一次性令牌，新增工作台地址、租户与登录密钥三项配置（2026-12-11）
 
 ### 做了什么

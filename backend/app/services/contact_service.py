@@ -2,14 +2,20 @@ import uuid
 from datetime import datetime, timedelta
 from typing import Iterable, Optional
 
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.message import Message
 from app.models.user import User
-from app.services import access_service, claim_service, owner_service, routing_service
+from app.services import (
+    access_service,
+    claim_service,
+    owner_service,
+    routing_service,
+    workbench_link_service,
+)
 from app.utils.phone import normalize_phone, phone_for_storage
 
 VALID_STATUSES = {"lead", "following", "negotiating", "won", "lost"}
@@ -136,7 +142,19 @@ async def get_contact(
     d["sources"] = summary.get(contact_id, {}).get("sources", [])
     d["wa_reply_window_until"] = (await _reply_windows_for(db, [contact_id])).get(contact_id)
     d.update((await claims_for(db, [contact]))[contact.id])
+    # Detail only, not the list (docs/chatbot-workbench.md 5.2).
+    d["workbench_reply_available"] = (
+        workbench_link_service.is_configured() and await _has_whatsapp_message(db, contact_id)
+    )
     return d
+
+
+async def _has_whatsapp_message(db: AsyncSession, contact_id: str) -> bool:
+    return bool(
+        await db.scalar(
+            select(exists().where(Message.contact_id == contact_id, Message.channel == "whatsapp"))
+        )
+    )
 
 
 async def create_contact(db: AsyncSession, data: dict, current_user: User) -> dict:

@@ -32,6 +32,7 @@ from app.services import (
     contact_service,
     duplicate_service,
     routing_service,
+    workbench_link_service,
 )
 from app.utils.response import fail, ok
 
@@ -423,6 +424,43 @@ async def handback_whatsapp(
     if result.category == chatbot_send_service.CHATBOT_FAILED:
         return fail("Chatbot handback failed", code="CHATBOT_FAILED", status_code=502)
     return ok(data=contact_service.handover_to_dict(result.contact))
+
+
+# --- Workbench link (docs/chatbot-workbench.md 5.1 and section 17 item 10) ---
+
+
+def _no_store(response):
+    # The URL carries a login token; nothing on the way may keep it.
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+@router.post("/{contact_id}/workbench-link")
+async def create_workbench_link(
+    contact_id: str,
+    db: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+):
+    if not workbench_link_service.is_configured():
+        return _no_store(
+            fail("Workbench is not configured", code="NOT_CONFIGURED", status_code=503)
+        )
+    if not await access_service.may_access_contact(db, current_user, contact_id):
+        return _no_store(_not_assigned())
+    # may_access_contact lets an admin through for any id, so missing and
+    # deleted customers are refused here.
+    row = (
+        await db.execute(
+            select(Contact.wa_conversation_ref).where(
+                Contact.id == contact_id, Contact.deleted_at.is_(None)
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        return _no_store(_not_assigned())
+    # Identity comes only from the login; the token and URL are never logged.
+    url = workbench_link_service.build_link(current_user.id, row.wa_conversation_ref)
+    return _no_store(ok(data={"url": url}))
 
 
 # --- Conversation claims (docs/chatbot-phase3.md 5.2 and section 14 items 4 and 8) ---
