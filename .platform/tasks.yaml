@@ -3275,7 +3275,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 4.5 节与第十七节第 8 条，收事件的应答在找到联系人时加 owner_ref 与 owner_set_at，设定时刻为空时就地补上。
       只做接口与它用到的一个查询函数：不改事件的存法、不改其他接口与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-107
     acceptance_criteria:
