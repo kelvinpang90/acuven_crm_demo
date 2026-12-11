@@ -228,7 +228,13 @@ async def test_autocount_new_contact_records_time_without_owner(
     monkeypatch.setattr(autocount_client, "get_all_debtors", debtors)
     await _seed(
         async_session_maker,
-        Contact(id="c-known", name="Known", autocount_customer_code="300-B001", owner_set_at=T0),
+        Contact(
+            id="c-known",
+            name="Known",
+            phone="60198765432",
+            autocount_customer_code="300-B001",
+            owner_set_at=T0,
+        ),
     )
     async with async_session_maker() as session:
         await autocount_service._sync_customers(session)
@@ -418,15 +424,21 @@ async def test_reassign_with_new_number_notifies_new_number(
     async_session_maker, send_configured, frozen_now
 ):
     """Guards AC4: set_owner runs after the other fields, so the landing is worked out
-    for the number as edited."""
+    for the number as edited. Then, per CRM-TASK-108, the change of number moves the
+    landings: the old number lands nowhere (null owner, 1 ms later) and the new one
+    is notified again 1 ms after that."""
     await _seed(
         async_session_maker,
         Contact(id="c1", name="C1", phone=PHONE, assigned_to="u-s1"),
     )
     await _reassign(async_session_maker, "c1", "u-s2", phone="+60 19-876 5432")
 
-    [row] = await _outbox(async_session_maker)
-    assert (row.phone, row.owner_ref) == ("60198765432", "u-s2")
+    rows = await _outbox(async_session_maker)
+    assert [(r.phone, r.owner_ref, r.owner_set_at) for r in rows] == [
+        ("60198765432", "u-s2", NOW),
+        (PHONE, None, NOW + timedelta(milliseconds=1)),
+        ("60198765432", "u-s2", NOW + timedelta(milliseconds=2)),
+    ]
 
 
 async def test_time_set_by_another_session_is_overtaken(

@@ -206,6 +206,7 @@ async def update_contact(
 
     new_assignee = data.get("assigned_to")
     reassigned = bool(new_assignee) and new_assignee != contact.assigned_to
+    old_phone = normalize_phone(contact.phone)
 
     allowed_fields = {
         "name",
@@ -243,6 +244,13 @@ async def update_contact(
             update(Message).where(Message.contact_id == contact.id).values(assigned_to=new_assignee)
         )
 
+    # After the change of owner: the old and the new number may now land
+    # elsewhere (docs/chatbot-workbench.md 4.3 rule 2). The BSUID cannot be
+    # edited here.
+    new_phone = normalize_phone(contact.phone)
+    if new_phone != old_phone:
+        await owner_service.reland(db, contact, [(old_phone, None), (new_phone, None)])
+
     await db.flush()
     return _contact_to_dict(contact)
 
@@ -269,6 +277,13 @@ async def soft_delete_contact(db: AsyncSession, contact_id: str) -> bool:
         return False
     now = datetime.utcnow()
     contact.deleted_at = now
+    # Its number and BSUID now land elsewhere or nowhere; its own owner stays
+    # and is not notified (docs/chatbot-workbench.md 4.3 rule 2, example 11).
+    await owner_service.reland(
+        db,
+        contact,
+        [(normalize_phone(contact.phone), None), (None, contact.whatsapp_bsuid or None)],
+    )
 
     # Cascade soft-delete all deals for this contact
     from app.services.deal_service import cascade_delete_by_contact
