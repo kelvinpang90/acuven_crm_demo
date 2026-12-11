@@ -3333,7 +3333,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 5.1、5.2 节「显示条件」、第 5.3 节最后一句与第十七节第 10 条，新增 POST /api/contacts/{contact_id}/workbench-link，
       联系人详情返回 workbench_reply_available，部署文档补三项环境变量。只做接口：不改前端、不改签令牌的规则。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-111
       - CRM-TASK-101
