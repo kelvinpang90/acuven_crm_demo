@@ -18,7 +18,7 @@
 ### 已阻塞
 
 - `CRM-TASK-109` 后台每十秒把负责人通知发给 Chatbot，失败退避重试，满一天放弃｜阻塞：等 Chatbot 的 /internal/crm/owner（L-T4）上线并由人确认，见 docs/chatbot-workbench.md 第十七节第 2 条
-- `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示｜阻塞：等 LINK 第 9 节第 4 步真机验收通过（Kelvin），并照 docs/chatbot-workbench.md 第十八节第 1 条复核 114 至 123
+- `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示｜阻塞：等 LINK 第 9 节第 4 步真机验收通过（Kelvin），并照 docs/chatbot-workbench.md 第十八节第 1 条复核 114 至 124
 
 ### 后续计划
 
@@ -30,13 +30,14 @@
 - `CRM-TASK-113` 收件箱会话与联系人详情加去回复按钮，在新标签页打开工作台
 - `CRM-TASK-115` 删掉读模板与发模板的接口，重试模板消息的测试先搬走
 - `CRM-TASK-116` 删掉模板服务，重试模板消息的测试搬到发送服务的测试里
-- `CRM-TASK-117` 删掉 WhatsApp 文字发送与重试的接口、规则和测试
-- `CRM-TASK-118` 删掉交还 AI 的接口与整个发送服务
-- `CRM-TASK-119` 删掉认领的接口与服务，联系人和会话不再返回认领与回复窗口
-- `CRM-TASK-120` AI 起草回复只支持邮件，WhatsApp 起草请求回 422
-- `CRM-TASK-121` 联系人模型取消认领两列的映射，收件箱推送不再监听它们
-- `CRM-TASK-122` 删除联系人表的认领两列
-- `CRM-TASK-123` 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
+- `CRM-TASK-117` 删掉 WhatsApp 文字发送与重试的接口和接口测试
+- `CRM-TASK-118` 发送服务删掉发送与重试的函数，只留交还 AI 用到的
+- `CRM-TASK-119` 删掉交还 AI 的接口与整个发送服务
+- `CRM-TASK-120` 删掉认领的接口与服务，联系人和会话不再返回认领与回复窗口
+- `CRM-TASK-121` AI 起草回复只支持邮件，WhatsApp 起草请求回 422
+- `CRM-TASK-122` 联系人模型取消认领两列的映射，收件箱推送不再监听它们
+- `CRM-TASK-123` 删除联系人表的认领两列
+- `CRM-TASK-124` 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
 <!-- openclaw:planning-v1:end -->
 
 ---
