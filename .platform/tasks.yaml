@@ -3212,7 +3212,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 4.3 节第 2 至 5 条与第十七节第 6 条，四种会改变访客落到哪个联系人的写入，在同一事务里给新落点推设定时刻并写通知，落空时写负责人为空的通知。
       只做业务规则，复用 CRM-TASK-107 的 owner_service；不改接口、前端与表结构，不发送。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-107
     acceptance_criteria:
