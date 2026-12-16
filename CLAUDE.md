@@ -13,7 +13,8 @@
 - **技术栈**：后端 FastAPI + SQLAlchemy（async）+ Alembic + MySQL / Redis（共享基建）；前端 Vite + React + TypeScript；
   Docker Compose 部署，合并到 master 即按提交 SHA 自动部署生产（[DEPLOY.md](DEPLOY.md)）
 - **任务编号**：`CRM-TASK-NNN`（控制面登记的 task_id_pattern：`^CRM-TASK-[0-9]{3}$`）
-- **任务清单**：[tasks/todo.md](tasks/todo.md)（顶部的 planning-v1 块决定下一项任务；其余是各任务的计划与记录）；教训在 [tasks/lessons.md](tasks/lessons.md)
+- **任务清单**：[tasks/todo.md](tasks/todo.md)（顶部的 planning-v1 块决定下一项任务；其余是登记说明、人工会话的计划与记录，以及 2026-12-17 之前各任务的记录）；
+  OpenClaw 的 run 写的任务记录在 [tasks/records.md](tasks/records.md)；教训在 [tasks/lessons.md](tasks/lessons.md)
 - **OpenClaw 契约**：[.platform/](.platform/)（project / commands / tasks 三个文件，默认 deny）
 
 ## 角色与流程
@@ -51,7 +52,9 @@ OpenClaw 的 Worker 直接在本仓库的主检出上 fetch、建 worktree；主
 - **共享文件清单**：登记时逐个对照，补齐 `allowed_change_paths`。
   - 前端页面任务：`frontend/src/App.tsx`（路由）、`frontend/src/locales/en/<模块>.json` 与 `frontend/src/locales/zh/<模块>.json`（两种语言的文案要同时改）
   - 后端接口任务：`backend/app/main.py`（新增 router 时）、对应的 `backend/app/schemas/<模块>.py`
-  - 记录：`tasks/todo.md`（只加任务记录段，不改 planning-v1 块）
+  - 记录：`tasks/records.md`（只加本任务的记录段）。`tasks/todo.md` 不写进任何任务的 `allowed_change_paths`
+- **`tasks/records.md` 只由 OpenClaw 的 run 写，`tasks/todo.md` 只由人工会话与自动收尾改**：两边改同一个文件，run 就会以 `branch_outdated` 失败。
+  早先的设计文档在任务拆分里把 `tasks/todo.md` 列作记录文件的，登记时一律换成 `tasks/records.md`。
 - **任务的标题、目的与验收标准里不写任何 `xxx://` 形式的地址、主机名、邮箱地址**（也不写 IP、绝对路径）：它们会原样进 PR 正文并过泄漏规则，被拒即 run 失败。
 - **任务的 `title` 写成一句中文说明**：80 字符内，单行，不用反引号、尖括号、「」『』【】〖〗、emoji、链接、路径。
 - **登记为 `ready` 之前按条件跑设计预审**（完整说明在控制面仓库 `docs/ONBOARD-PROJECT.md`「登记任务之前」）：
@@ -106,7 +109,7 @@ SSH / 远程登录、数据库连接与密码、任何认证连接测试、生�
 * 先计划——写到 tasks/todo.md，包含可选项
 * 验证计划——获得确认后再实施
 * 追踪进度——逐步标记完成项
-* 记录结果——在 tasks/todo.md 添加评审部分
+* 记录结果——人工会话在 tasks/todo.md 添加评审部分；OpenClaw 的 run 在 tasks/records.md 添加任务记录段
 * 记录教训——纠正后更新 tasks/lessons.md
 
 # 核心
