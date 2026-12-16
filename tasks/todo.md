@@ -36,6 +36,17 @@
 
 ---
 
+## run 的任务记录改写到 tasks/records.md（2026-12-17，人工会话）
+
+控制面 ACVDEV-TASK-220 的决定 K4 (a)（Kelvin 2026-12-17）：run 每次都往本文件加任务记录，而登记任务、改计划的 PR 也必改本文件，两边相交，run 会以 `branch_outdated` 失败。
+
+- [x] 新建 [records.md](records.md)，只由 OpenClaw 的 run 写；本文件只由人工会话与自动收尾改。旧记录留在本文件，不搬。
+- [x] `.platform/tasks.yaml`：12 个未完成任务（CRM-TASK-109、114 至 124）的可改路径与记录那条验收标准换成新文件；done 的条目没动。
+- [x] `CLAUDE.md` 与 `AGENTS.md`：任务清单、共享文件清单、任务管理几处改成一致。planning-v1 块没动。
+- 没改的地方：设计文档里的任务拆分表仍写着 `tasks/todo.md`，那是当时批准的草案，以 `tasks.yaml` 为准，规则文件里写明了登记时换成新文件；`deploy.yml` 的 `paths-ignore` 是给自动收尾用的，收尾仍只改 `tasks.yaml` 与本文件。
+
+---
+
 ## CRM-TASK-113 收件箱会话与联系人详情加去回复按钮，在新标签页打开工作台（2026-12-11）
 
 ### 做了什么
