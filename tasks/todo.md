@@ -14,10 +14,10 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
+1. `CRM-TASK-109` 后台每十秒把负责人通知发给 Chatbot，失败退避重试，满一天放弃
 
 ### 已阻塞
 
-- `CRM-TASK-109` 后台每十秒把负责人通知发给 Chatbot，失败退避重试，满一天放弃｜阻塞：等 Chatbot 的 /internal/crm/owner（L-T4）上线并由人确认，见 docs/chatbot-workbench.md 第十七节第 2 条
 - `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示｜阻塞：等 LINK 第 9 节第 4 步真机验收通过（Kelvin），并照 docs/chatbot-workbench.md 第十八节第 1 条复核 114 至 124
 
 ### 后续计划
@@ -33,6 +33,31 @@
 - `CRM-TASK-123` 删除联系人表的认领两列
 - `CRM-TASK-124` 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
 <!-- openclaw:planning-v1:end -->
+
+---
+
+## CRM-TASK-109 解除阻塞，移入当前计划（2026-12-19，人工会话）
+
+- 来由：109 等的是 Chatbot 接收负责人通知的接口（`/internal/crm/owner`，LINK 的 L-T4，见 [docs/chatbot-workbench.md](../docs/chatbot-workbench.md) 第十七节第 2 条）。
+  它由 CHAT-TASK-103 实现，2026-12-19 合并（kelvinpang90/acuven_chatbot#286，`82c7227`）并部署，线上健康检查报出的就是这个提交。Kelvin 2026-12-19 定把 109 移进「当前计划」第 1 项。
+- 只动 planning-v1 里 109 这一行：114 仍在「已阻塞」，115 至 124 仍在「后续计划」。`.platform/tasks.yaml` 不改，109 早已登记为 `ready`，范围与验收标准不动。
+- 对照 master（`27de83b`）复核 109：
+  - 依赖 107 已是 `done`，它用的表（106）与写通知的规则（107、108）都已上线。
+  - 签名函数 `_request_signature` 只在 `chatbot_send_service.py` 的 `_post_chatbot` 里用，没有测试引用或替换它；测试替换的是发送服务里的 `_post_chatbot` 与 `httpx`，两者按第十七节第 7 条都留在原处，模板服务也只引用 `_post_chatbot`。所以移走签名不用改现有测试。
+  - `main.py` 的启动与关闭照 AutoCount 轮询器加一对开停即可；现有测试不跑启动与关闭。`allowed_change_paths` 六个文件够用。
+- 与 Chatbot 的接口（`acuven_chatbot` 的 `4e6f135`）逐项核对，没有要改契约的地方：
+  - 请求体：`type` 固定为 `owner_changed`；`visitor` 两个键只有一个有值、另一个为空可以；号码 8 至 15 位数字，与 `normalize_phone` 的结果一致；`owner_ref` 必须带、可为空；`owner_set_at` 必须带时区，毫秒加 `Z` 可以。
+  - 签名：同一种算法与请求头，时间戳前后差 300 秒内。
+  - 应答：写了或没有对应对话都是 200（`stored` 或 `ignored`），删行；请求体不对是 422，记 ERROR 后删行；没配密钥或数据库写不了是 503，签名不对是 401，都退避重试。
+- 上线后的预期：Chatbot 的渠道都还没关联 CRM，通知预计都得到 200 `ignored`，这是正常的。107 上线（2026-12-11）之后攒在发件箱里的行，满 24 小时的不发，每行记一条 ERROR 后删掉，每 10 秒最多处理 50 行；没满的照常发。
+
+### 验证到什么程度
+
+- 在本机用 CRM 现在的签名函数签出 109 规定的请求体，投给 Chatbot 那份代码的接口（数据库写入换成替身）：只有号码、只有 BSUID、负责人为空都是 200；两个身份都空、时刻没带时区、`type` 不对是 422；签名不对是 401；写不了库、没配密钥是 503。
+- 现有的发送、重试、模板、交还、认领与负责人测试共 252 条在本机通过（109 还没实现，这只说明起点是好的）。
+- `contract_check`：（对本分支的干净克隆）ready to register；planning-v1 `ok, next: CRM-TASK-109`。WARN 只有原有的四条，与本次无关。
+- 没验证：线上没有实际调用过这个接口；没有登录服务器看发件箱里有多少行，也没有核对两边线上的发送密钥是否同值、发送地址是否配好。
+- 预审：不适用，没有登记或修改任务。
 
 ---
 
