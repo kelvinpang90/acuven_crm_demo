@@ -46,7 +46,7 @@
   - 签名函数 `_request_signature` 只在 `chatbot_send_service.py` 的 `_post_chatbot` 里用，没有测试引用或替换它；测试替换的是发送服务里的 `_post_chatbot` 与 `httpx`，两者按第十七节第 7 条都留在原处，模板服务也只引用 `_post_chatbot`。所以移走签名不用改现有测试。
   - `main.py` 的启动与关闭照 AutoCount 轮询器加一对开停即可；现有测试不跑启动与关闭。`allowed_change_paths` 六个文件够用。
 - 与 Chatbot 的接口（`acuven_chatbot` 的 `4e6f135`）逐项核对，没有要改契约的地方：
-  - 请求体：`type` 固定为 `owner_changed`；`visitor` 两个键只有一个有值、另一个为空可以；号码 8 至 15 位数字，与 `normalize_phone` 的结果一致；`owner_ref` 必须带、可为空；`owner_set_at` 必须带时区，毫秒加 `Z` 可以。
+  - 请求体：`type` 固定为 `owner_changed`；`visitor` 两个键只有一个有值、另一个为空可以；号码要 8 至 15 位 ASCII 数字，`normalize_phone` 的结果就是这样（除非存的是别的文字的数字，那会得到 422，按规则记 ERROR 后删行）；`owner_ref` 必须带、可为空；`owner_set_at` 必须带时区，毫秒加 `Z` 可以。
   - 签名：同一种算法与请求头，时间戳前后差 300 秒内。
   - 应答：写了或没有对应对话都是 200（`stored` 或 `ignored`），删行；请求体不对是 422，记 ERROR 后删行；没配密钥或数据库写不了是 503，签名不对是 401，都退避重试。
 - 上线后的预期：Chatbot 的渠道都还没关联 CRM，通知预计都得到 200 `ignored`，这是正常的。107 上线（2026-12-11）之后攒在发件箱里的行，满 24 小时的不发，每行记一条 ERROR 后删掉，每 10 秒最多处理 50 行；没满的照常发。
@@ -54,9 +54,10 @@
 ### 验证到什么程度
 
 - 在本机用 CRM 现在的签名函数签出 109 规定的请求体，投给 Chatbot 那份代码的接口（数据库写入换成替身）：只有号码、只有 BSUID、负责人为空都是 200；两个身份都空、时刻没带时区、`type` 不对是 422；签名不对是 401；写不了库、没配密钥是 503。
-- 现有的发送、重试、模板、交还、认领与负责人测试共 252 条在本机通过（109 还没实现，这只说明起点是好的）。
+- 现有的发送、重试、模板、交还、认领与负责人测试在本机通过（`test_chatbot_send_service`、`test_chatbot_template_service`、`test_chatbot_reply_rules`、`test_chatbot_reply_api`、`test_chatbot_send_claim`、`test_contact_claim_api`、`test_template_api`、`test_owner_service`、`test_owner_reland` 九个文件；109 还没实现，这只说明起点是好的）。
 - `contract_check`：（对本分支的干净克隆）ready to register；planning-v1 `ok, next: CRM-TASK-109`。WARN 只有原有的四条，与本次无关。
 - 没验证：线上没有实际调用过这个接口；没有登录服务器看发件箱里有多少行，也没有核对两边线上的发送密钥是否同值、发送地址是否配好。
+- 独立审查（另起的 Claude）：通过，没有阻断与应改；两条小问题（号码写明 ASCII 数字、测试写明是哪些文件）已改。
 - 预审：不适用，没有登记或修改任务。
 
 ---
