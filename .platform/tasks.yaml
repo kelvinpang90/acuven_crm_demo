@@ -3812,7 +3812,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第 3.2 节、第四节第 2 条与第十节第 4 条，把改密码的业务函数接成接口，并让登录与取当前用户返回 is_demo_account。
       只做接口：规则都在业务函数里，不改前端与用户管理。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-126
     acceptance_criteria:
