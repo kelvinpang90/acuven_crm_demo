@@ -10,6 +10,8 @@ engine = create_async_engine(
     pool_pre_ping=True,
     pool_size=10,
     max_overflow=20,
+    # Statement parameters carry password hashes; keep them out of error text.
+    hide_parameters=True,
 )
 
 AsyncSessionLocal = async_sessionmaker(

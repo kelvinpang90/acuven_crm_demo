@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-126 改密码的业务规则：校验、计次锁定与带条件的写库，演示账号除外
+
+设计：docs/change-password.md 第 3.2、3.3 节，第四节前两条，第十节第 2、3 条；设计闸门 kelvinpang90/acuven_crm_demo#325。
+
+**做了什么**
+
+- [x] 新文件 `backend/app/demo_accounts.py`：`DEMO_ACCOUNT_EMAILS` 是 `seed.py` 建的六个用户的邮箱，`is_demo_account(email)` 转小写后比较；`seed.py` 未改。
+- [x] `auth_service` 新增异常 `PasswordChangeError`（`code`，WRONG_PASSWORD 时带 `remaining`，文字只有错误码）与 `change_password(user, current_password, new_password, db)`：按第 3.2 节表格依次判断演示账号、新密码不足 8 个码点、新密码含空字符或编不成 UTF-8、新密码的 UTF-8 超过 72 字节、邮箱被锁、当前密码不对、新旧相同，碰到第一条不符就抛对应错误码；当前密码含空字符、编不成 UTF-8 或超过 4096 个字符直接算不对并计次，不交给 bcrypt。
+- [x] 当前密码正确且新旧不同时先清错误计数，再执行 `UPDATE users SET password_hash = 新哈希 WHERE id = 本人 AND password_hash = 校验过的哈希`，只按更新的行数判断，没有更新到就抛 `PASSWORD_CHANGED_ELSEWHERE`；更新到之后自己提交，提交成功才用新哈希签一对新令牌返回；写库之后不再访问 Redis，不写任何日志。`generate_tokens` 加了可选参数 `password_hash`，不传时与原来相同。
+- [x] 登录与改密码共用计数与锁定：`is_account_locked`、`increment_login_attempts`、`reset_login_attempts` 的 Redis 键都改用转成小写的邮箱；登录的判断顺序与返回内容未改。按第十节第 3 条，部署前用大写邮箱记着的旧计数不迁移。
+- [x] `database.py` 的引擎加 `hide_parameters=True`，其余参数不变。
+- [x] 新测试 `backend/tests/test_change_pwd_service.py`，Redis 用内存替身换掉 `get_redis`：名单与 `seed.py` 一致且不分大小写；设计例 1 至 7（例 1 旧令牌两张失效、新令牌调 `/api/auth/me` 与刷新都成功，例 6 在校验之后、更新之前由另一会话改掉密码）；八个错误码、先后顺序与码点和字节的边界；各种坏的新旧密码只抛 `PasswordChangeError`；邮箱大小写不同时与登录合计次数、锁定互相生效；登录的返回内容不变；Redis 各处出错时密码不变；写库后不碰 Redis；提交失败时不签令牌；应用日志不含密码、哈希与令牌；引擎设了 `hide_parameters`，按同一设置报错的文字里没有参数值。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-125 登录令牌带密码指纹，密码一改旧登录全部失效
 
 设计：docs/change-password.md 第 3.1 节、第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#325。
