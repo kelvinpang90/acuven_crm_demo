@@ -5,11 +5,8 @@ API. The API layer validates ownership and message text before calling it.
 """
 
 import asyncio
-import hashlib
-import hmac
 import json
 import logging
-import time
 import uuid
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -24,6 +21,7 @@ from app.models.contact import Contact
 from app.models.message import Message
 from app.models.user import User
 from app.services import chatbot_event_service, claim_service
+from app.utils.chatbot_signature import signed_headers
 from app.utils.phone import normalize_phone
 
 CHATBOT_PARTY = "ai_chatbot_demo"
@@ -66,12 +64,6 @@ class SendReplyResult:
 class HandbackResult:
     category: str
     contact: Optional[Contact] = None
-
-
-def _request_signature(timestamp: str, body: bytes) -> str:
-    signed = timestamp.encode("utf-8") + b"." + body
-    digest = hmac.new(settings.chatbot_send_secret.encode("utf-8"), signed, hashlib.sha256)
-    return "sha256=" + digest.hexdigest()
 
 
 async def _last_inbound(db: AsyncSession, contact_id: str) -> Optional[datetime]:
@@ -139,12 +131,7 @@ async def _take_claim(
 async def _post_chatbot(path: str, payload: dict[str, Any]):
     """Make one signed chatbot request and preserve unknown outcomes."""
     raw_body = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-    timestamp = str(int(time.time()))
-    headers = {
-        "Content-Type": "application/json",
-        "X-Acuven-Timestamp": timestamp,
-        "X-Acuven-Signature": _request_signature(timestamp, raw_body),
-    }
+    headers = signed_headers(raw_body)
     response = None
     connection_failure = False
     try:
