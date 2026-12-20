@@ -3754,7 +3754,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第 3.1 节与第十节第 1 条，签发的访问令牌与刷新令牌多带一个密码指纹，校验时与用户现在的密码哈希对照，对不上就当令牌无效。
       只做令牌这一层：不加改密码的接口，不改登录、锁定与前端，不加表、不加列。上线时所有人要重新登录一次，是设计里接受的代价。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - utils/security.py 新增 password_fingerprint(password_hash)：以 SECRET_KEY 的 UTF-8 字节为密钥、对哈希的 UTF-8 字节做 HMAC-SHA256，取十六进制前 32 个字符；generate_tokens 给两种令牌都放声明 pwd，其他声明与到期时间不变
