@@ -6,6 +6,30 @@
 
 ---
 
+## CRM-TASK-129 我的账号页面：自己改密码，手机上能进系统设置与退出登录
+
+设计：docs/change-password.md 第五节、第十节第 6 条，docs/design/account/README.md 与 `boards` 里 account、demo、state 开头的画板；设计闸门 kelvinpang90/acuven_crm_demo#325。
+
+**做了什么**
+
+- [x] 新页面 `frontend/src/pages/Account/index.tsx`，`App.tsx` 在登录后的布局里加路由 `/account`，不限角色。内容最宽 560 像素：头像、姓名、邮箱与角色（角色名取 `settings` 命名空间已有的 `userManagement.*`）；`is_demo_account` 为真时只显示演示账号说明，否则显示改密码表单；用户资料还没取到时两样都不显示。只用项目现有的 Tailwind 类名（`card`、`input`、`btn-primary` 与主题色），没有引入 `account.css`；黄色提示用 Tailwind 自带的 amber。
+- [x] 表单：三个密码框各有显示／隐藏切换（读屏文字随状态切换），`autocomplete` 依次为 `current-password`、`new-password`、`new-password`，另有一个隐藏的 `username` 框填当前邮箱。提交前按第五节检查：空着的写「请填写这一项」；新密码按码点（`[...s].length`）不足 8、UTF-8 超过 72 字节、与当前密码相同；再输入一遍与新密码不一致；错误写在对应的框下面，有错不发请求。提交中三个框、眼睛按钮与提交按钮都不可用，按钮显示转圈与「正在修改…」。
+- [x] 成功时 `authStore.changePassword` 先把返回的两张令牌写进本地存储，页面再清空三个框并显示绿色提示。失败按错误码取文案：`WRONG_PASSWORD` 写在当前密码框下并带 `fields.remaining`；`PASSWORD_TOO_SHORT`、`PASSWORD_TOO_LONG`、`PASSWORD_INVALID`、`PASSWORD_UNCHANGED` 写在新密码框下；`ACCOUNT_LOCKED`、`PASSWORD_CHANGED_ELSEWHERE` 与 `DEMO_ACCOUNT`（演示账号那句说明）以红色写在表单上方；没有应答、5xx、认不出的错误码（含 `WRONG_PASSWORD` 却没有数字形式的剩余次数）一律以黄色显示「不确定有没有改成」。不显示后端的英文信息，密码与令牌不写控制台。
+- [x] `services/auth.ts`：`UserInfo` 加 `is_demo_account`，新增 `ChangePasswordParams` 与 `authApi.changePassword`（`POST /auth/change-password`）；`types/index.ts` 与 `services/api.ts` 未改。
+- [x] `Sidebar.tsx`：底部头像与姓名那一块改成去 `/account` 的链接，提示文字「我的账号」，在这一页时高亮；侧栏收起时也显示头像并能点。语言切换与退出登录未改。
+- [x] `BottomTabBar.tsx`：最后一格由「系统设置」改为「我的」（人形图标），所有人都去 `/account`，其他格未改。手机宽度（与 `useBreakpoint` 一致，小于 768 像素）时页面下方有「系统设置」（只有管理员）与「退出登录」两行，桌面不显示。
+- [x] 文案中英两份：新命名空间 `account`（`locales/zh|en/account.json`，在 `i18n.ts` 注册），底部那一格的名字是 `common` 的 `nav.me`；文字照 README 的文案表。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过这个页面，在任何环境都没有；以上行为是对照设计文档与后端 `routers/auth.py` 的返回格式读代码写出的。
+
+---
+
 ## CRM-TASK-128 用户管理不能改演示账号的密码、邮箱、角色与启用状态
 
 设计：docs/change-password.md 第四节第 3、4 条，第十节第 5 条；设计闸门 kelvinpang90/acuven_crm_demo#325。

@@ -20,8 +20,14 @@ export interface UserInfo {
   language: string;
   manager_id: string | null;
   is_active: boolean;
+  is_demo_account: boolean;
   created_at: string;
   updated_at: string;
+}
+
+export interface ChangePasswordParams {
+  current_password: string;
+  new_password: string;
 }
 
 export interface LoginResponse {
@@ -48,4 +54,9 @@ export const authApi = {
 
   getMe: () =>
     api.get<{ success: boolean; data: UserInfo }>('/auth/me'),
+
+  // Success returns a fresh token pair signed for the new password; the old
+  // ones stop working. See docs/change-password.md 3.2.
+  changePassword: (params: ChangePasswordParams) =>
+    api.post<{ success: boolean; data: AuthTokens }>('/auth/change-password', params),
 };
