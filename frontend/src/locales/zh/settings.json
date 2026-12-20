@@ -15,7 +15,8 @@
     "sales": "销售代表",
     "active": "启用",
     "inactive": "停用",
-    "manager_label": "上级主管"
+    "manager_label": "上级主管",
+    "demoAccountRefused": "演示账号的密码、邮箱、角色与启用状态不能改"
   },
   "routingRules": {
     "title": "客户分配规则",

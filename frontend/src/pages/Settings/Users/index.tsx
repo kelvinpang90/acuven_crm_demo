@@ -1,9 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
 import { usersApi } from '@/services/users';
 import type { User } from '@/types';
 import Modal from '@/components/common/Modal';
-import UserForm from './UserForm';
+import UserForm, { isDemoAccountRefusal } from './UserForm';
 
 export default function UsersPage() {
   const { t } = useTranslation('settings');
@@ -30,7 +31,9 @@ export default function UsersPage() {
     try {
       await usersApi.toggleUser(userId);
       load();
-    } catch { /* ignore */ }
+    } catch (error) {
+      if (isDemoAccountRefusal(error)) toast.error(t('userManagement.demoAccountRefused'));
+    }
   };
 
   const handleSaved = () => {
