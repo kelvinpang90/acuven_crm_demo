@@ -14,7 +14,6 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
-1. `CRM-TASK-109` 后台每十秒把负责人通知发给 Chatbot，失败退避重试，满一天放弃
 
 ### 已阻塞
 

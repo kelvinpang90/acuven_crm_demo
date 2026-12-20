@@ -3244,7 +3244,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 4.4 节与第十七节第 2、7 条，新建后台任务发送 chatbot_owner_outbox 里的通知；签名函数移到共用文件，发送服务改为引用它。
       只做发送：不改写通知的规则、接口与前端。上线前由人确认 Chatbot 已有接收负责人通知的接口，否则通知会在一天后全部放弃并记 ERROR。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-107
     acceptance_criteria:
