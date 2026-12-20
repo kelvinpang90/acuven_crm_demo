@@ -35,11 +35,11 @@
 
 ---
 
-## 设计：用户自己改密码（2026-12-20，人工会话，待批准）
+## 设计：用户自己改密码（2026-12-20，人工会话，同日 Kelvin 批准）
 
 - 来由：已批准的设计都登记完了（到 CRM-TASK-124），Kelvin 2026-12-20 选定下一个功能是「用户自己改密码」。
-- 设计 [docs/change-password.md](../docs/change-password.md)，视觉稿 [docs/design/account/](../docs/design/account/README.md)（18 张画板，桌面与手机）。第九节 Q1 至 Q5 与外观都等 Kelvin 定；批准前不登记任务，planning-v1 与 `.platform/` 都没动。
-- [ ] Kelvin 批准设计、确认视觉稿
+- 设计 [docs/change-password.md](../docs/change-password.md)，视觉稿 [docs/design/account/](../docs/design/account/README.md)（18 张画板，桌面与手机）。Kelvin 2026-12-20 批准，原话「都按建议，批准」：Q1 至 Q5 按建议，视觉稿一并确认。planning-v1 与 `.platform/` 在这个 PR 里没动。
+- [x] Kelvin 批准设计、确认视觉稿
 - [ ] 批准后另开 PR 登记第八节的六个任务，按条件跑设计预审
 - [ ] 任务 4 合并前，Kelvin 核对六个演示账号的线上现状
 
