@@ -3905,7 +3905,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第四节第 5 条与 docs/design/account/README.md，用户管理页收到 DEMO_ACCOUNT 时弹出提示，不再毫无反应。
       外观照画板 users-demo-refused 与 users-demo-refused-phone，用项目现有的提示组件。只改前端的这一处。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-128
     acceptance_criteria:
