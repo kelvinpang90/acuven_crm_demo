@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-130 用户管理改演示账号被拒时弹出提示
+
+设计：docs/change-password.md 第四节第 5 条、第十节第 6 条，docs/design/account/README.md 与画板 `users-demo-refused`、`users-demo-refused-phone`；设计闸门 kelvinpang90/acuven_crm_demo#325。
+
+**做了什么**
+
+- [x] `UserForm.tsx` 新增并导出 `isDemoAccountRefusal`，按 `ApiError` 的 `error.code === 'DEMO_ACCOUNT'` 判断（写法同 `Inbox/TemplateDialog.tsx`）。保存（新建与编辑共用同一处）被拒时用 `react-hot-toast` 的 `toast.error` 显示提示；不调用 `onSaved`，编辑框不关、已填内容保留、列表不重新加载，保存按钮恢复可点。
+- [x] `Users/index.tsx` 的启用停用：被拒时同样弹出这条提示，不重新加载列表。
+- [x] 其他错误照旧不提示；建用户、列表与表单的外观和字段未改。
+- [x] 文案加在中英 `settings.json` 的 `userManagement.demoAccountRefused`，文字照 README 文案表「用户管理的提示」。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过这个页面，在任何环境都没有；以上行为是对照设计文档与后端 `routers/users.py` 的返回格式读代码写出的。
+
+---
+
 ## CRM-TASK-129 我的账号页面：自己改密码，手机上能进系统设置与退出登录
 
 设计：docs/change-password.md 第五节、第十节第 6 条，docs/design/account/README.md 与 `boards` 里 account、demo、state 开头的画板；设计闸门 kelvinpang90/acuven_crm_demo#325。

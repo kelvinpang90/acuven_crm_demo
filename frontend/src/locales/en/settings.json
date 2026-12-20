@@ -15,7 +15,8 @@
     "sales": "Sales Rep",
     "active": "Active",
     "inactive": "Inactive",
-    "manager_label": "Manager"
+    "manager_label": "Manager",
+    "demoAccountRefused": "Demo accounts' password, email, role and status can't be changed"
   },
   "routingRules": {
     "title": "Routing Rules",

@@ -1,7 +1,13 @@
 import { useState, useEffect, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import toast from 'react-hot-toast';
+import axios from 'axios';
 import { usersApi } from '@/services/users';
-import type { User } from '@/types';
+import type { ApiError, User } from '@/types';
+
+export function isDemoAccountRefusal(error: unknown) {
+  return axios.isAxiosError<ApiError>(error) && error.response?.data?.error?.code === 'DEMO_ACCOUNT';
+}
 
 interface Props {
   user?: User | null;
@@ -36,7 +42,9 @@ export default function UserForm({ user, managers, onSaved, onCancel }: Props) {
         await usersApi.createUser({ name, email, password, role, manager_id: managerId || undefined });
       }
       onSaved();
-    } catch { /* ignore */ }
+    } catch (error) {
+      if (isDemoAccountRefusal(error)) toast.error(t('userManagement.demoAccountRefused'));
+    }
     setSaving(false);
   };
 
