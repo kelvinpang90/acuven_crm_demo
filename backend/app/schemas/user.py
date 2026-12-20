@@ -1,7 +1,9 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, computed_field
+
+from app.demo_accounts import is_demo_account as _is_demo_account
 
 
 class UserResponse(BaseModel):
@@ -17,6 +19,12 @@ class UserResponse(BaseModel):
     updated_at: datetime
 
     model_config = {"from_attributes": True}
+
+    # Lets the account page show the demo notice instead of the form.
+    @computed_field
+    @property
+    def is_demo_account(self) -> bool:
+        return _is_demo_account(self.email)
 
 
 class UserCreate(BaseModel):
