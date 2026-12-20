@@ -35,12 +35,15 @@ async def lifespan(app: FastAPI):
     # start_email_poller()
     from app.tasks.autocount_poller import start_autocount_poller, stop_autocount_poller
     from app.tasks.email_poller import start_email_poller, stop_email_poller  # noqa: F401
+    from app.tasks.owner_notifier import start_owner_notifier, stop_owner_notifier
 
     start_autocount_poller()
+    start_owner_notifier()
     yield
     # Shutdown
     # stop_email_poller()
     stop_autocount_poller()
+    stop_owner_notifier()
     await engine.dispose()
 
 
