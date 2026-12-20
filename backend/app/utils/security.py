@@ -1,5 +1,7 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta
-from typing import Optional
+from typing import Any, Optional
 
 from jose import JWTError, jwt
 from passlib.context import CryptContext
@@ -15,6 +17,24 @@ def hash_password(password: str) -> str:
 
 def verify_password(plain: str, hashed: str) -> bool:
     return pwd_context.verify(plain, hashed)
+
+
+def password_fingerprint(password_hash: str) -> str:
+    # Token contents are readable by anyone, so the `pwd` claim carries a keyed
+    # digest of the hash, never the hash itself. A new hash invalidates every
+    # token signed before it. See docs/change-password.md 3.1.
+    digest = hmac.new(
+        settings.secret_key.encode("utf-8"), password_hash.encode("utf-8"), hashlib.sha256
+    )
+    return digest.hexdigest()[:32]
+
+
+def fingerprint_matches(claim: Any, password_hash: str) -> bool:
+    # `hmac.compare_digest` raises on non-ASCII str, so anything that is not an
+    # ASCII string counts as a mismatch rather than a 500.
+    if not isinstance(claim, str) or not claim.isascii():
+        return False
+    return hmac.compare_digest(claim, password_fingerprint(password_hash))
 
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:

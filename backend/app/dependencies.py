@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
 from app.models.user import User
-from app.utils.security import decode_token
+from app.utils.security import decode_token, fingerprint_matches
 
 security_scheme = HTTPBearer()
 
@@ -45,6 +45,14 @@ async def get_current_user(
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="User not found",
+        )
+
+    # Checked before is_active: a disabled user whose password also changed
+    # gets 401 and is sent back to the login page.
+    if not fingerprint_matches(payload.get("pwd"), user.password_hash):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid token",
         )
 
     if not user.is_active:

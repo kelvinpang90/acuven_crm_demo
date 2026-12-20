@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-125 登录令牌带密码指纹，密码一改旧登录全部失效
+
+设计：docs/change-password.md 第 3.1 节、第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#325。
+
+**做了什么**
+
+- [x] `utils/security.py` 新增 `password_fingerprint(password_hash)`：以 `SECRET_KEY` 的 UTF-8 字节为密钥、对哈希的 UTF-8 字节做 HMAC-SHA256，取十六进制前 32 个字符；另加 `fingerprint_matches(claim, password_hash)`，`pwd` 不是字符串或含非 ASCII 字符时直接算不符，否则用 `hmac.compare_digest` 与重算的指纹比较。
+- [x] `auth_service.generate_tokens` 给访问令牌与刷新令牌都放声明 `pwd`，其他声明与到期时间不变。
+- [x] `dependencies.get_current_user` 查到用户之后、判断停用之前比较指纹，不符回 401；停用且指纹相符仍回 403。
+- [x] `auth_service.refresh_access_token` 在查到用户之后、判断停用之前比较指纹，不符时由刷新接口照旧回 401 `TOKEN_ERROR`；黑名单、令牌类型、用户不存在与停用的判断和返回不变。
+- [x] 管理员经现有 `PUT /api/users/{id}` 重设密码后，哈希变了，那个人原来的两种令牌自然失效；`routers/users.py` 未改。令牌、指纹与哈希都不写日志。
+- [x] 新测试 `backend/tests/test_pwd_fingerprint.py`：真实令牌走 `/api/auth/login`、`/api/auth/me`、`/api/auth/refresh` 与用户更新接口，不替换 `get_current_user`，Redis 用内存替身换掉 `get_redis`；覆盖指纹算法、登录令牌可用、改哈希后两种令牌失效、缺 `pwd`／类型不对／含非 ASCII 字符回 401、停用与指纹不符同时成立回 401、只停用回 403、黑名单与令牌类型照旧、设计例 8、哈希不变时反复请求与刷新照常、解开的令牌里没有密码哈希、应用日志不含令牌指纹与哈希；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-109 后台发送负责人通知
 
 设计：docs/chatbot-workbench.md 第 4.4 节、第十七节第 2、7 条；设计闸门 kelvinpang90/acuven_crm_demo#288。

@@ -10,6 +10,8 @@ from app.utils.security import (
     create_access_token,
     create_refresh_token,
     decode_token,
+    fingerprint_matches,
+    password_fingerprint,
     verify_password,
 )
 
@@ -95,7 +97,12 @@ async def authenticate_user(
 
 
 def generate_tokens(user: User) -> dict:
-    payload = {"sub": user.id, "email": user.email, "role": user.role}
+    payload = {
+        "sub": user.id,
+        "email": user.email,
+        "role": user.role,
+        "pwd": password_fingerprint(user.password_hash),
+    }
     access_token = create_access_token(payload)
     refresh_token = create_refresh_token(payload)
     return {
@@ -125,7 +132,14 @@ async def refresh_access_token(
     result = await db.execute(select(User).where(User.id == user_id))
     user = result.scalar_one_or_none()
 
-    if user is None or not user.is_active:
+    if user is None:
+        return None, "User not found or inactive"
+
+    # Fingerprint before the active check: a password change outranks a disable.
+    if not fingerprint_matches(payload.get("pwd"), user.password_hash):
+        return None, "Invalid token"
+
+    if not user.is_active:
         return None, "User not found or inactive"
 
     tokens = generate_tokens(user)
