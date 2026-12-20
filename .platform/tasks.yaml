@@ -3841,7 +3841,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第四节第 3、4 条与第十节第 5 条，用户更新与启停两个接口拒绝改演示账号的这四项；更新接口的判断全部挪到赋值之前，修掉回了错误、前面的改动却已入库的问题。
       只改这两个接口：不改建用户、列表与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-126
     acceptance_criteria:
