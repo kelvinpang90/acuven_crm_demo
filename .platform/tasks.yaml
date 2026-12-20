@@ -3782,7 +3782,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第 3.2、3.3 节、第四节前两条与第十节第 2、3 条，加演示账号名单与改密码的业务函数，登录计数的键改成小写邮箱，数据库引擎报错时不带参数。
       只做业务规则：不加接口、不改用户返回的字段与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-125
     acceptance_criteria:
