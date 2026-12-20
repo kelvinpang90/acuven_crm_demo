@@ -3868,7 +3868,7 @@ tasks:
     purpose: >-
       按 docs/change-password.md 第五节、第十节第 6 条与 docs/design/account/README.md，加我的账号页面与桌面、手机两处入口。
       外观照 docs/design/account/boards 里 account、demo、state 开头的画板，文案照 README 的文案表。只改前端，不动用户管理页。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-127
     acceptance_criteria:
