@@ -251,7 +251,7 @@ async def test_demo_before_lock(people):
         ("\x00" * 8, "PASSWORD_INVALID"),
         ("abcdefg\x00", "PASSWORD_INVALID"),
         ("\ud800" * 8, "PASSWORD_INVALID"),
-        ("😀" * 4, "PASSWORD_INVALID"),  # unpaired surrogate code points
+        ("😀" * 4, "PASSWORD_INVALID"),  # 8 lone surrogate code points
         ("\x00" + "汉" * 30, "PASSWORD_INVALID"),  # also over 72 bytes
         ("\ud800" + "a" * 100, "PASSWORD_INVALID"),  # also over 72 bytes
         ("a" * 73, "PASSWORD_TOO_LONG"),
