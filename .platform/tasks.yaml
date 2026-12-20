@@ -3747,7 +3747,7 @@ tasks:
 
   # 以下六个是「用户自己改密码」，设计见 docs/change-password.md（Kelvin 2026-12-20 批准，kelvinpang90/acuven_crm_demo#325，第九节 Q1 至 Q5 均按建议），
   # 视觉稿见 docs/design/account/（同日确认）。设计闸门适用：改登录凭据与令牌校验。
-  # ⚠️ 128 要等 Kelvin 核对六个演示账号的线上现状之后才能做：它上线后这些账号的密码、邮箱、角色与启停都锁死。在 planning-v1「已阻塞」。
+  # 128 上线后六个演示账号的密码、邮箱、角色与启停都锁死；Kelvin 2026-12-20 已核对线上现状，都正常，不再阻塞。
   # 设计预审的结果在 tasks/todo.md「登记 CRM-TASK-125 至 130」。
   - id: CRM-TASK-125
     title: 登录令牌带密码指纹，密码一改旧登录全部失效
