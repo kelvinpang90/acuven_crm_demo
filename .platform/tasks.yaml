@@ -3744,3 +3744,185 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  # 以下六个是「用户自己改密码」，设计见 docs/change-password.md（Kelvin 2026-12-20 批准，kelvinpang90/acuven_crm_demo#325，第九节 Q1 至 Q5 均按建议），
+  # 视觉稿见 docs/design/account/（同日确认）。设计闸门适用：改登录凭据与令牌校验。
+  # ⚠️ 128 要等 Kelvin 核对六个演示账号的线上现状之后才能做：它上线后这些账号的密码、邮箱、角色与启停都锁死。在 planning-v1「已阻塞」。
+  # 设计预审的结果在 tasks/todo.md「登记 CRM-TASK-125 至 130」。
+  - id: CRM-TASK-125
+    title: 登录令牌带密码指纹，密码一改旧登录全部失效
+    purpose: >-
+      按 docs/change-password.md 第 3.1 节与第十节第 1 条，签发的访问令牌与刷新令牌多带一个密码指纹，校验时与用户现在的密码哈希对照，对不上就当令牌无效。
+      只做令牌这一层：不加改密码的接口，不改登录、锁定与前端，不加表、不加列。上线时所有人要重新登录一次，是设计里接受的代价。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - utils/security.py 新增 password_fingerprint(password_hash)：以 SECRET_KEY 的 UTF-8 字节为密钥、对哈希的 UTF-8 字节做 HMAC-SHA256，取十六进制前 32 个字符；generate_tokens 给两种令牌都放声明 pwd，其他声明与到期时间不变
+      - get_current_user 查到用户之后、判断是否停用之前，按用户现在的 password_hash 重算并用 hmac.compare_digest 比较；pwd 缺失、不是字符串、含非 ASCII 字符或对不上都回 401，不出 500；停用且指纹对得上的仍回 403
+      - refresh_access_token 同样比较，不符时照旧由刷新接口回 401 TOKEN_ERROR；黑名单、令牌类型、用户停用的判断与返回不变
+      - 管理员经现有的用户更新接口重设密码后，那个人原来的两种令牌都失效，不改 routers/users.py；哈希没变时反复请求与刷新照常；令牌、指纹与哈希不写日志
+      - 新测试 backend/tests/test_pwd_fingerprint.py，用真实令牌走接口、不替换 get_current_user，Redis 用内存替身换掉 get_redis：登录得到的两种令牌可用；改了哈希之后两种都失效；没有 pwd、pwd 类型不对或含非 ASCII 字符的令牌 401；停用与指纹不符同时成立时 401、只停用时 403；设计例 8；解开的令牌里没有密码哈希；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-125 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口形状、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - backend/app/utils/security.py
+      - backend/app/services/auth_service.py
+      - backend/app/dependencies.py
+      - backend/tests/test_pwd_fingerprint.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-126
+    title: 改密码的业务规则：校验、计次锁定与带条件的写库，演示账号除外
+    purpose: >-
+      按 docs/change-password.md 第 3.2、3.3 节、第四节前两条与第十节第 2、3 条，加演示账号名单与改密码的业务函数，登录计数的键改成小写邮箱，数据库引擎报错时不带参数。
+      只做业务规则：不加接口、不改用户返回的字段与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-125
+    acceptance_criteria:
+      - 新文件 backend/app/demo_accounts.py：名单是 backend/seed.py 里建的六个用户的邮箱，提供 is_demo_account(email)，比较时不分大小写；seed.py 不改
+      - auth_service 新增 change_password，按第 3.2 节表格的顺序检查，碰到第一条不符就抛带错误码（以及剩余次数）的异常；顺序与错误码逐条照表；字符数按码点算；新密码含空字符或编不成 UTF-8 的归 PASSWORD_INVALID，并先于字节数判断；当前密码含空字符、编不成 UTF-8 或超过 4096 个字符算不对并计次，不交给 bcrypt
+      - 与登录共用计数与锁定：两边的 Redis 键都用转成小写的邮箱；合计第 5 次错时锁 10 分钟；第 1 至 4 条不符与演示账号不计次；登录的返回内容不变
+      - 当前密码正确且新旧不同时，先清计数、再执行带条件的更新（id 为本人且 password_hash 仍等于校验过的值），只按更新的行数判断成败，没有更新到就报 PASSWORD_CHANGED_ELSEWHERE；提交成功之后才返回按新哈希签的一对新令牌；写库之后不再碰 Redis；密码、哈希与令牌不写日志
+      - database.py 的引擎加 hide_parameters=True，其余参数不变
+      - 新测试 backend/tests/test_change_pwd_service.py，Redis 用内存替身：设计第六节例 1 至 7（例 1 的旧令牌失效、新令牌两张都能用；例 6 用校验之后、更新之前被别处改掉来造）、每个错误码与先后顺序、各种坏输入不抛其他异常、邮箱大小写不同时与登录合计次数、Redis 出错时密码不变、引擎不在报错里带参数；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-126 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改接口、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - backend/app/demo_accounts.py
+      - backend/app/services/auth_service.py
+      - backend/app/database.py
+      - backend/tests/test_change_pwd_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-127
+    title: 新增改密码的接口，登录与当前用户返回是否演示账号
+    purpose: >-
+      按 docs/change-password.md 第 3.2 节、第四节第 2 条与第十节第 4 条，把改密码的业务函数接成接口，并让登录与取当前用户返回 is_demo_account。
+      只做接口：规则都在业务函数里，不改前端与用户管理。
+    status: ready
+    depends_on:
+      - CRM-TASK-126
+    acceptance_criteria:
+      - 新增 POST /api/auth/change-password，要登录，请求体只有 current_password、new_password 两个字符串，原样传给业务函数，不去空白、不在请求模型里限长度；用户只取自令牌，请求里多带的键忽略；缺字段或类型不对仍是框架默认的 422
+      - 业务函数的错误按第 3.2 节表格转成状态码与错误码，沿用项目的失败外壳；WRONG_PASSWORD 带 fields.remaining；任何业务错误都不用 401（前端收到 401 会自动刷新重发）
+      - 成功回 200，data 只有 access_token、refresh_token、token_type 三个键，与刷新接口一致；这个接口自己返回的成功与失败都带 Cache-Control no-store
+      - UserResponse 加 is_demo_account，由 is_demo_account 函数按邮箱算，登录与取当前用户都返回；用户管理各接口返回的内容不变
+      - 新测试 backend/tests/test_change_pwd_api.py，用真实令牌、不替换 get_current_user，Redis 用内存替身：表格里每个错误码的状态码与外壳、剩余次数、令牌无效或过期 401、没带令牌时是框架现有的 403（不改共用的登录依赖）、响应头、成功后新令牌能取当前用户也能刷新而旧令牌两种都不行、请求里带别人的 id 仍只改自己、演示账号 403 且密码不变、is_demo_account 在两处对演示账号为真对其他人为假；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-127 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/auth.py
+      - backend/app/schemas/auth.py
+      - backend/app/schemas/user.py
+      - backend/tests/test_change_pwd_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-128
+    title: 用户管理不能改演示账号的密码、邮箱、角色与启用状态
+    purpose: >-
+      按 docs/change-password.md 第四节第 3、4 条与第十节第 5 条，用户更新与启停两个接口拒绝改演示账号的这四项；更新接口的判断全部挪到赋值之前，修掉回了错误、前面的改动却已入库的问题。
+      只改这两个接口：不改建用户、列表与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-126
+    acceptance_criteria:
+      - PUT /api/users/{id} 对演示账号（按库里现在的邮箱判断）改 password、email、role、is_active 任何一项的值时回 403 DEMO_ACCOUNT，整个请求不生效；这几个键没带、为 null 或与现值相同不算改，邮箱按原样比较，password 只要不是 null 就算改；只改姓名或上级主管照旧成功
+      - PATCH /api/users/{id}/toggle 对演示账号一律回 403 DEMO_ACCOUNT，先于不能停用自己的判断；用户不存在仍是 404
+      - 更新接口依次判断用户不存在、演示账号、邮箱重复、角色无效，全部通过才给字段赋值；邮箱重复与角色无效的返回内容照旧，但不再留下任何改动；把非演示账号的邮箱改成名单里的邮箱（不分大小写，不管那个账号在不在）也按邮箱重复拒绝
+      - 非演示账号的更新、启停、建用户与权限要求不变
+      - 新测试 backend/tests/test_demo_account_guard.py，用一个路由返回后会提交的数据库会话替身（写法同 database.py 的 get_db）：设计例 10；四项逐一被拒且同一请求里的姓名也没改；带着没变的邮箱与角色只改姓名成功；邮箱大小写不同的演示账号同样受保护；邮箱重复与角色无效时姓名没有入库；把别的账号改成大小写不同的演示邮箱按邮箱重复拒绝；非演示账号照旧能改；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-128 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改服务、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/users.py
+      - backend/tests/test_demo_account_guard.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-129
+    title: 新增我的账号页面，可以自己改密码，手机上能退出登录
+    purpose: >-
+      按 docs/change-password.md 第五节、第十节第 6 条与 docs/design/account/README.md，加我的账号页面与桌面、手机两处入口。
+      外观照 docs/design/account/boards 里 account、demo、state 开头的画板，文案照 README 的文案表。只改前端，不动用户管理页。
+    status: ready
+    depends_on:
+      - CRM-TASK-127
+    acceptance_criteria:
+      - 新路由 /account，所有登录的人可打开，显示姓名、邮箱、角色与改密码表单；is_demo_account 为真时只显示说明；用户资料还没取到时两样都不显示；内容最宽 560 像素，颜色与控件用项目现有的 Tailwind 类名，不引入画板的样式文件
+      - 桌面侧栏底部的头像与姓名变成去这个页面的链接，收起时显示头像且能点，当前在这一页时高亮；手机底部最后一格改成我的并去这个页面，其他格不变；手机宽度时页面下方有系统设置（只有管理员）与退出登录两行，桌面不显示
+      - 表单三个框都能切换显示密码，autocomplete 依次为 current-password、new-password、new-password，另有一个隐藏的用户名框；提交前按第五节逐项检查，长度按码点、上限按 UTF-8 字节，错误写在对应的框下面，有错就不发请求；提交中框与按钮都不可用
+      - 成功时先把两张新令牌写进本地存储，再清空三个框并显示绿色提示；当前密码不对写在当前密码框下并带剩余次数，PASSWORD_TOO_SHORT、PASSWORD_TOO_LONG、PASSWORD_INVALID、PASSWORD_UNCHANGED 写在新密码框下，锁定、别处已改与演示账号写在表单上方；没有应答、5xx 与认不出的错误码一律显示不确定有没有改成
+      - services/auth.ts 加改密码的函数，UserInfo 加 is_demo_account，不改 types/index.ts；密码与令牌不写控制台；services/api.ts 的自动刷新不改
+      - 文案中英两份：新命名空间 account（在 i18n.ts 注册），底部那一格的名字放 common；按错误码取文案，不显示后端的英文信息，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-129 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Account/index.tsx
+      - frontend/src/App.tsx
+      - frontend/src/i18n.ts
+      - frontend/src/components/Layout/Sidebar.tsx
+      - frontend/src/components/Layout/BottomTabBar.tsx
+      - frontend/src/services/auth.ts
+      - frontend/src/store/authStore.ts
+      - frontend/src/locales/en/account.json
+      - frontend/src/locales/zh/account.json
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-130
+    title: 用户管理改演示账号被拒时弹出提示
+    purpose: >-
+      按 docs/change-password.md 第四节第 5 条与 docs/design/account/README.md，用户管理页收到 DEMO_ACCOUNT 时弹出提示，不再毫无反应。
+      外观照画板 users-demo-refused 与 users-demo-refused-phone，用项目现有的提示组件。只改前端的这一处。
+    status: ready
+    depends_on:
+      - CRM-TASK-128
+    acceptance_criteria:
+      - 保存用户与点启用停用时，后端错误码为 DEMO_ACCOUNT 就用 react-hot-toast 的错误提示显示文案；保存被拒时编辑框不关、已填的内容还在，列表不变
+      - 其他错误的表现照旧；建用户、列表与表单的外观和字段不变
+      - 文案照 docs/design/account/README.md 的文案表，加在中英两份 settings 命名空间的 userManagement 下，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-130 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#325），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Settings/Users/index.tsx
+      - frontend/src/pages/Settings/Users/UserForm.tsx
+      - frontend/src/locales/en/settings.json
+      - frontend/src/locales/zh/settings.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
