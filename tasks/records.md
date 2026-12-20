@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-127 改密码的接口，登录与当前用户返回是否演示账号
+
+设计：docs/change-password.md 第 3.2 节，第四节第 2 条，第十节第 4 条；设计闸门 kelvinpang90/acuven_crm_demo#325。
+
+**做了什么**
+
+- [x] `backend/app/schemas/auth.py` 新增 `ChangePasswordRequest`：只有 `current_password`、`new_password` 两个字符串，不去空白、不限长度，多带的键按 pydantic 默认忽略；缺字段或类型不对是框架默认的 422。
+- [x] `backend/app/routers/auth.py` 新增 `POST /api/auth/change-password`：要登录（沿用 `get_current_user`，未改），用户只取自令牌，把两个字段原样交给 `auth_service.change_password`；`PasswordChangeError` 按第 3.2 节表格转成状态码（`DEMO_ACCOUNT` 403，`PASSWORD_TOO_SHORT`、`PASSWORD_INVALID`、`PASSWORD_TOO_LONG`、`WRONG_PASSWORD`、`PASSWORD_UNCHANGED` 400，`ACCOUNT_LOCKED` 423，`PASSWORD_CHANGED_ELSEWHERE` 409），用项目的 `fail` 外壳，`WRONG_PASSWORD` 带 `fields.remaining`，其余 `fields` 为 null，都不用 401；成功回 200，`data` 是业务函数返回的 `access_token`、`refresh_token`、`token_type`；成功与失败的应答都加 `Cache-Control: no-store`。
+- [x] `backend/app/schemas/user.py` 的 `UserResponse` 加计算字段 `is_demo_account`，由 `demo_accounts.is_demo_account` 按邮箱算；登录与 `/api/auth/me` 都经它返回。用户管理各接口用的是自己的 `_user_to_dict`，返回内容不变。
+- [x] 新测试 `backend/tests/test_change_pwd_api.py`，用登录接口现签的真实令牌、不替换 `get_current_user`，Redis 用内存替身换掉 `get_redis`：表格里八个错误码的状态码、外壳与 no-store；剩余次数 4 至 1 后 423；令牌无效、类型不对、已过期 401；没带令牌是框架现有的 403；缺字段、类型不对、null 为 422；密码不去空白、长度交给业务规则；请求里带别人的 id 或别人的当前密码仍只校验并修改自己；成功的三个键与 no-store，新令牌能调 `/api/auth/me` 与刷新、旧令牌两种都 401；演示账号 403、密码不变、不计次；`is_demo_account` 在登录与 `/api/auth/me` 对演示账号为真、对其他人为假；用户管理的返回键不变。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-126 改密码的业务规则：校验、计次锁定与带条件的写库，演示账号除外
 
 设计：docs/change-password.md 第 3.2、3.3 节，第四节前两条，第十节第 2、3 条；设计闸门 kelvinpang90/acuven_crm_demo#325。

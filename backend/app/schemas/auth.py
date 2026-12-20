@@ -14,3 +14,10 @@ class TokenResponse(BaseModel):
 
 class RefreshRequest(BaseModel):
     refresh_token: str
+
+
+class ChangePasswordRequest(BaseModel):
+    # Used as typed: no stripping and no length limits here, the rules live in
+    # auth_service.change_password. Extra keys (a user id, say) are ignored.
+    current_password: str
+    new_password: str
