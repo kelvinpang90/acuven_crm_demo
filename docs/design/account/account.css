@@ -1,0 +1,122 @@
+/* Values copied from frontend/tailwind.config.js and src/index.css. No new colours except the warning notice. */
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #f1f5f9; color: #0f172a;
+  font: 16px/1.5 Inter, system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
+svg { flex: none; }
+button { font: inherit; cursor: pointer; }
+
+/* Sidebar, as it is today; only the bottom block becomes a link. */
+.side { position: fixed; inset: 0 auto 0 0; width: 240px; background: #fff; border-right: 1px solid #e2e8f0;
+  display: flex; flex-direction: column; }
+.side.slim { width: 64px; }
+.top { height: 64px; padding: 0 16px; display: flex; align-items: center; border-bottom: 1px solid #e2e8f0; }
+.logo { font-size: 20px; background: linear-gradient(90deg, #3b82f6, #8b5cf6); -webkit-background-clip: text;
+  background-clip: text; color: transparent; }
+.menu { margin-left: auto; color: #94a3b8; display: flex; }
+.slim .menu { margin: auto; }
+.side nav { flex: 1; padding: 16px 0; }
+.nav { display: flex; align-items: center; gap: 12px; padding: 10px 16px; margin: 0 8px; border-radius: 8px;
+  color: #64748b; font-size: 14px; font-weight: 500; }
+.slim .nav { padding: 10px 14px; }
+.foot { border-top: 1px solid #e2e8f0; padding: 12px; display: grid; gap: 8px; }
+.slim .foot { padding: 12px 8px; }
+.small { display: flex; align-items: center; gap: 8px; padding: 6px 8px; color: #64748b; font-size: 14px; }
+.slim .small { justify-content: center; }
+.me { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; min-width: 0; }
+.me:hover { background: #e8edf5; }
+.me.active { background: rgba(59, 130, 246, .1); }
+.slim .me { justify-content: center; }
+.who { min-width: 0; flex: 1; display: grid; }
+.who strong { font-size: 14px; font-weight: 500; }
+.who span { font-size: 12px; color: #94a3b8; }
+.who strong, .who span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.avatar { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  color: #fff; font-size: 14px; font-weight: 500; background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+.avatar.big { width: 48px; height: 48px; font-size: 20px; }
+
+/* Page */
+main.desk { margin-left: 240px; padding: 24px; }
+main.desk.slim { margin-left: 64px; }
+main.phone { padding: 16px 16px 80px; }
+h1 { margin: 0 0 16px; font-size: 24px; line-height: 32px; font-weight: 700; }
+h2 { margin: 0; font-size: 18px; line-height: 28px; font-weight: 600; }
+.stack { max-width: 560px; display: grid; gap: 16px; }
+.card { min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; }
+.phone .card { padding: 16px; }
+.person { display: flex; align-items: center; gap: 16px; }
+.person .who strong { font-size: 16px; font-weight: 600; }
+.person .who span { font-size: 14px; color: #64748b; }
+.role { flex: none; padding: 2px 10px; border-radius: 999px; background: rgba(59, 130, 246, .1); color: #2563eb;
+  font-size: 12px; font-weight: 500; }
+.note { margin: 4px 0 0; font-size: 14px; color: #64748b; }
+.field { margin-top: 20px; }
+.field label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; color: #64748b; }
+.box { position: relative; }
+.input { width: 100%; height: 42px; padding: 8px 44px 8px 12px; font: inherit; color: #0f172a; background: #f1f5f9;
+  border: 1px solid #e2e8f0; border-radius: 8px; outline: none; }
+.input:focus { border-color: #3b82f6; box-shadow: 0 0 0 1px #3b82f6; }
+.input.error { border-color: #ef4444; }
+.input:disabled { opacity: .6; }
+.phone .input { height: 44px; }
+.eye { position: absolute; right: 0; top: 0; width: 44px; height: 100%; display: grid; place-items: center;
+  padding: 0; border: 0; background: none; color: #94a3b8; }
+.hint { margin: 4px 0 0; font-size: 13px; color: #64748b; }
+.field-error { margin: 4px 0 0; font-size: 14px; color: #dc2626; }
+.primary { margin-top: 24px; min-width: 140px; height: 44px; padding: 0 20px; display: inline-flex; gap: 8px;
+  align-items: center; justify-content: center; border: 0; border-radius: 8px; color: #fff; font-weight: 500;
+  background: linear-gradient(90deg, #3b82f6, #8b5cf6); }
+.primary:disabled { opacity: .5; cursor: not-allowed; }
+.phone .primary { width: 100%; }
+.notice { margin-top: 16px; padding: 12px; border-radius: 8px; border: 1px solid; font-size: 14px; }
+.bad { color: #b91c1c; background: rgba(239, 68, 68, .1); border-color: rgba(239, 68, 68, .3); }
+.good { color: #15803d; background: rgba(34, 197, 94, .1); border-color: rgba(34, 197, 94, .3); }
+.warn { color: #92400e; background: rgba(245, 158, 11, .12); border-color: rgba(245, 158, 11, .35); }
+.demo { display: flex; gap: 16px; align-items: flex-start; }
+.demo-icon { color: #64748b; padding-top: 3px; }
+.rows { padding: 0 !important; overflow: hidden; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; font-size: 15px; color: #0f172a; }
+.row span { flex: 1; }
+.row svg { color: #64748b; }
+.row + .row { border-top: 1px solid #e2e8f0; }
+.row.out, .row.out svg { color: #dc2626; }
+
+/* Bottom tabs, as they are today; only the last one changes. */
+.tabs { position: fixed; inset: auto 0 0; height: 56px; display: flex; align-items: center; justify-content: space-around;
+  background: #fff; border-top: 1px solid #e2e8f0; }
+.tab { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; padding: 4px 2px;
+  color: #94a3b8; font-size: 10px; }
+.tab.on { color: #3b82f6; }
+
+.spin { width: 18px; height: 18px; border: 2px solid rgba(255, 255, 255, .4); border-top-color: #fff; border-radius: 50%;
+  animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation: none; } }
+
+/* User management, as it is today; only the toast (react-hot-toast, already used elsewhere) is new here. */
+.split { display: flex; gap: 24px; }
+.sub { width: 192px; flex: none; display: grid; gap: 4px; align-content: start; }
+.sub a { padding: 8px 12px; border-radius: 8px; color: #64748b; font-size: 14px; }
+.sub a.on { background: rgba(59, 130, 246, .1); color: #3b82f6; font-weight: 500; }
+.split section { flex: 1; min-width: 0; }
+table { width: 100%; margin-top: 16px; border-spacing: 0; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; font-size: 14px; }
+th, td { padding: 12px 16px; text-align: left; color: #64748b; }
+th { color: #94a3b8; }
+td { border-top: 1px solid #e2e8f0; }
+td b { color: #0f172a; font-weight: 500; }
+.edit { text-align: right; }
+td.edit { color: #3b82f6; font-size: 12px; }
+.chip { padding: 2px 8px; border-radius: 4px; font-size: 12px; white-space: nowrap; }
+.chip.red { background: rgba(239, 68, 68, .1); color: #f87171; }
+.chip.violet { background: rgba(168, 85, 247, .1); color: #c084fc; }
+.chip.blue { background: rgba(59, 130, 246, .1); color: #60a5fa; }
+.chip.green { background: rgba(34, 197, 94, .1); color: #4ade80; }
+.toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(350px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 8px; background: #fff; color: #363636;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .1), 0 3px 3px rgba(0, 0, 0, .05); font-size: 15px; }
+.cross { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #ff4b4b; color: #fff; font-size: 11px; }
+.shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .6); }
+.sheet { position: fixed; inset: auto 0 0; padding: 20px 16px 24px; border-radius: 16px 16px 0 0; background: #fff; }
+.sheet .input { padding-right: 12px; }
+.actions { display: flex; justify-content: flex-end; gap: 12px; }
+.sheet .primary { min-width: 0; }
+.secondary { margin-top: 24px; height: 44px; padding: 0 16px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #0f172a; font-weight: 500; }
