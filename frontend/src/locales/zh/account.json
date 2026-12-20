@@ -1,0 +1,28 @@
+{
+  "title": "我的账号",
+  "changePassword": "修改密码",
+  "changeNote": "改好之后，其他设备上的登录会全部退出，这里不用重新登录。",
+  "currentPassword": "当前密码",
+  "newPassword": "新密码",
+  "confirmPassword": "再输入一遍新密码",
+  "newPasswordHint": "至少 8 个字符",
+  "showPassword": "显示密码",
+  "hidePassword": "隐藏密码",
+  "saving": "正在修改…",
+  "saved": "密码已修改，其他设备上的登录已退出。",
+  "demoTitle": "演示账号不能改密码",
+  "demoNote": "这个账号的密码公开给所有访客使用。",
+  "demoNotice": "演示账号不能改密码。这个账号的密码公开给所有访客使用。",
+  "errors": {
+    "required": "请填写这一项",
+    "PASSWORD_TOO_SHORT": "新密码至少要 8 个字符",
+    "PASSWORD_TOO_LONG": "新密码太长，请缩短一些",
+    "PASSWORD_INVALID": "新密码里有不能用的字符",
+    "PASSWORD_UNCHANGED": "新密码不能与当前密码相同",
+    "mismatch": "两次输入的新密码不一致",
+    "WRONG_PASSWORD": "当前密码不对，还可以再试 {{remaining}} 次",
+    "ACCOUNT_LOCKED": "试错次数太多，请 10 分钟后再试。",
+    "PASSWORD_CHANGED_ELSEWHERE": "密码刚在别处改过，这次没有改成。",
+    "unsure": "没有收到回应，不确定有没有改成。请用新密码重新登录试试。"
+  }
+}

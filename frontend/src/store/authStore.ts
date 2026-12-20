@@ -1,5 +1,10 @@
 import { create } from 'zustand';
-import { authApi, type UserInfo, type LoginParams } from '@/services/auth';
+import {
+  authApi,
+  type UserInfo,
+  type LoginParams,
+  type ChangePasswordParams,
+} from '@/services/auth';
 
 interface AuthState {
   user: UserInfo | null;
@@ -10,6 +15,7 @@ interface AuthState {
   login: (params: LoginParams) => Promise<void>;
   logout: () => Promise<void>;
   fetchMe: () => Promise<void>;
+  changePassword: (params: ChangePasswordParams) => Promise<void>;
   clearError: () => void;
   setUser: (user: UserInfo) => void;
 }
@@ -60,6 +66,15 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       localStorage.removeItem('refresh_token');
       set({ user: null, isAuthenticated: false });
     }
+  },
+
+  // Errors are left to the caller, which maps them by code. The old tokens
+  // are dead once this succeeds, so the new pair is stored before returning.
+  changePassword: async (params) => {
+    const res = await authApi.changePassword(params);
+    const { access_token, refresh_token } = res.data.data;
+    localStorage.setItem('access_token', access_token);
+    localStorage.setItem('refresh_token', refresh_token);
   },
 
   clearError: () => set({ error: null }),

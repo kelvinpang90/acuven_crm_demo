@@ -1,0 +1,28 @@
+{
+  "title": "My account",
+  "changePassword": "Change password",
+  "changeNote": "Your other devices will be signed out. You will stay signed in here.",
+  "currentPassword": "Current password",
+  "newPassword": "New password",
+  "confirmPassword": "New password again",
+  "newPasswordHint": "At least 8 characters",
+  "showPassword": "Show password",
+  "hidePassword": "Hide password",
+  "saving": "Changing…",
+  "saved": "Password changed. Your other devices are signed out.",
+  "demoTitle": "Demo accounts can't change their password",
+  "demoNote": "This password is public for every visitor.",
+  "demoNotice": "Demo accounts can't change their password. This password is public for every visitor.",
+  "errors": {
+    "required": "Fill this in",
+    "PASSWORD_TOO_SHORT": "The new password needs at least 8 characters",
+    "PASSWORD_TOO_LONG": "The new password is too long. Make it shorter.",
+    "PASSWORD_INVALID": "The new password has a character that can't be used",
+    "PASSWORD_UNCHANGED": "The new password must differ from the current one",
+    "mismatch": "The two new passwords don't match",
+    "WRONG_PASSWORD": "Wrong current password. Tries left: {{remaining}}",
+    "ACCOUNT_LOCKED": "Too many wrong tries. Try again in 10 minutes.",
+    "PASSWORD_CHANGED_ELSEWHERE": "The password was just changed somewhere else, so this change was not made.",
+    "unsure": "No reply, so we can't tell if it changed. Try signing in again with the new password."
+  }
+}

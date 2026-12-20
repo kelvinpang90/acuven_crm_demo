@@ -14,6 +14,7 @@ const TasksPage = lazy(() => import('@/pages/Tasks'));
 const InboxPage = lazy(() => import('@/pages/Inbox'));
 const AnalyticsPage = lazy(() => import('@/pages/Analytics'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
+const AccountPage = lazy(() => import('@/pages/Account'));
 
 function PageLoader() {
   return (
@@ -62,6 +63,7 @@ function App() {
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />
+          <Route path="/account" element={<AccountPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

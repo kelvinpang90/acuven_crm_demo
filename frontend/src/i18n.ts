@@ -9,6 +9,7 @@ import zhTasks from '@/locales/zh/tasks.json';
 import zhInbox from '@/locales/zh/inbox.json';
 import zhSettings from '@/locales/zh/settings.json';
 import zhProjects from '@/locales/zh/projects.json';
+import zhAccount from '@/locales/zh/account.json';
 
 import enCommon from '@/locales/en/common.json';
 import enDashboard from '@/locales/en/dashboard.json';
@@ -17,6 +18,7 @@ import enTasks from '@/locales/en/tasks.json';
 import enInbox from '@/locales/en/inbox.json';
 import enSettings from '@/locales/en/settings.json';
 import enProjects from '@/locales/en/projects.json';
+import enAccount from '@/locales/en/account.json';
 
 i18n
   .use(LanguageDetector)
@@ -31,6 +33,7 @@ i18n
         inbox: zhInbox,
         settings: zhSettings,
         projects: zhProjects,
+        account: zhAccount,
       },
       en: {
         common: enCommon,
@@ -40,11 +43,12 @@ i18n
         inbox: enInbox,
         settings: enSettings,
         projects: enProjects,
+        account: enAccount,
       },
     },
     fallbackLng: 'zh',
     defaultNS: 'common',
-    ns: ['common', 'dashboard', 'contacts', 'tasks', 'inbox', 'settings', 'projects'],
+    ns: ['common', 'dashboard', 'contacts', 'tasks', 'inbox', 'settings', 'projects', 'account'],
     interpolation: { escapeValue: false },
     detection: {
       order: ['localStorage', 'navigator'],

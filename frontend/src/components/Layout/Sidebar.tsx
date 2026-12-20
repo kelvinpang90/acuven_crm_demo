@@ -103,16 +103,29 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           {!collapsed && <span>{t('logout')}</span>}
         </button>
 
-        {!collapsed && user && (
-          <div className="flex items-center gap-2 px-2 pt-1">
+        {user && (
+          <NavLink
+            to="/account"
+            title={t('account:title')}
+            aria-label={collapsed ? t('account:title') : undefined}
+            className={({ isActive }) =>
+              clsx(
+                'flex items-center gap-2 px-2 py-1.5 rounded-lg min-w-0 transition-colors',
+                collapsed && 'justify-center',
+                isActive ? 'bg-primary/10' : 'hover:bg-dark-hover'
+              )
+            }
+          >
             <div className="w-8 h-8 rounded-full bg-gradient-to-br from-primary to-accent flex items-center justify-center text-white text-sm font-medium shrink-0">
               {user.name.charAt(0)}
             </div>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-text-primary truncate">{user.name}</p>
-              <p className="text-xs text-text-muted truncate">{user.email}</p>
-            </div>
-          </div>
+            {!collapsed && (
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-text-primary truncate">{user.name}</p>
+                <p className="text-xs text-text-muted truncate">{user.email}</p>
+              </div>
+            )}
+          </NavLink>
         )}
       </div>
     </aside>
