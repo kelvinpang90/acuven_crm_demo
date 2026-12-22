@@ -3396,7 +3396,7 @@ tasks:
   # （设计 Kelvin 2026-12-10 批准，kelvinpang90/acuven_crm_demo#288）。对应设计第十一节草案 CR-13 至 CR-18；CR-14、CR-15 按代码依赖重拆成 115 至 121，见第十八节第 2 条。
   # ⚠️ 要等 LINK 第 9 节第 4 步真机验收通过才能做：114 放在 planning-v1「已阻塞」，其余都直接或间接依赖它、放「后续计划」，114 没完成就排不上。
   #    解除阻塞之前先照第十八节第 1 条对照当时的 master 复核这十一项（107 至 113 会改到同一批文件）。
-  # 迁移号：123 取 024（down_revision 023）。设计预审的完整输出在 tasks/todo.md「登记 CRM-TASK-114 至 124」。
+  # 迁移号：123 取 026（down_revision 025）；原定 024，2026-12-22 因丢单原因（131、133）先占用 024、025 而顺延。设计预审的完整输出在 tasks/todo.md「登记 CRM-TASK-114 至 124」。
   - id: CRM-TASK-114
     title: 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示
     purpose: >-
@@ -3689,20 +3689,20 @@ tasks:
   - id: CRM-TASK-123
     title: 删除联系人表的认领两列
     purpose: >-
-      按 docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条，加迁移 024 删掉 contacts 的 reply_claimed_by 与 reply_claimed_until。
+      按 docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条，加迁移 026 删掉 contacts 的 reply_claimed_by 与 reply_claimed_until。
       只加迁移与它的测试。CRM-TASK-122 部署之后才能做，这样运行中的版本与回滚用的上一版都已不映射这两列。
     status: ready
     depends_on:
       - CRM-TASK-122
     acceptance_criteria:
-      - 新迁移 backend/alembic/versions/024_drop_contact_reply_claim.py，revision 为 024、down_revision 为 023：upgrade 删 contacts 的 reply_claimed_until 与 reply_claimed_by，不动其他列、索引与数据
+      - 新迁移 backend/alembic/versions/026_drop_contact_reply_claim.py，revision 为 026、down_revision 为 025：upgrade 删 contacts 的 reply_claimed_until 与 reply_claimed_by，不动其他列、索引与数据
       - downgrade 按迁移 019 的定义加回两列（字符串 36 可空、时间可空，没有外键与索引），原来的值不还原，写在迁移说明里
-      - 新测试 backend/tests/test_migration_024.py：迁移号与 down_revision；在内存 SQLite 的最小 contacts 表（含这两列与一行有值的数据）上执行 upgrade 再 downgrade，断言两列先消失、行与其他列的值还在，回来后两列可空且为空；用 MySQL 方言离线生成的语句只含对这两列的删与加；每条测试写明守住的是哪一条验收标准；现有迁移测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - 新测试 backend/tests/test_migration_026.py：迁移号与 down_revision；在内存 SQLite 的最小 contacts 表（含这两列与一行有值的数据）上执行 upgrade 再 downgrade，断言两列先消失、行与其他列的值还在，回来后两列可空且为空；用 MySQL 方言离线生成的语句只含对这两列的删与加；每条测试写明守住的是哪一条验收标准；现有迁移测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
       - tasks/records.md 新增 CRM-TASK-123 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
       - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改模型、服务、接口与前端；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#288），不合并、不直推
     allowed_change_paths:
-      - backend/alembic/versions/024_drop_contact_reply_claim.py
-      - backend/tests/test_migration_024.py
+      - backend/alembic/versions/026_drop_contact_reply_claim.py
+      - backend/tests/test_migration_026.py
       - tasks/records.md
     allowed_commands:
       - lint.check
@@ -3919,6 +3919,264 @@ tasks:
       - frontend/src/pages/Settings/Users/UserForm.tsx
       - frontend/src/locales/en/settings.json
       - frontend/src/locales/zh/settings.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  # 以下九个是「丢单原因」，设计见 docs/deal-lost-reason.md（Kelvin 2026-12-22 批准，kelvinpang90/acuven_crm_demo#340，第九节 Q1 至 Q5 全部按建议），登记时写死的细节在它的第十节。
+  # 顺序不能换：133 补旧数据要等 132、134 上线；137 必填要等 135、136 的页面上线。
+  # 设计闸门：九个都引用 kelvinpang90/acuven_crm_demo#340。设计预审的结果在 tasks/todo.md「登记 CRM-TASK-131 至 139」。
+  - id: CRM-TASK-131
+    title: 商机表加丢单原因、说明与丢单时间三列
+    purpose: >-
+      按 docs/deal-lost-reason.md 第三节与第十节第 1 条，deals 加三列与一个索引，用迁移 024。
+      只加列、索引与模型映射：不补旧数据（那是 CRM-TASK-133，必须等写丢单时间的规则上线之后），没有代码读写这三列。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/024_add_deal_lost_fields.py，revision 为 024、down_revision 为 023：upgrade 给 deals 加 lost_reason（字符串 20）、lost_note（字符串 300）、lost_at（时间），都可空、没有默认值，再给 lost_at 加索引 idx_deal_lost_at；不动现有的行
+      - downgrade 删索引与三列；填过的内容不还原，写在迁移说明里
+      - models/deal.py 映射这三列与索引，类型与迁移一致；原因用普通字符串，不用数据库枚举
+      - 新测试 backend/tests/test_migration_024_deal_lost.py，写法照 test_migration_023：迁移号与 down_revision；在内存 SQLite 的最小 deals 表（含一行数据）上 upgrade 再 downgrade，断言列与索引出现又消失、行与其他列的值不变；用 MySQL 方言离线生成的语句只含这三列与索引；模型的列与迁移一致；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-131 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改服务、接口、前端与种子数据；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/024_add_deal_lost_fields.py
+      - backend/app/models/deal.py
+      - backend/tests/test_migration_024_deal_lost.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-132
+    title: 商机变成已流失时记原因、说明与时间的业务规则
+    purpose: >-
+      按 docs/deal-lost-reason.md 第三节的约定、第 4.1、4.2 节与第十节第 2 至 4 条，改商机、建商机、建客户的初始商机与导入都维护丢单时间，改商机时处理原因与说明，商机的返回带上三个字段。
+      原因这一步先不必填（必填是 CRM-TASK-137，等页面上线后再开）。不改请求模型、路由与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-131
+    acceptance_criteria:
+      - deal_service.update_deal 按第 4.1 节表格处理四种情况：变成已流失时记 lost_at 为现在（UTC，与 won_at 同一写法）；一直是已流失时可改原因与说明、lost_at 不变，没带就保留；离开已流失时三列清空；结果状态不是已流失时忽略带来的原因与说明
+      - 结果状态是已流失且结果原因为 other 时，去掉首尾空白后的结果说明不能为空，否则抛 DealRuleError，错误码 LOST_NOTE_REQUIRED；没有原因只有说明可以保存；说明为空字符串时存 null；全部判断在给任何字段赋值、新增跟进记录之前做完；变成已流失而没带原因时照收，原因存 null
+      - 变成已流失时，状态变更记录的内容按第十节第 4 条接上原因代码与说明；其他状态变化的内容照旧；只改原因或说明时不写记录，后来改过的原因在重新打开后查不到，是设计接受的
+      - create_deal、create_contact 的初始商机、import_contacts 的两处建商机，状态是已流失时记 lost_at 为现在、原因留空；其他状态三列都为空；_deal_to_dict 多返回 lost_reason、lost_note、lost_at
+      - seed.py 里两单已流失的商机补原因与 lost_at（用 created_ts）：Michael Scott 为 price，Rachel Green 为 budget；其他种子数据不变
+      - 新测试 backend/tests/test_deal_lost_rules.py：直接调业务函数，覆盖设计第六节例 1、例 3 的规则部分（抛错后商机各字段不变、没有新跟进记录）、例 4 至 6、例 8 至 10，other 带现有说明只改金额可以保存，把说明清空则被拒，三处新建都有 lost_at；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-132 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改请求模型、路由、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/deal_service.py
+      - backend/app/services/contact_service.py
+      - backend/seed.py
+      - backend/tests/test_deal_lost_rules.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-133
+    title: 给以前已流失的商机补上丢单时间
+    purpose: >-
+      按 docs/deal-lost-reason.md 第三节旧数据一条与第十节第 5 条，用只有数据的迁移 025 给已流失而没有丢单时间的商机补时间。
+      必须在 CRM-TASK-132、134 部署之后做：132 起新丢的单自己记时间，134 起接口不再收大小写不对的状态，之后补一次就齐。只加迁移与测试。
+    status: ready
+    depends_on:
+      - CRM-TASK-134
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/025_backfill_deal_lost_at.py，revision 为 025、down_revision 为 024：只更新 status 为 lost 且 lost_at 为空的商机（含已删除的），值取它的 activities 里类型为 status change、内容匹配 % changed from % to lost% 的记录中最大的 created_at，没有就取商机的 created_at
+      - 已有 lost_at 的、状态不是已流失的都不动；不改 lost_reason、lost_note 与 updated_at；downgrade 什么都不做，原因写在迁移说明里
+      - 新测试 backend/tests/test_migration_025_lost_at.py，写法照 test_migration_023，在内存 SQLite 的最小 deals 与 activities 表上执行：多条匹配记录取最新、内容后面带 Reason 的也匹配、只有变成别的状态的记录时取商机建立时间、没有记录同样、已删除的也补、已有时间的与没流失的不变、updated_at 不变、再跑一次结果相同；用 MySQL 方言离线生成的语句只更新 deals 的 lost_at；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-133 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改模型、服务、接口与前端；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/025_backfill_deal_lost_at.py
+      - backend/tests/test_migration_025_lost_at.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-134
+    title: 商机接口收丢单原因与说明，状态只收五种，漏斗返回原因
+    purpose: >-
+      按 docs/deal-lost-reason.md 第 4.1、4.3 节与第十节第 2、3、6 条，改商机的接口收原因与说明，三处状态字段加校验，业务规则的错误转成 400，漏斗卡片返回三个字段。
+      只做接口：规则在业务函数里，原因仍不必填，不改前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-132
+    acceptance_criteria:
+      - schemas/deal.py 定义状态的五个取值与原因的七个代码；DealCreate.status、DealUpdate.status、ContactCreate.initial_status 只收这五种，别的值（含大小写不同、数字字符串）是框架默认的 422；缺省值不变
+      - DealUpdate 加 lost_reason 与 lost_note：原因只收七个代码；说明先去首尾空白再限 300 字，超过回 422；空字符串原样传给业务函数表示清空，null 等于没带；DealResponse 同步加三个字段
+      - PUT /api/deals/{id} 把 DealRuleError 转成 400，沿用项目的失败外壳，code 为业务函数给的错误码；权限、不存在与改负责人的判断顺序和返回不变；建商机与建客户的接口不收原因
+      - GET /api/pipeline 每张卡片多返回 lost_reason、lost_note、lost_at，时间格式与 updated_at 相同；阶段、排序、数量与范围不变
+      - 新测试 backend/tests/test_deal_lost_api.py，用会提交的客户端（写法照 test_deal_source.py 的 committing_client）：设计例 1、3、4、5 走接口；被拒时同一请求里的标题与金额也没入库、没有新跟进记录；三处状态的坏值 422；坏原因与超长说明 422；说明带首尾空白、空字符串与 null 三种；商机列表、建与改商机的返回、漏斗都有三个字段（没有单条商机的查询接口，不新增）；销售改别人的商机仍是 404；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-134 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/app/schemas/deal.py
+      - backend/app/schemas/contact.py
+      - backend/app/routers/deals.py
+      - backend/app/routers/pipeline.py
+      - backend/tests/test_deal_lost_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-135
+    title: 漏斗拖到已流失时先选原因，商机弹窗也能填和改
+    purpose: >-
+      按 docs/deal-lost-reason.md 第五节与 docs/design/lost-reason/README.md，漏斗加标记为已流失的弹出框，商机弹窗加原因与说明，已流失的卡片显示原因。
+      外观照 docs/design/lost-reason/boards 里 pipeline、dialog、edit-lost 开头的画板，文案照 README 的文案表。只改漏斗页。
+    status: ready
+    depends_on:
+      - CRM-TASK-134
+    acceptance_criteria:
+      - 拖到已流失一栏先弹框，不改画面、不发请求，原卡片留在原处变淡；确认并保存成功后卡片才移过去、数量与金额跟着变；取消、点遮罩、按 Esc 都什么不变；拖到其他栏的行为照旧，从已流失拖走时卡片上的原因一并去掉
+      - 弹框用现有的 Modal，内容自己限高、中间滚动、按钮始终可见；保存中按钮不可点，遮罩、Esc 与关闭都不理会；保存失败显示提示、内容留着，失败过之后再取消就重新加载漏斗
+      - 原因与说明是一个共用组件：七个单选用真正的单选框，键盘能选；没选原因、选其他没写说明时提示写在对应位置并与框关联，不发请求；说明框直接限制最多输入 300 字，不另做超长提示
+      - 商机弹窗状态为已流失时显示这个组件并带出已填内容，换成别的状态就收起；状态、原因、说明只在改过时提交，清空说明要发空字符串；从别的状态改成已流失必须选原因，本来就已流失且没有原因的只改其他字段可以保存；保存失败显示提示；弹窗最高九成屏高，AI 下一步建议与负责人下拉保留并放在滚动区里
+      - 已流失一栏的卡片多一行原因，没有的显示未填写原因，说明不显示；其他栏的卡片不变
+      - 文案中英两份放 common 命名空间，原因用 lostReasons 下按代码取，不写硬编码文字，不显示后端的英文信息；颜色与控件用现有的 Tailwind 类名，不引入画板的样式文件；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-135 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改公共 Modal、后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/index.tsx
+      - frontend/src/pages/Pipeline/DealEditModal.tsx
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/pages/Pipeline/PipelineColumn.tsx
+      - frontend/src/pages/Pipeline/LostReasonFields.tsx
+      - frontend/src/pages/Pipeline/LostReasonDialog.tsx
+      - frontend/src/services/pipeline.ts
+      - frontend/src/services/deals.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-136
+    title: 客户详情显示丢单原因，新建时不能直接选已流失
+    purpose: >-
+      按 docs/deal-lost-reason.md 第五节客户详情一条与第 4.2 节，客户详情的商机列表显示原因与说明，两个新建表单的状态去掉已流失。
+      外观照画板 contact-desktop 与 contact-phone。只改这两个文件。
+    status: ready
+    depends_on:
+      - CRM-TASK-135
+    acceptance_criteria:
+      - 客户详情的商机列表里，已流失的多一行原因与说明，说明最多显示两行；没有原因的显示未填写原因，有说明时说明照样显示；其他状态的不变
+      - 客户详情的新建商机、新建客户表单的初始商机，状态选项都去掉已流失，其余选项与默认值不变
+      - 文案用 CRM-TASK-135 加在 common 里的键，不新增文案、不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-136 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、文案文件与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Contacts/ContactDetailPanel.tsx
+      - frontend/src/pages/Contacts/ContactForm.tsx
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-137
+    title: 商机变成已流失时必须带原因
+    purpose: >-
+      按 docs/deal-lost-reason.md 第 4.1 节，改商机变成已流失而没带原因时拒绝。
+      等 CRM-TASK-135、136 部署之后才做，免得旧页面拖动时卡片无声地弹回去。只加这一条规则。
+    status: ready
+    depends_on:
+      - CRM-TASK-135
+      - CRM-TASK-136
+    acceptance_criteria:
+      - deal_service.update_deal 从别的状态变成已流失而请求没带原因时抛 DealRuleError，错误码 LOST_REASON_REQUIRED，先于说明的检查，接口回 400；商机与跟进记录都不变
+      - 本来就是已流失的商机不带原因照样能改其他字段，包括原因为空的旧商机；建商机、建客户与导入不受影响
+      - 更新 test_deal_lost_rules.py 与 test_deal_lost_api.py：把不带原因照收的测试改成被拒，走接口的用会提交的客户端并断言同一请求里的其他字段没入库；设计例 8、10 仍成立；其他现有测试里不带原因就改成已流失的一并补上原因；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-137 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/deal_service.py
+      - backend/tests/test_deal_lost_rules.py
+      - backend/tests/test_deal_lost_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-138
+    title: 统计接口返回丢单原因，渠道分布按权限算
+    purpose: >-
+      按 docs/deal-lost-reason.md 第 4.4 节与第十节第 7 条，统计接口多返回丢单原因的单数与金额，渠道分布只算本人看得到的消息。
+      只改统计接口：其他数字的算法不变，不改前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-133
+    acceptance_criteria:
+      - GET /api/analytics 多返回 lost_reasons，每项为 reason、count、amount：只算没删除、状态已流失、lost_at 不早于所选天数起点、本人看得到的商机，范围与这一页其他商机数字相同；amount 是数字；没填原因的 reason 为 null
+      - 排序为单数从多到少、单数相同按金额从多到少、再相同按原因代码，没填的一律最后；没有商机的原因不返回，全没有时是空列表
+      - 渠道分布加上 access_service.owner_scope 按 Message.assigned_to 的范围：销售只算自己的，经理算自己与直接下属的，管理员算全部（含没有负责人的）；返回的形状与占比算法不变
+      - 两个查询各是 routers/analytics.py 里单独的函数，不用 MySQL 专有的函数；其他数字与返回字段不变；schemas/analytics.py 不改
+      - 新测试 backend/tests/test_analytics_lost_reasons.py，在 SQLite 上直接调这两个函数：例 7、例 11；三种角色各自的范围；窗口外、已删除、没流失的不算；排序与没填的在最后；空结果；渠道占比；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-138 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/analytics.py
+      - backend/tests/test_analytics_lost_reasons.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-139
+    title: 数据分析页加丢单原因卡片，并把总客户改叫总商机
+    purpose: >-
+      按 docs/deal-lost-reason.md 第五节与 docs/design/lost-reason/README.md，数据分析页加丢单原因卡片，改两个名称，注明六个汇总数字是累计。
+      外观照 docs/design/lost-reason/boards 里 analytics 开头的画板，文案照 README 的文案表。只改这一页。
+    status: ready
+    depends_on:
+      - CRM-TASK-135
+      - CRM-TASK-138
+    acceptance_criteria:
+      - 丢单原因卡片放在两张图与销售排名之间：每行有名称、横条、单数、占比、金额，横条长度按单数、最长的撑满，没填的一行用灰色并排最后；手机上不显示占比；这张卡片的金额照画板写完整的整数令吉、带千位分隔，不用 formatMYR 的缩写；右上写所选天数、总单数与总金额；没有丢单显示暂无数据
+      - 总客户、新增客户改叫总商机、新增商机，中英都改，其余四个汇总的名称中英都不变（英文画板上的写法不照搬）；六个汇总数字上方写累计，不随天数变化，数字仍用 formatMYR 的缩写格式；其他图表与销售排名不变
+      - 原因名称用 common 里 lostReasons 的键；其余文案放中英两份 dashboard 的 analytics 下，英文一单时用单数形式；不写硬编码文字；横条用普通元素与现有的 Tailwind 颜色，不加图表依赖；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-139 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、公共文案文件与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#340），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Analytics/index.tsx
+      - frontend/src/services/analytics.ts
+      - frontend/src/locales/en/dashboard.json
+      - frontend/src/locales/zh/dashboard.json
       - tasks/records.md
     allowed_commands:
       - lint.check
