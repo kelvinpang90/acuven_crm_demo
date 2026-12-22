@@ -35,11 +35,11 @@
 
 ---
 
-## 设计：丢单原因（2026-12-22，人工会话，待 Kelvin 批准）
+## 设计：丢单原因（2026-12-22，人工会话，同日 Kelvin 批准）
 
 - 来由：CRM 能做的登记任务都做完了（到 CRM-TASK-130，114 至 124 还在等真机验收），Kelvin 2026-12-22 从候选功能里选定「丢单原因」。
 - 设计 [docs/deal-lost-reason.md](../docs/deal-lost-reason.md)，视觉稿 [docs/design/lost-reason/](../docs/design/lost-reason/README.md)（18 张画板，桌面与手机）。planning-v1 与 `.platform/` 在这个 PR 里没动。
-- [ ] Kelvin 批准设计（第九节 Q1 至 Q5）、确认视觉稿
+- [x] Kelvin 批准设计（第九节 Q1 至 Q5 都按建议）、确认视觉稿（2026-12-22，原话「都按建议，批准」）
 - [ ] 批准后另开 PR 登记第八节的九个任务，把 CRM-TASK-123 的迁移号顺延为 026，按条件跑设计预审
 
 ### 验证到什么程度

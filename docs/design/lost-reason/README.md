@@ -1,6 +1,6 @@
 # 丢单原因的视觉稿
 
-> 状态：**待确认**（2026-12-22 起草）。流程、接口与规则以 [deal-lost-reason.md](../../deal-lost-reason.md) 为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2026-12-22，原话「都按建议，批准」，PR kelvinpang90/acuven_crm_demo#340）。流程、接口与规则以 [deal-lost-reason.md](../../deal-lost-reason.md) 为准，这里只管外观与文案。
 
 ![手机](reference/phone.png)
 
