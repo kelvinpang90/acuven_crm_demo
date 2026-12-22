@@ -3967,7 +3967,7 @@ tasks:
     acceptance_criteria:
       - deal_service.update_deal 按第 4.1 节表格处理四种情况：变成已流失时记 lost_at 为现在（UTC，与 won_at 同一写法）；一直是已流失时可改原因与说明、lost_at 不变，没带就保留；离开已流失时三列清空；结果状态不是已流失时忽略带来的原因与说明
       - 结果状态是已流失且结果原因为 other 时，去掉首尾空白后的结果说明不能为空，否则抛 DealRuleError，错误码 LOST_NOTE_REQUIRED；没有原因只有说明可以保存；说明为空字符串时存 null；全部判断在给任何字段赋值、新增跟进记录之前做完；变成已流失而没带原因时照收，原因存 null
-      - 变成已流失时，状态变更记录的内容按第十节第 4 条接上原因代码与说明；其他状态变化的内容与只改原因时不写记录都照旧
+      - 变成已流失时，状态变更记录的内容按第十节第 4 条接上原因代码与说明；其他状态变化的内容照旧；只改原因或说明时不写记录，后来改过的原因在重新打开后查不到，是设计接受的
       - create_deal、create_contact 的初始商机、import_contacts 的两处建商机，状态是已流失时记 lost_at 为现在、原因留空；其他状态三列都为空；_deal_to_dict 多返回 lost_reason、lost_note、lost_at
       - seed.py 里两单已流失的商机补原因与 lost_at（用 created_ts）：Michael Scott 为 price，Rachel Green 为 budget；其他种子数据不变
       - 新测试 backend/tests/test_deal_lost_rules.py：直接调业务函数，覆盖设计第六节例 1、例 3 的规则部分（抛错后商机各字段不变、没有新跟进记录）、例 4 至 6、例 8 至 10，other 带现有说明只改金额可以保存，把说明清空则被拒，三处新建都有 lost_at；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
