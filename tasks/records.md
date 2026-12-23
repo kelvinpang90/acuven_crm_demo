@@ -6,6 +6,26 @@
 
 ---
 
+## CRM-TASK-133 给以前已流失的商机补上丢单时间
+
+设计：docs/deal-lost-reason.md 第三节旧数据一条、第十节第 5 条；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] 新迁移 `backend/alembic/versions/025_backfill_deal_lost_at.py`（revision 025，down_revision 024），只有数据：一条带关联子查询的 `UPDATE deals SET lost_at = COALESCE(...)`，MySQL 与 SQLite 通用。只更新 `status = 'lost'` 且 `lost_at` 为空的商机（不看 `deleted_at`，已删除的也补），值取该商机类型为 `status change`、内容匹配 `% changed from % to lost%` 的跟进记录中最大的 `created_at`，没有就取商机的 `created_at`。
+- [x] 语句只设 `lost_at`，不动 `lost_reason`、`lost_note` 与 `updated_at`；已有 `lost_at` 的与不是已流失的不在条件内，再跑一次不变。downgrade 什么都不做，迁移说明写明原因：补上的时间与程序写的分不开，清空会连真的丢单时间一起抹掉。
+- [x] 新测试 `backend/tests/test_migration_025_lost_at.py`，写法照 `test_migration_023`：迁移号与 down_revision；在内存 SQLite 的最小 `deals` 与 `activities` 表上执行，覆盖多条匹配记录取最新、内容后面带 Reason 与 Note 也匹配、只有变成别的状态的记录（以及别的类型的同样内容）时取商机建立时间、没有记录同样、已删除的也补、已有时间的与已成交、线索阶段的整行不变、只有 `lost_at` 变而 `updated_at` 等其他列不变、跟进记录不变、再跑一次结果相同、downgrade 不改数据；MySQL 方言离线生成的升级语句只有一条只设 `deals.lost_at` 的 UPDATE，降级没有语句；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-134 商机接口收丢单原因与说明，状态只收五种，漏斗返回原因
 
 设计：docs/deal-lost-reason.md 第 4.1、4.3 节、第十节第 2、3、6 条；设计闸门 kelvinpang90/acuven_crm_demo#340。
