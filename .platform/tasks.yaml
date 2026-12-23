@@ -4016,7 +4016,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第 4.1、4.3 节与第十节第 2、3、6 条，改商机的接口收原因与说明，三处状态字段加校验，业务规则的错误转成 400，漏斗卡片返回三个字段。
       只做接口：规则在业务函数里，原因仍不必填，不改前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-132
     acceptance_criteria:
