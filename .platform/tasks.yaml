@@ -3991,7 +3991,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第三节旧数据一条与第十节第 5 条，用只有数据的迁移 025 给已流失而没有丢单时间的商机补时间。
       必须在 CRM-TASK-132、134 部署之后做：132 起新丢的单自己记时间，134 起接口不再收大小写不对的状态，之后补一次就齐。只加迁移与测试。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-134
     acceptance_criteria:
