@@ -4046,7 +4046,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第五节与 docs/design/lost-reason/README.md，漏斗加标记为已流失的弹出框，商机弹窗加原因与说明，已流失的卡片显示原因。
       外观照 docs/design/lost-reason/boards 里 pipeline、dialog、edit-lost 开头的画板，文案照 README 的文案表。只改漏斗页。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-134
     acceptance_criteria:
