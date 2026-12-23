@@ -13,12 +13,12 @@ const INDUSTRIES = [
   '科技/IT', '金融/保险', '医疗/健康', '教育/培训', '零售/电商',
   '制造/工业', '房地产', '咨询/服务', '餐饮/酒店', '物流/供应链',
 ];
+// The initial deal cannot start as lost; mark it lost later from the pipeline (docs/deal-lost-reason.md 4.2).
 const STATUSES = [
   { value: 'lead',        label: '潜在客户' },
   { value: 'following',   label: '跟进中' },
   { value: 'negotiating', label: '谈判中' },
   { value: 'won',         label: '已成交' },
-  { value: 'lost',        label: '已流失' },
 ];
 const PRIORITIES = ['high', 'mid', 'low'];
 
