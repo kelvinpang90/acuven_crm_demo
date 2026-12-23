@@ -784,7 +784,7 @@ PRECHECK_RESULT: READY
 - [x] Meta 开发者后台作废 CRM 那个 App 沙盒号的 token
 - [x] Meta 开发者后台取消 CRM 的 webhook 订阅（或直接删掉 App）：2026-11-04 核对账号下三个 App，没有回调指向 CRM 的订阅；另把 Acuven Messaging (RETIRED) 指向已停用网关的 WhatsApp 订阅删掉（Kelvin 同意）
 - [x] `backend/.env.example` 删掉上面六项、补上 CHATBOT_ 四项（Worker 改不了这个文件）：示例里原本只有 WhatsApp 四项，已换成 CHATBOT_ 四项与说明
-- [ ] nginx 里 CRM 域名的 `/api/webhooks/` 段留着无害（后端 404），要删另开运维改动
+- [x] nginx 里 CRM 域名的 `/api/webhooks/` 段留着无害（后端 404），要删另开运维改动：2026-12-23 删掉线上 `kelvinpeng.com.conf`（crm.kelvinpeng.com）与 `acuventech.com.conf`（crm.acuventech.com）里这两段，备份在 `conf.d/bak/*.bak-20261223-webhooks`；`nginx -t` 通过后 reload，两个域名 `/`、`/api/health` 200，`/api/webhooks/whatsapp` 改由 `/api/` 转给后端，仍是 404。`acuventech.com.conf` 里 RS Roof PMS 自己的 `/api/webhooks/` 段不是 CRM 的，没动。仓库 `nginx/conf.d/crm.conf` 同步删掉
 
 ---
 
