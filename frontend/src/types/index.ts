@@ -14,6 +14,7 @@ export interface User {
 
 // === Contact ===
 export type DealStatus = 'lead' | 'following' | 'negotiating' | 'won' | 'lost';
+export type LostReason = 'price' | 'competitor' | 'budget' | 'no_need' | 'unfit' | 'unreachable' | 'other';
 export type Priority = 'high' | 'mid' | 'low';
 
 export interface Contact {
@@ -102,6 +103,9 @@ export interface Deal {
   assigned_to: string | null;
   assigned_to_name?: string | null;
   won_at: string | null;
+  lost_reason: LostReason | null;
+  lost_note: string | null;
+  lost_at: string | null;
   created_at: string;
   updated_at: string;
 }

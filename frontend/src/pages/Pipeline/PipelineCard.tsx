@@ -1,5 +1,6 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { useTranslation } from 'react-i18next';
 import { formatMYR } from '@/utils/currency';
 import Badge from '@/components/common/Badge';
 import SourceBadge from '@/components/common/SourceBadge';
@@ -7,10 +8,14 @@ import type { PipelineStageDeal } from '@/services/pipeline';
 
 interface Props {
   deal: PipelineStageDeal;
+  showLostReason: boolean;
+  // Waiting in the lost dialog: stays in its column, faded.
+  pending: boolean;
   onEdit: (deal: PipelineStageDeal) => void;
 }
 
-export default function PipelineCard({ deal, onEdit }: Props) {
+export default function PipelineCard({ deal, showLostReason, pending, onEdit }: Props) {
+  const { t } = useTranslation('common');
   const {
     attributes,
     listeners,
@@ -23,7 +28,7 @@ export default function PipelineCard({ deal, onEdit }: Props) {
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    opacity: isDragging ? 0.5 : 1,
+    opacity: isDragging || pending ? 0.5 : 1,
   };
 
   return (
@@ -61,6 +66,15 @@ export default function PipelineCard({ deal, onEdit }: Props) {
         </div>
         {deal.assigned_to_name && (
           <p className="text-xs text-text-muted mt-1.5 truncate">👤 {deal.assigned_to_name}</p>
+        )}
+        {showLostReason && (
+          <p
+            className={`text-xs mt-2 pt-2 border-t border-dark-border truncate ${
+              deal.lost_reason ? 'text-text-primary' : 'text-text-muted'
+            }`}
+          >
+            {deal.lost_reason ? t(`lostReasons.${deal.lost_reason}`) : t('lostReason.noReason')}
+          </p>
         )}
       </div>
 

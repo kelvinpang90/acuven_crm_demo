@@ -1,5 +1,5 @@
 import api from './api';
-import type { ApiResponse, DealStatus } from '@/types';
+import type { ApiResponse, Deal, DealStatus, LostReason } from '@/types';
 
 export interface PipelineStageDeal {
   id: string;
@@ -14,6 +14,9 @@ export interface PipelineStageDeal {
   assigned_to: string | null;
   assigned_to_name: string | null;
   updated_at: string | null;
+  lost_reason: LostReason | null;
+  lost_note: string | null;
+  lost_at: string | null;
 }
 
 export interface PipelineStage {
@@ -33,4 +36,11 @@ export const pipelineApi = {
 
   updateDealStatus: (dealId: string, status: DealStatus) =>
     api.put<ApiResponse<unknown>>(`/deals/${dealId}`, { status }),
+
+  markDealLost: (dealId: string, lostReason: LostReason, lostNote: string) =>
+    api.put<ApiResponse<Deal>>(`/deals/${dealId}`, {
+      status: 'lost',
+      lost_reason: lostReason,
+      lost_note: lostNote,
+    }),
 };

@@ -1,5 +1,5 @@
 import api from './api';
-import type { ApiResponse, Activity, Deal, DealStatus } from '@/types';
+import type { ApiResponse, Activity, Deal, DealStatus, LostReason } from '@/types';
 
 export interface DealCreateParams {
   contact_id: string;
@@ -16,6 +16,9 @@ export interface DealUpdateParams {
   priority?: string;
   amount?: number;
   assigned_to?: string;
+  lost_reason?: LostReason;
+  // An empty string clears the note; leaving it out keeps the current one.
+  lost_note?: string;
 }
 
 export const dealsApi = {
