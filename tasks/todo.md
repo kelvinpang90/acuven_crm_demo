@@ -711,7 +711,7 @@ PRECHECK_RESULT: READY
 
 ### 留给 Kelvin 手工做
 
-- [ ] 在本分支 `git rm` 已清空的 `backend/tests/test_gateway_contacts_visible.py`
+- [x] 在本分支 `git rm` 已清空的 `backend/tests/test_gateway_contacts_visible.py`（2026-12-23 补删）
 
 ---
 
