@@ -4162,7 +4162,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第五节与 docs/design/lost-reason/README.md，数据分析页加丢单原因卡片，改两个名称，注明六个汇总数字是累计。
       外观照 docs/design/lost-reason/boards 里 analytics 开头的画板，文案照 README 的文案表。只改这一页。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-135
       - CRM-TASK-138
