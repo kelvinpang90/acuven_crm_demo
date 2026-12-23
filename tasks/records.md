@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-131 商机表加丢单原因、说明与丢单时间三列
+
+设计：docs/deal-lost-reason.md 第三节、第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] 新迁移 `backend/alembic/versions/024_add_deal_lost_fields.py`（revision 024，down_revision 023）：upgrade 给 `deals` 加 `lost_reason`（String(20)）、`lost_note`（String(300)）、`lost_at`（DateTime），都可空、没有默认值，再给 `lost_at` 建索引 `idx_deal_lost_at`；不更新现有的行。
+- [x] downgrade 先删索引再删三列；迁移说明写明降级会丢掉填过的原因、说明与丢单时间，之后再升级也不还原。
+- [x] `models/deal.py` 映射三列与索引 `idx_deal_lost_at`，类型与迁移一致；`lost_reason` 用普通 `String(20)`，不用数据库枚举。没有代码读写这三列，旧数据不补（留给 CRM-TASK-133）。
+- [x] 新测试 `backend/tests/test_migration_024_deal_lost.py`，写法照 `test_migration_023`：迁移号与 down_revision；在内存 SQLite 的最小 `deals` 表（含一行）上 upgrade 再 downgrade，断言三列与索引出现又消失、行与原有列的值不变；MySQL 方言离线生成的语句只有三条加列与一条建索引（降级只有删索引与三条删列）；模型的列、默认值与索引与迁移一致；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-130 用户管理改演示账号被拒时弹出提示
 
 设计：docs/change-password.md 第四节第 5 条、第十节第 6 条，docs/design/account/README.md 与画板 `users-demo-refused`、`users-demo-refused-phone`；设计闸门 kelvinpang90/acuven_crm_demo#325。
