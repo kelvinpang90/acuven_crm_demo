@@ -17,7 +17,7 @@
 
 ### 已阻塞
 
-- `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示｜阻塞：等 LINK 第 9 节第 4 步真机验收通过，并确认 docs/design/inbox-readonly 的视觉稿（都由 Kelvin）；114 至 124 的复核 2026-12-24 已做完，见 docs/chatbot-workbench.md 第十八节第 12 条
+- `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示｜阻塞：等 LINK 第 9 节第 4 步真机验收通过（Kelvin）；视觉稿已确认，114 至 124 的复核 2026-12-24 已做完，见 docs/chatbot-workbench.md 第十八节第 12 条
 
 ### 后续计划
 
@@ -42,7 +42,7 @@
 - 114 改页面外观，登记时还没有「页面先出视觉稿」的规则，这次补上 [docs/design/inbox-readonly/](../docs/design/inbox-readonly/README.md)（7 张画板，桌面与手机）。
 - 预审：115、120、123、124 各跑一次，都是 `READY`，没有发现（123 是登记 131 至 139 时留到这时重跑的）。114 不适用：纯前端、无设计闸门，只加了视觉稿的指向；其余没有改。
 - 契约检查：`ready to register`，没有拆分警告。
-- [ ] Kelvin 确认视觉稿
+- [x] Kelvin 确认视觉稿（2026-12-24，原话「确认，合并」）
 - [ ] 真机验收通过（Kelvin），然后把 114 移出「已阻塞」；期间 master 若有别的任务改到同一批文件，先看一眼那几处
 
 ---

@@ -1,6 +1,6 @@
 # 收件箱 WhatsApp 会话只读的视觉稿
 
-> 状态：**待 Kelvin 确认**（2026-12-24）。给 CRM-TASK-114 用；去掉哪些、留下哪些以 [chatbot-workbench.md](../../chatbot-workbench.md) 第六节与第十八节第 3 条为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2026-12-24，原话「确认，合并」，PR kelvinpang90/acuven_crm_demo#362）。给 CRM-TASK-114 用；去掉哪些、留下哪些以 [chatbot-workbench.md](../../chatbot-workbench.md) 第六节与第十八节第 3 条为准，这里只管外观与文案。
 
 ![手机](reference/phone.png)
 
