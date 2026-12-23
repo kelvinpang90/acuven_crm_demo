@@ -4083,7 +4083,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第五节客户详情一条与第 4.2 节，客户详情的商机列表显示原因与说明，两个新建表单的状态去掉已流失。
       外观照画板 contact-desktop 与 contact-phone。只改这两个文件。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-135
     acceptance_criteria:
