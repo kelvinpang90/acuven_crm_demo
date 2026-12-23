@@ -4108,7 +4108,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第 4.1 节，改商机变成已流失而没带原因时拒绝。
       等 CRM-TASK-135、136 部署之后才做，免得旧页面拖动时卡片无声地弹回去。只加这一条规则。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-135
       - CRM-TASK-136
