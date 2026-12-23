@@ -48,19 +48,27 @@
     "won": "Won"
   },
   "analytics": {
-    "totalContacts": "Total Contacts",
+    "allTimeNote": "All time, not affected by the days selected",
+    "totalDeals": "Total deals",
     "totalWon": "Won",
     "totalLost": "Lost",
     "conversionRate": "Conversion Rate",
     "totalDealAmount": "Total Revenue",
     "avgDealValue": "Avg Deal Value",
     "conversionTrend": "Conversion Trend",
-    "newContacts": "New Contacts",
+    "newDeals": "New deals",
     "wonContacts": "Won",
     "channelDistribution": "Channel Distribution",
     "salesRanking": "Sales Ranking",
     "salesperson": "Salesperson",
     "dealCount": "Deals Won",
-    "dealAmount": "Deal Amount"
+    "dealAmount": "Deal Amount",
+    "lostReasonsTitle": "Why deals were lost",
+    "lostReasonsSummary_one": "{{count}} deal lost in the last {{days}} days, {{amount}} in total",
+    "lostReasonsSummary_other": "{{count}} deals lost in the last {{days}} days, {{amount}} in total",
+    "lostReasonCount": "{{count}}",
+    "lostReasonNone": "Not filled in",
+    "lostReasonsEmpty": "No data",
+    "fullAmount": "RM {{amount}}"
   }
 }

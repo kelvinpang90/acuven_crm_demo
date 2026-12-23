@@ -30,10 +30,17 @@ export interface SalesRanking {
   conversion_rate: number;
 }
 
+export interface LostReasonStat {
+  reason: string | null;
+  count: number;
+  amount: number;
+}
+
 export interface AnalyticsDashboard {
   overview: AnalyticsOverview;
   conversion_trend: ConversionPoint[];
   channel_distribution: ChannelDistribution[];
+  lost_reasons: LostReasonStat[];
   sales_ranking: SalesRanking[];
 }
 

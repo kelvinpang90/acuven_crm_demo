@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-139 数据分析页加丢单原因卡片，并把总客户改叫总商机
+
+设计：docs/deal-lost-reason.md 第五节、第十节第 9 条与第 10 条，docs/design/lost-reason/README.md 与 `boards/analytics-*.html`；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `services/analytics.ts` 加 `LostReasonStat`（`reason` 可为 null、`count`、`amount`），`AnalyticsDashboard` 多一个 `lost_reasons`。
+- [x] `Analytics/index.tsx` 在两张图与销售排名之间加「丢单原因」卡片：每行名称、横条、单数、占比、金额；横条宽度按单数、最长的一条撑满，用 `bg-primary`，没填的一行名称用 `text-text-secondary`、横条用 `bg-text-muted`，并且前端再排一次保证它在最后；占比按单数占总单数取整；金额写完整的整数令吉、带千位分隔，不用 `formatMYR`；右上写所选天数、总单数与总金额；手机（`md` 以下）横条换到第二行、不显示占比；没有丢单时只留标题并显示「暂无数据」，照 `analytics-empty` 画板。
+- [x] 原因名称用 `common:lostReasons.<代码>`；其余文案加在中英 `dashboard.json` 的 `analytics` 下，英文右上一句用 `_one` / `_other` 区分一单与多单。
+- [x] 六个汇总数字上方加「累计，不随天数变化」；`totalContacts`、`newContacts` 两个键改名为 `totalDeals`、`newDeals`，文案改为总商机／新增商机（Total deals / New deals），其余四个名称中英不变，汇总数字仍用 `formatMYR`；转化趋势图例随「新增商机」改名，图表与销售排名其他部分不变。
+
+**偏离了什么**
+
+- 没有丢单时卡片右上不写天数、单数与金额，只显示「暂无数据」，照 `analytics-empty` 画板而不是验收标准里右上那一句的字面。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过这个页面，在任何环境都没有；以上行为是对照视觉稿与后端 `routers/analytics.py` 的返回格式读代码写出的。
+
+---
+
 ## CRM-TASK-138 统计接口返回丢单原因，渠道分布按权限算
 
 设计：docs/deal-lost-reason.md 第 4.4 节、第十节第 7 条、第六节例 7 与例 11；设计闸门 kelvinpang90/acuven_crm_demo#340。
