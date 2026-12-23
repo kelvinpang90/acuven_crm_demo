@@ -4135,7 +4135,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第 4.4 节与第十节第 7 条，统计接口多返回丢单原因的单数与金额，渠道分布只算本人看得到的消息。
       只改统计接口：其他数字的算法不变，不改前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-133
     acceptance_criteria:
