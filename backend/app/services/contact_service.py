@@ -198,6 +198,9 @@ async def create_contact(db: AsyncSession, data: dict, current_user: User) -> di
         source=data.get("initial_source"),
         assigned_to=contact.assigned_to,
         won_at=datetime.utcnow() if data.get("initial_status") == "won" else None,
+        # Created as lost: the time is kept, the reason left empty
+        # (docs/deal-lost-reason.md 4.2).
+        lost_at=datetime.utcnow() if data.get("initial_status") == "lost" else None,
     )
     db.add(deal)
     await db.flush()
@@ -450,6 +453,7 @@ async def import_contacts(
                 amount=amount,
                 assigned_to=assigned_user_id or contact.assigned_to,
                 won_at=datetime.utcnow() if status == "won" else None,
+                lost_at=datetime.utcnow() if status == "lost" else None,
             )
             db.add(deal)
             deals_added += 1
@@ -531,6 +535,7 @@ async def import_contacts(
                 amount=amount,
                 assigned_to=final_assigned,
                 won_at=datetime.utcnow() if status == "won" else None,
+                lost_at=datetime.utcnow() if status == "lost" else None,
             )
             db.add(deal)
             inserted += 1
