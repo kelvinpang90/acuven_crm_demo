@@ -6,6 +6,30 @@
 
 ---
 
+## CRM-TASK-135 漏斗拖到已流失时先选原因，商机弹窗也能填和改
+
+设计：docs/deal-lost-reason.md 第五节、第十节第 8、10 条，docs/design/lost-reason/README.md 与 pipeline、dialog、edit-lost 开头的画板；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] 新组件 `Pipeline/LostReasonFields.tsx`：七个原因用真正的单选框（同一 `name`，方向键可选），说明框 `maxLength=300`；没选原因、选「其他」没写说明时，提示分别写在单选组与说明框下面，用 `aria-describedby` 与 `aria-invalid` 关联；同时导出七个代码与校验函数，两处共用。
+- [x] 新组件 `Pipeline/LostReasonDialog.tsx`：用现有的 `Modal`，标题下一行是客户名 · 商机标题 · 金额（没有标题就省去）；内容自己限高、中间滚动，失败提示与按钮固定在下方。校验不过不发请求；保存中按钮不可点，遮罩、Esc 与关闭按钮都不理会；保存失败在按钮上方显示提示、内容留着，失败过之后再取消会重新加载漏斗。
+- [x] `Pipeline/index.tsx`：拖到「已流失」只记下待处理的商机并弹框，不改画面、不发请求，原卡片在原处变淡；保存成功后才把卡片移过去，数量与金额随之变化，原因与说明取接口返回的值；取消什么都不变。拖到其他栏照旧先改画面再发请求，从「已流失」拖走时卡片上的原因、说明与时间一并清掉。
+- [x] `PipelineCard.tsx`、`PipelineColumn.tsx`：只有「已流失」一栏的卡片多一行原因，没有的用灰字显示「未填写原因」，说明不显示；待处理的卡片变淡。
+- [x] `DealEditModal.tsx`：状态为「已流失」时显示原因与说明并带出已填内容，换成别的状态就收起、不提交；状态、原因、说明只在改过时提交，清空说明发空字符串；从别的状态改成「已流失」必须选原因，本来就已流失且没有原因的可以只改其他字段；保存失败在按钮上方显示提示；弹窗最高九成屏高，标题与按钮固定，中间（含 AI 下一步建议与负责人下拉）滚动。
+- [x] `types/index.ts` 加 `LostReason` 与 `Deal` 的三个字段；`services/pipeline.ts` 的卡片加三个字段、新增 `markDealLost`；`services/deals.ts` 的 `DealUpdateParams` 加 `lost_reason`、`lost_note`。
+- [x] 中英 `common.json` 加 `lostReasons`（按代码取）与 `lostReason` 下的文案，照 README 文案表；页面不显示后端的错误信息。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱，没有可用的前端与后端环境）。
+
+---
+
 ## CRM-TASK-133 给以前已流失的商机补上丢单时间
 
 设计：docs/deal-lost-reason.md 第三节旧数据一条、第十节第 5 条；设计闸门 kelvinpang90/acuven_crm_demo#340。

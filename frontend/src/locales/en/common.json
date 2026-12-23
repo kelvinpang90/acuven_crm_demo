@@ -89,6 +89,26 @@
   "dealAiNoHistory": "This deal has no follow-up records or chats yet. Add a follow-up first.",
   "dealAiTemporarilyUnavailable": "AI is temporarily unavailable",
   "dealAiRequestFailed": "AI request failed",
+  "lostReasons": {
+    "price": "Price too high",
+    "competitor": "Chose a competitor",
+    "budget": "No budget",
+    "no_need": "No longer needed or on hold",
+    "unfit": "Not the right fit",
+    "unreachable": "Can't reach them",
+    "other": "Other"
+  },
+  "lostReason": {
+    "dialogTitle": "Mark as lost",
+    "question": "Why was this deal lost?",
+    "noteOptional": "Note (optional)",
+    "noteRequired": "Note (required)",
+    "confirm": "Mark as lost",
+    "reasonRequired": "Choose a reason",
+    "noteRequiredError": "You chose Other. Add a short note.",
+    "saveFailed": "Not saved. Please try again.",
+    "noReason": "No reason given"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "contacts": "Contacts",

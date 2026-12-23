@@ -89,6 +89,26 @@
   "dealAiNoHistory": "这个商机还没有跟进记录或聊天、先记一次跟进",
   "dealAiTemporarilyUnavailable": "AI 暂时不可用",
   "dealAiRequestFailed": "AI 请求失败",
+  "lostReasons": {
+    "price": "价格太高",
+    "competitor": "选了别家",
+    "budget": "没有预算",
+    "no_need": "不需要了或暂缓",
+    "unfit": "产品或服务不合适",
+    "unreachable": "联系不上",
+    "other": "其他"
+  },
+  "lostReason": {
+    "dialogTitle": "标记为已流失",
+    "question": "为什么丢了这一单",
+    "noteOptional": "补充说明（选填）",
+    "noteRequired": "补充说明（必填）",
+    "confirm": "确认流失",
+    "reasonRequired": "请选一个原因",
+    "noteRequiredError": "选了“其他”，请写一句说明",
+    "saveFailed": "没有保存成功，请再试一次",
+    "noReason": "未填写原因"
+  },
   "nav": {
     "dashboard": "仪表盘",
     "contacts": "客户管理",

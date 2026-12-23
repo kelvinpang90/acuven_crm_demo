@@ -9,9 +9,10 @@ import {
   closestCorners,
 } from '@dnd-kit/core';
 import { pipelineApi, type PipelineStage, type PipelineStageDeal } from '@/services/pipeline';
-import type { DealStatus } from '@/types';
+import type { Deal, DealStatus } from '@/types';
 import PipelineColumn from './PipelineColumn';
 import DealEditModal from './DealEditModal';
+import LostReasonDialog from './LostReasonDialog';
 import Skeleton from '@/components/common/Skeleton';
 
 export default function PipelinePage() {
@@ -19,6 +20,7 @@ export default function PipelinePage() {
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [loading, setLoading] = useState(true);
   const [editingDeal, setEditingDeal] = useState<PipelineStageDeal | null>(null);
+  const [pendingLost, setPendingLost] = useState<PipelineStageDeal | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -59,11 +61,35 @@ export default function PipelinePage() {
     const deal = sourceStage.deals.find((d) => d.id === dealId);
     if (!deal) return;
 
-    // Optimistic update
-    setStages((prev) =>
-      prev.map((s) => {
-        if (s.status === sourceStage.status) {
-          const filtered = s.deals.filter((d) => d.id !== dealId);
+    // Lost needs a reason first; the card stays where it is until the save succeeds.
+    if (targetStatus === 'lost') {
+      setPendingLost(deal);
+      return;
+    }
+
+    // Optimistic update; leaving lost clears the reason on the server too.
+    moveDeal(deal, {
+      ...deal,
+      status: targetStatus,
+      lost_reason: null,
+      lost_note: null,
+      lost_at: null,
+    });
+
+    try {
+      await pipelineApi.updateDealStatus(dealId, targetStatus as DealStatus);
+    } catch {
+      load();
+    }
+  };
+
+  const moveDeal = (deal: PipelineStageDeal, updated: PipelineStageDeal) => {
+    setStages((prev) => {
+      const fromStatus = prev.find((s) => s.deals.some((d) => d.id === deal.id))?.status;
+      if (!fromStatus || fromStatus === updated.status) return prev;
+      return prev.map((s) => {
+        if (s.status === fromStatus) {
+          const filtered = s.deals.filter((d) => d.id !== deal.id);
           return {
             ...s,
             count: filtered.length,
@@ -71,24 +97,36 @@ export default function PipelinePage() {
             deals: filtered,
           };
         }
-        if (s.status === targetStatus) {
-          const updated = { ...deal, status: targetStatus };
+        if (s.status === updated.status) {
           return {
             ...s,
             count: s.count + 1,
-            total_value: s.total_value + deal.amount,
+            total_value: s.total_value + updated.amount,
             deals: [...s.deals, updated],
           };
         }
         return s;
-      })
-    );
+      });
+    });
+  };
 
-    try {
-      await pipelineApi.updateDealStatus(dealId, targetStatus as DealStatus);
-    } catch {
-      load();
-    }
+  const handleLostSaved = (saved: Deal) => {
+    const deal = pendingLost;
+    setPendingLost(null);
+    if (!deal) return;
+    moveDeal(deal, {
+      ...deal,
+      status: 'lost',
+      lost_reason: saved.lost_reason,
+      lost_note: saved.lost_note,
+      lost_at: saved.lost_at,
+    });
+  };
+
+  const handleLostCancel = (failedBefore: boolean) => {
+    setPendingLost(null);
+    // An earlier attempt may have reached the server (e.g. a timeout), so show what is stored.
+    if (failedBefore) load();
   };
 
   return (
@@ -108,6 +146,7 @@ export default function PipelinePage() {
               <PipelineColumn
                 key={stage.status}
                 stage={stage}
+                pendingDealId={pendingLost?.id ?? null}
                 onEditDeal={setEditingDeal}
               />
             ))}
@@ -119,6 +158,14 @@ export default function PipelinePage() {
           deal={editingDeal}
           onClose={() => setEditingDeal(null)}
           onSave={() => { setEditingDeal(null); load(); }}
+        />
+      )}
+      {pendingLost && (
+        <LostReasonDialog
+          key={pendingLost.id}
+          deal={pendingLost}
+          onCancel={handleLostCancel}
+          onSaved={handleLostSaved}
         />
       )}
     </div>

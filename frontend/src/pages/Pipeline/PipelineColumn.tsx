@@ -7,6 +7,7 @@ import type { PipelineStage, PipelineStageDeal } from '@/services/pipeline';
 
 interface Props {
   stage: PipelineStage;
+  pendingDealId: string | null;
   onEditDeal: (deal: PipelineStageDeal) => void;
 }
 
@@ -18,7 +19,7 @@ const STATUS_COLORS: Record<string, string> = {
   lost: 'border-t-red-500',
 };
 
-export default function PipelineColumn({ stage, onEditDeal }: Props) {
+export default function PipelineColumn({ stage, pendingDealId, onEditDeal }: Props) {
   const { t } = useTranslation('common');
   const { setNodeRef, isOver } = useDroppable({ id: stage.status });
   const colorClass = STATUS_COLORS[stage.status] || 'border-t-gray-500';
@@ -50,7 +51,13 @@ export default function PipelineColumn({ stage, onEditDeal }: Props) {
       <div className="flex-1 p-2 space-y-2 overflow-y-auto max-h-[calc(100vh-260px)]">
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           {stage.deals.map((d) => (
-            <PipelineCard key={d.id} deal={d} onEdit={onEditDeal} />
+            <PipelineCard
+              key={d.id}
+              deal={d}
+              showLostReason={stage.status === 'lost'}
+              pending={d.id === pendingDealId}
+              onEdit={onEditDeal}
+            />
           ))}
         </SortableContext>
         {stage.deals.length === 0 && (
