@@ -30,6 +30,11 @@ class Deal(Base):
     source: Mapped[str | None] = mapped_column(String(20), nullable=True)
     assigned_to: Mapped[str | None] = mapped_column(String(36), nullable=True)
     won_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Lost reason code (docs/deal-lost-reason.md section 3.1), kept in code rather
+    # than a database enum; all three are NULL unless the deal is lost.
+    lost_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    lost_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    lost_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
@@ -41,5 +46,6 @@ class Deal(Base):
         Index("idx_deal_status", "status"),
         Index("idx_deal_assigned_to", "assigned_to"),
         Index("idx_deal_won_at", "won_at"),
+        Index("idx_deal_lost_at", "lost_at"),
         Index("idx_deal_deleted_at", "deleted_at"),
     )
