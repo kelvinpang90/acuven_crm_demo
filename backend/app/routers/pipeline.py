@@ -76,6 +76,9 @@ async def get_pipeline(
                 "status": row.Deal.status,
                 "assigned_to": row.Deal.assigned_to,
                 "assigned_to_name": row.assigned_to_name,
+                "lost_reason": row.Deal.lost_reason,
+                "lost_note": row.Deal.lost_note,
+                "lost_at": row.Deal.lost_at.isoformat() if row.Deal.lost_at else None,
                 "updated_at": row.Deal.updated_at.isoformat() if row.Deal.updated_at else None,
             }
             for row in r.all()
