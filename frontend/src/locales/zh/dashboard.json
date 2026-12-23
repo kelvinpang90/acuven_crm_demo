@@ -48,19 +48,26 @@
     "won": "成交"
   },
   "analytics": {
-    "totalContacts": "总客户",
+    "allTimeNote": "累计，不随天数变化",
+    "totalDeals": "总商机",
     "totalWon": "已成交",
     "totalLost": "已流失",
     "conversionRate": "转化率",
     "totalDealAmount": "成交总额",
     "avgDealValue": "平均单价",
     "conversionTrend": "转化趋势",
-    "newContacts": "新增客户",
+    "newDeals": "新增商机",
     "wonContacts": "成交",
     "channelDistribution": "渠道分布",
     "salesRanking": "销售排名",
     "salesperson": "销售",
     "dealCount": "成交单数",
-    "dealAmount": "成交金额"
+    "dealAmount": "成交金额",
+    "lostReasonsTitle": "丢单原因",
+    "lostReasonsSummary": "最近 {{days}} 天丢了 {{count}} 单，共 {{amount}}",
+    "lostReasonCount": "{{count}} 单",
+    "lostReasonNone": "未填写",
+    "lostReasonsEmpty": "暂无数据",
+    "fullAmount": "RM {{amount}}"
   }
 }

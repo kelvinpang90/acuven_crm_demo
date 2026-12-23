@@ -33,10 +33,22 @@ export default function AnalyticsPage() {
 
   if (!data) return <p className="text-text-muted">{t('common:noData')}</p>;
 
-  const { overview, conversion_trend, channel_distribution, sales_ranking } = data;
+  const { overview, conversion_trend, channel_distribution, lost_reasons, sales_ranking } = data;
+
+  // Unfilled reason always last, whatever order the API returns
+  const lostRows = [
+    ...lost_reasons.filter((r) => r.reason !== null),
+    ...lost_reasons.filter((r) => r.reason === null),
+  ];
+  const lostTotalCount = lostRows.reduce((sum, r) => sum + r.count, 0);
+  const lostTotalAmount = lostRows.reduce((sum, r) => sum + r.amount, 0);
+  const lostMaxCount = Math.max(0, ...lostRows.map((r) => r.count));
+  // Full whole ringgit with thousands separators, not the formatMYR abbreviation
+  const fullAmount = (value: number) =>
+    t('analytics.fullAmount', { amount: Math.round(value).toLocaleString('en-US') });
 
   const kpis = [
-    { label: t('analytics.totalContacts'), value: overview.total_contacts },
+    { label: t('analytics.totalDeals'), value: overview.total_contacts },
     { label: t('analytics.totalWon'), value: overview.total_won },
     { label: t('analytics.totalLost'), value: overview.total_lost },
     { label: t('analytics.conversionRate'), value: `${overview.overall_conversion_rate}%` },
@@ -67,6 +79,8 @@ export default function AnalyticsPage() {
       </div>
 
       {/* Overview KPIs */}
+      <div>
+      <p className="text-xs text-text-secondary mb-2">{t('analytics.allTimeNote')}</p>
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
         {kpis.map((kpi) => (
           <div key={kpi.label} className="bg-dark-card border border-dark-border rounded-xl p-4">
@@ -74,6 +88,7 @@ export default function AnalyticsPage() {
             <p className="text-lg font-bold text-text-primary">{kpi.value}</p>
           </div>
         ))}
+      </div>
       </div>
 
       {/* Charts row */}
@@ -91,7 +106,7 @@ export default function AnalyticsPage() {
                   contentStyle={{ backgroundColor: '#0d1526', border: '1px solid #1e2d4a', borderRadius: 8 }}
                   labelStyle={{ color: '#e2e8f0' }}
                 />
-                <Line type="monotone" dataKey="new_contacts" stroke="#8b5cf6" strokeWidth={2} dot={false} name={t('analytics.newContacts')} />
+                <Line type="monotone" dataKey="new_contacts" stroke="#8b5cf6" strokeWidth={2} dot={false} name={t('analytics.newDeals')} />
                 <Line type="monotone" dataKey="won" stroke="#10b981" strokeWidth={2} dot={false} name={t('analytics.wonContacts')} />
               </LineChart>
             </ResponsiveContainer>
@@ -128,6 +143,54 @@ export default function AnalyticsPage() {
             <p className="text-text-muted text-sm text-center py-8">{t('common:noData')}</p>
           )}
         </div>
+      </div>
+
+      {/* Lost Reasons */}
+      <div className="bg-dark-card border border-dark-border rounded-xl p-4">
+        <div className="flex items-baseline justify-between gap-3 mb-3.5">
+          <h3 className="text-sm font-semibold text-text-primary">{t('analytics.lostReasonsTitle')}</h3>
+          {lostRows.length > 0 && (
+            <span className="text-xs text-text-secondary text-right">
+              {t('analytics.lostReasonsSummary', {
+                days,
+                count: lostTotalCount,
+                amount: fullAmount(lostTotalAmount),
+              })}
+            </span>
+          )}
+        </div>
+        {lostRows.length > 0 ? (
+          <div>
+            {lostRows.map((r) => {
+              const unfilled = r.reason === null;
+              const width = lostMaxCount > 0 ? (r.count / lostMaxCount) * 100 : 0;
+              const share = lostTotalCount > 0 ? Math.round((r.count / lostTotalCount) * 100) : 0;
+              return (
+                <div
+                  key={r.reason ?? 'unfilled'}
+                  className="grid grid-cols-[1fr_auto_auto] gap-x-2.5 gap-y-0.5 py-[7px] text-sm items-center md:grid-cols-[170px_1fr_64px_52px_120px] md:gap-3 md:py-0 md:min-h-8"
+                >
+                  <span className={unfilled ? 'text-text-secondary' : 'text-text-primary'}>
+                    {unfilled ? t('analytics.lostReasonNone') : t(`common:lostReasons.${r.reason}`)}
+                  </span>
+                  <span className="row-start-2 col-span-full h-2.5 md:row-start-auto md:col-auto md:h-3">
+                    <span
+                      className={`block h-full rounded-r ${unfilled ? 'bg-text-muted' : 'bg-primary'}`}
+                      style={{ width: `${width}%` }}
+                    />
+                  </span>
+                  <span className="text-right tabular-nums text-text-primary">
+                    {t('analytics.lostReasonCount', { count: r.count })}
+                  </span>
+                  <span className="hidden md:block text-right tabular-nums text-text-secondary">{share}%</span>
+                  <span className="text-right tabular-nums text-text-secondary">{fullAmount(r.amount)}</span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-text-muted text-sm text-center py-8">{t('analytics.lostReasonsEmpty')}</p>
+        )}
       </div>
 
       {/* Sales Ranking */}
