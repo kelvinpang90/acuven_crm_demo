@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-132 商机变成已流失时记原因、说明与时间的业务规则
+
+设计：docs/deal-lost-reason.md 第三节、第 4.1、4.2 节、第十节第 2 至 4 条；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `deal_service.py` 新增 `DealRuleError`（带 `code`）。`update_deal` 先算结果状态、结果原因与结果说明（带了用请求的、没带或 null 用现在的；说明去首尾空白，空的为 null），结果状态是 `lost` 且原因为 `other` 而说明为空时抛 `LOST_NOTE_REQUIRED`；这一步在任何赋值与新增跟进记录之前。原因不必填，没带就存 null。
+- [x] 通用的逐字段赋值跳过 `lost_reason`、`lost_note`、`lost_at`，改按第 4.1 节表格处理：变成已流失记 `lost_at = datetime.utcnow()` 并写原因与说明；一直是已流失只更新原因与说明，`lost_at` 不变；离开已流失三列清空；两头都不是已流失时不理会带来的原因与说明。
+- [x] 状态变成 `lost` 时，`status change` 记录在原句后按第十节第 4 条接 `. Reason: <代码>` 与 `. Note: <说明>`；其他状态变化照旧；状态没变时不写记录。
+- [x] `create_deal`、`contact_service.create_contact` 的初始商机、`import_contacts` 的两处建商机：状态是 `lost` 时 `lost_at` 记为现在、原因留空，其他状态三列为空。`_deal_to_dict` 多返回 `lost_reason`、`lost_note`、`lost_at`（ISO 格式，同 `won_at`）。
+- [x] `seed.py`：Michael Scott 的商机原因 `price`、Rachel Green 的 `budget`，两单 `lost_at` 取 `created_ts`；其他种子数据不变。
+- [x] 新测试 `backend/tests/test_deal_lost_rules.py`：直接调业务函数并提交会话，覆盖第六节例 1、例 3（抛错后商机各列不变、没有新跟进记录）、例 4 至 6、例 8 至 10，`other` 带现有说明只改金额能保存、清空说明被拒，只有说明、空说明存 null、不带原因变成已流失，三处新建的 `lost_at` 与返回的三个字段；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-131 商机表加丢单原因、说明与丢单时间三列
 
 设计：docs/deal-lost-reason.md 第三节、第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#340。

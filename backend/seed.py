@@ -578,6 +578,12 @@ async def seed():
             19: "retail",  # Bloom E-commerce
         }
 
+        # contact_key -> why the lost deal was lost (docs/deal-lost-reason.md 3.1).
+        lost_reasons = {
+            12: "price",  # Dunder Paper Co.
+            13: "budget",  # Central Perk Ventures
+        }
+
         contacts = []
         seed_deals = []
         d: dict[int, str] = {}  # contact_key → deal_id
@@ -625,6 +631,8 @@ async def seed():
                     source=deal_sources[key],
                     assigned_to=assigned_to,
                     won_at=created_ts if status == "won" else None,
+                    lost_reason=lost_reasons.get(key) if status == "lost" else None,
+                    lost_at=created_ts if status == "lost" else None,
                     created_at=created_ts,
                     updated_at=created_ts,
                 )

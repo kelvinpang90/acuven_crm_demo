@@ -14,6 +14,19 @@ from app.models.user import User
 VALID_STATUSES = {"lead", "following", "negotiating", "won", "lost"}
 VALID_PRIORITIES = {"high", "mid", "low"}
 
+# Kept out of the plain field copy in update_deal: they follow the status rules
+# of docs/deal-lost-reason.md 4.1 instead.
+_LOST_FIELDS = {"lost_reason", "lost_note", "lost_at"}
+
+
+class DealRuleError(Exception):
+    """A deal rule failed; the router turns `code` into a 400. Raised before the
+    deal is touched, so nothing of the request is stored."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
 
 async def create_deal(
     db: AsyncSession,
@@ -33,6 +46,8 @@ async def create_deal(
         source=data.get("source"),
         assigned_to=data.get("assigned_to") or (contact.assigned_to if contact else None),
         won_at=datetime.utcnow() if status == "won" else None,
+        # Created as lost: the time is kept, the reason left empty (4.2).
+        lost_at=datetime.utcnow() if status == "lost" else None,
     )
     db.add(deal)
     await db.flush()
@@ -75,11 +90,37 @@ async def update_deal(
 
     old_status = deal.status
     new_status = data.get("status")
+    result_status = new_status or old_status
+
+    # The resulting reason and note: the request's when it carries one, else the
+    # deal's (docs/deal-lost-reason.md 4.1). None means not sent; an empty or
+    # blank note clears it.
+    result_reason = data["lost_reason"] if data.get("lost_reason") is not None else deal.lost_reason
+    if data.get("lost_note") is not None:
+        result_note = data["lost_note"].strip() or None
+    else:
+        result_note = deal.lost_note
+
+    # Every check before anything is assigned: the session is committed even
+    # when the router answers with an error.
+    if result_status == "lost" and result_reason == "other" and not (result_note or "").strip():
+        raise DealRuleError("LOST_NOTE_REQUIRED")
 
     for key, value in data.items():
-        if value is not None and hasattr(deal, key):
+        if key not in _LOST_FIELDS and value is not None and hasattr(deal, key):
             setattr(deal, key, value)
     deal.updated_at = datetime.utcnow()
+
+    # Maintain lost_reason, lost_note and lost_at: all empty unless lost.
+    if result_status == "lost":
+        if old_status != "lost":
+            deal.lost_at = datetime.utcnow()
+        deal.lost_reason = result_reason
+        deal.lost_note = result_note
+    elif old_status == "lost":
+        deal.lost_reason = None
+        deal.lost_note = None
+        deal.lost_at = None
 
     # Maintain won_at
     if new_status and new_status != old_status:
@@ -88,14 +129,21 @@ async def update_deal(
         elif old_status == "won":
             deal.won_at = None
 
-        # Log status change as Activity
+        # Log status change as Activity. The reason and note given when it
+        # became lost stay readable here after it is reopened (10.4).
+        content = f"Deal status changed from {old_status} to {new_status}"
+        if new_status == "lost":
+            if result_reason:
+                content += f". Reason: {result_reason}"
+            if result_note:
+                content += f". Note: {result_note}"
         activity = Activity(
             id=str(uuid.uuid4()),
             contact_id=deal.contact_id,
             deal_id=deal.id,
             user_id=updater_id,
             type="status change",
-            content=f"Deal status changed from {old_status} to {new_status}",
+            content=content,
             follow_date=datetime.utcnow(),
         )
         db.add(activity)
@@ -175,6 +223,9 @@ async def _deal_to_dict(db: AsyncSession, deal: Deal) -> dict:
         "assigned_to": deal.assigned_to,
         "assigned_to_name": assigned_to_name,
         "won_at": deal.won_at.isoformat() if deal.won_at else None,
+        "lost_reason": deal.lost_reason,
+        "lost_note": deal.lost_note,
+        "lost_at": deal.lost_at.isoformat() if deal.lost_at else None,
         "created_at": deal.created_at.isoformat() if deal.created_at else None,
         "updated_at": deal.updated_at.isoformat() if deal.updated_at else None,
     }
