@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-134 商机接口收丢单原因与说明，状态只收五种，漏斗返回原因
+
+设计：docs/deal-lost-reason.md 第 4.1、4.3 节、第十节第 2、3、6 条；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `schemas/deal.py` 新增 `DealStatus`（五种状态）与 `LostReason`（第 3.1 节七个代码）两个 `Literal`；`DealCreate.status`、`DealUpdate.status` 与 `schemas/contact.py` 的 `ContactCreate.initial_status` 改用 `DealStatus`，缺省值仍是 `lead`。
+- [x] `DealUpdate` 加 `lost_reason`（`LostReason`）与 `lost_note`：说明先去首尾空白，再限 300 字，超过回 422；空字符串原样交给业务函数，null 照旧被接口丢掉、等于没带。`DealResponse` 加 `lost_reason`、`lost_note`、`lost_at`。
+- [x] `routers/deals.py` 的改商机接口捕获 `deal_service.DealRuleError`，用 `fail` 回 400，`code` 为业务函数给的错误码；权限、改负责人、商机不存在三步的顺序与返回不动。建商机与建客户的请求模型没有原因与说明字段。
+- [x] `routers/pipeline.py` 每张卡片多返回 `lost_reason`、`lost_note`、`lost_at`（`isoformat()`，与 `updated_at` 同一写法）；阶段、排序、数量与范围不动。
+- [x] 新测试 `backend/tests/test_deal_lost_api.py`，用会提交的客户端：第六节例 1、3、4、5 走接口；例 3 被拒时同一请求的标题与金额未入库、没有新跟进记录；三处状态的坏值（大小写不同、数字字符串、空字符串等）422 与五种都能用、缺省值不变；坏原因与超长说明 422、去空白后 300 字可存；说明带首尾空白、空字符串与 null；建商机与建客户不收原因；商机列表、建与改的返回、漏斗卡片的三个字段；销售改别人的商机仍是 404、不存在仍是 404、改负责人仍先回 403；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-132 商机变成已流失时记原因、说明与时间的业务规则
 
 设计：docs/deal-lost-reason.md 第三节、第 4.1、4.2 节、第十节第 2 至 4 条；设计闸门 kelvinpang90/acuven_crm_demo#340。

@@ -3,7 +3,7 @@ from typing import List, Optional
 
 from pydantic import BaseModel, EmailStr, Field, StrictBool, field_validator
 
-from app.schemas.deal import DealSource
+from app.schemas.deal import DealSource, DealStatus
 
 
 class ContactCreate(BaseModel):
@@ -18,7 +18,7 @@ class ContactCreate(BaseModel):
     tags: Optional[List[str]] = None
     autocount_customer_code: Optional[str] = None
     # Initial deal fields (used to populate the auto-created Deal)
-    initial_status: str = "lead"
+    initial_status: DealStatus = "lead"
     initial_priority: str = "mid"
     initial_amount: float = 0.0
     initial_title: Optional[str] = None

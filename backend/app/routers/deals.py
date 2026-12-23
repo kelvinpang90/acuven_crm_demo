@@ -65,7 +65,11 @@ async def update_deal(
         db, current_user, data["assigned_to"]
     ):
         return _forbidden_assignee()
-    deal = await deal_service.update_deal(db, deal_id, data, current_user.id)
+    try:
+        deal = await deal_service.update_deal(db, deal_id, data, current_user.id)
+    except deal_service.DealRuleError as e:
+        # Raised before the deal is touched, so committing the session stores nothing.
+        return fail("Deal rule not met", code=e.code, status_code=400)
     if not deal:
         return _not_found()
     await db.commit()
