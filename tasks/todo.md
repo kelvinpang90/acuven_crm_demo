@@ -14,7 +14,6 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
-1. `CRM-TASK-131` 商机表加丢单原因、说明与丢单时间三列
 
 ### 已阻塞
 

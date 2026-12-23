@@ -3935,7 +3935,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第三节与第十节第 1 条，deals 加三列与一个索引，用迁移 024。
       只加列、索引与模型映射：不补旧数据（那是 CRM-TASK-133，必须等写丢单时间的规则上线之后），没有代码读写这三列。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - 新迁移 backend/alembic/versions/024_add_deal_lost_fields.py，revision 为 024、down_revision 为 023：upgrade 给 deals 加 lost_reason（字符串 20）、lost_note（字符串 300）、lost_at（时间），都可空、没有默认值，再给 lost_at 加索引 idx_deal_lost_at；不动现有的行
