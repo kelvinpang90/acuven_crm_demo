@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-136 客户详情显示丢单原因，新建时不能直接选已流失
+
+设计：docs/deal-lost-reason.md 第 4.2 节、第五节「客户详情」一条，docs/design/lost-reason/ 的 contact-desktop 与 contact-phone 画板；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `Contacts/ContactDetailPanel.tsx`：商机列表里状态为「已流失」的，在状态与金额下面多一行：有原因时原因加粗，没有原因时灰字显示「未填写原因」；有说明时接在后面（` · 说明`），整行最多两行，超出截断。其他状态的商机不变。
+- [x] `Contacts/ContactDetailPanel.tsx`：「新建商机」的状态选项去掉「已流失」，默认仍是「潜在客户」，优先级与金额不变。
+- [x] `Contacts/ContactForm.tsx`：新建客户时初始商机的状态选项去掉「已流失」，默认仍是「潜在客户」，其余选项不变。
+- [x] 文案用 CRM-TASK-135 在 `common` 里加的 `lostReasons` 与 `lostReason.noReason`，没有新增文案。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱，没有可用的前端与后端环境）。
+
+---
+
 ## CRM-TASK-135 漏斗拖到已流失时先选原因，商机弹窗也能填和改
 
 设计：docs/deal-lost-reason.md 第五节、第十节第 8、10 条，docs/design/lost-reason/README.md 与 pipeline、dialog、edit-lost 开头的画板；设计闸门 kelvinpang90/acuven_crm_demo#340。

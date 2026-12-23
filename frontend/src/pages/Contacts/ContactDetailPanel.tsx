@@ -17,7 +17,8 @@ import { formatMYR } from '@/utils/currency';
 import type { Contact, Deal, AutocountDocument, DuplicateResult } from '@/types';
 import clsx from 'clsx';
 
-const STATUSES = ['lead', 'following', 'negotiating', 'won', 'lost'];
+// A new deal cannot start as lost; mark it lost later from the pipeline (docs/deal-lost-reason.md 4.2).
+const STATUSES = ['lead', 'following', 'negotiating', 'won'];
 const PRIORITIES = ['high', 'mid', 'low'];
 
 interface Props {
@@ -308,6 +309,16 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                         <Badge value={d.priority} type="priority" size="sm" />
                         <span className="text-xs text-text-secondary ml-1">{formatMYR(d.amount)}</span>
                       </div>
+                      {d.status === 'lost' && (
+                        <p className="text-xs text-text-secondary mt-1.5 line-clamp-2 break-words">
+                          {d.lost_reason ? (
+                            <span className="font-medium text-text-primary">{t(`common:lostReasons.${d.lost_reason}`)}</span>
+                          ) : (
+                            <span className="text-text-muted">{t('common:lostReason.noReason')}</span>
+                          )}
+                          {d.lost_note && ` · ${d.lost_note}`}
+                        </p>
+                      )}
                     </div>
                     <button
                       onClick={() => handleDeleteDeal(d.id)}
