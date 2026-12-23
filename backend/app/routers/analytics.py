@@ -10,6 +10,7 @@ from app.dependencies import get_current_user
 from app.models.deal import Deal
 from app.models.message import Message
 from app.models.user import User
+from app.services import access_service
 from app.utils.response import ok
 
 router = APIRouter()
@@ -28,6 +29,52 @@ async def _get_scoped_deal_conditions(current_user: User, db: AsyncSession) -> l
         team_ids = [r[0] for r in result.all()]
         conditions.append(Deal.assigned_to.in_(team_ids))
     return conditions
+
+
+async def _get_lost_reasons(db: AsyncSession, scope: list, since: datetime) -> list[dict]:
+    """Lost deals per reason since `since` (docs/deal-lost-reason.md 4.4): most
+    deals first, then most money, then reason code; no reason always last."""
+    result = await db.execute(
+        select(
+            Deal.lost_reason,
+            func.count(Deal.id).label("cnt"),
+            func.coalesce(func.sum(Deal.amount), 0).label("amount"),
+        )
+        .where(*scope, Deal.status == "lost", Deal.lost_at.isnot(None), Deal.lost_at >= since)
+        .group_by(Deal.lost_reason)
+    )
+    rows = [
+        {"reason": r.lost_reason, "count": int(r.cnt), "amount": float(r.amount or 0)}
+        for r in result.all()
+    ]
+    rows.sort(key=lambda r: (r["reason"] is None, -r["count"], -r["amount"], r["reason"] or ""))
+    return rows
+
+
+async def _get_channel_distribution(
+    db: AsyncSession, current_user: User, since: datetime
+) -> list[dict]:
+    """Messages per channel since `since`, limited like the inbox list by
+    `Message.assigned_to`; admins also count messages with no owner."""
+    scope = await access_service.owner_scope(db, current_user, Message.assigned_to)
+    channel_q = await db.execute(
+        select(
+            Message.channel,
+            func.count(Message.id).label("cnt"),
+        )
+        .where(*scope, Message.created_at >= since)
+        .group_by(Message.channel)
+    )
+    channels_raw = channel_q.all()
+    ch_total = sum(r.cnt for r in channels_raw) or 1
+    return [
+        {
+            "channel": r.channel,
+            "count": r.cnt,
+            "percentage": round(r.cnt / ch_total * 100, 1),
+        }
+        for r in channels_raw
+    ]
 
 
 @router.get("")
@@ -96,25 +143,8 @@ async def get_analytics(
         for dt in all_dates
     ]
 
-    # Channel distribution (messages)
-    channel_q = await db.execute(
-        select(
-            Message.channel,
-            func.count(Message.id).label("cnt"),
-        )
-        .where(Message.created_at >= since)
-        .group_by(Message.channel)
-    )
-    channels_raw = channel_q.all()
-    ch_total = sum(r.cnt for r in channels_raw) or 1
-    channel_distribution = [
-        {
-            "channel": r.channel,
-            "count": r.cnt,
-            "percentage": round(r.cnt / ch_total * 100, 1),
-        }
-        for r in channels_raw
-    ]
+    channel_distribution = await _get_channel_distribution(db, current_user, since)
+    lost_reasons = await _get_lost_reasons(db, scope, since)
 
     # Sales ranking: deals created in window, filter to those with at least 1 won
     ranking_q = await db.execute(
@@ -159,5 +189,6 @@ async def get_analytics(
             "conversion_trend": conversion_trend,
             "channel_distribution": channel_distribution,
             "sales_ranking": sales_ranking,
+            "lost_reasons": lost_reasons,
         }
     )

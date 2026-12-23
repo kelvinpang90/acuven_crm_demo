@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-138 统计接口返回丢单原因，渠道分布按权限算
+
+设计：docs/deal-lost-reason.md 第 4.4 节、第十节第 7 条、第六节例 7 与例 11；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `routers/analytics.py` 新函数 `_get_lost_reasons`：用这一页其他商机数字的同一范围（`_get_scoped_deal_conditions`，含没删除），只算状态已流失、`lost_at` 不早于窗口起点的商机，按 `lost_reason` 分组数单数与金额；金额转成数字，没填的 `reason` 为 null；排序为单数从多到少、金额从多到少、原因代码，没填的一律最后；没有商机的原因不出现，全没有时是空列表。窗口起点沿用现有的往前推所选天数（UTC）。
+- [x] `routers/analytics.py` 新函数 `_get_channel_distribution`：原来的渠道查询搬进来，加上 `access_service.owner_scope` 按 `Message.assigned_to` 的范围；返回形状与占比算法不变。
+- [x] `GET /api/analytics` 多返回 `lost_reasons`；其他数字与字段不变，两个新查询都只用通用的 SQL；`schemas/analytics.py` 未改。
+- [x] 新测试 `test_analytics_lost_reasons.py`：在 SQLite 上直接调两个函数，测例 7、例 11、销售与经理与管理员各自的范围（管理员含没有负责人的）、窗口外与已删除与没流失的不算、排序与没填的在最后、空结果、渠道占比；每条写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-137 商机变成已流失时必须带原因
 
 设计：docs/deal-lost-reason.md 第 4.1 节、第十节第 2 条、第六节例 8 与例 10；设计闸门 kelvinpang90/acuven_crm_demo#340。
