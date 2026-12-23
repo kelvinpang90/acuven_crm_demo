@@ -1,8 +1,8 @@
 """The lost reason, note and time follow the deal's status.
 
-docs/deal-lost-reason.md 4.1 and 4.2: becoming lost records when, staying lost
-lets the reason and note change, leaving lost clears all three; "other" needs a
-note. The business functions are called directly and every session is
+docs/deal-lost-reason.md 4.1 and 4.2: becoming lost needs a reason and records
+when, staying lost lets the reason and note change, leaving lost clears all
+three; "other" needs a note. The business functions are called directly and every session is
 committed, as `get_db` does even when the router answers with an error, so a
 check placed after an assignment would show up here.
 """
@@ -201,36 +201,56 @@ async def test_neither_end_lost_ignores_reason_and_note(async_session_maker):
 # --- update_deal: reason and note ---
 
 
-async def test_becoming_lost_without_reason_is_accepted(async_session_maker):
-    """AC2 and AC3: no reason yet is accepted (CRM-TASK-137 makes it required),
-    the reason is stored as null and the log gets no suffix."""
+@pytest.mark.parametrize("old_status", ["lead", "following", "negotiating", "won"])
+@pytest.mark.parametrize(
+    "extra",
+    [{}, {"lost_reason": None}, {"lost_note": "  Went quiet  "}, {"lost_note": ""}],
+)
+async def test_becoming_lost_without_reason_is_refused(async_session_maker, old_status, extra):
+    """CRM-TASK-137 AC1: becoming lost from any other status without a reason
+    (absent, null, or with only a note) raises LOST_REASON_REQUIRED before
+    anything is assigned: the deal, the amount sent along included, is unchanged
+    and no log is added."""
+    await _seed_deal(async_session_maker, status=old_status)
+    before = _columns(await _deal(async_session_maker))
+
+    data = {"status": "lost", "amount": Decimal("9000.00"), **extra}
+    assert await _refused(async_session_maker, data) == "LOST_REASON_REQUIRED"
+
+    assert _columns(await _deal(async_session_maker)) == before
+    assert await _activity_contents(async_session_maker) == []
+
+
+async def test_missing_reason_is_reported_before_the_note_check(async_session_maker):
+    """CRM-TASK-137 AC1: the reason check comes before the note check, so a
+    request that would also fail on the note gets LOST_REASON_REQUIRED."""
     await _seed_deal(async_session_maker)
-    await _update(async_session_maker, {"status": "lost"})
+    before = _columns(await _deal(async_session_maker))
+
+    assert (
+        await _refused(async_session_maker, {"status": "lost", "lost_note": "   "})
+        == "LOST_REASON_REQUIRED"
+    )
+    assert _columns(await _deal(async_session_maker)) == before
+    assert await _activity_contents(async_session_maker) == []
+
+
+async def test_old_lost_deal_without_reason_saves_without_status(async_session_maker):
+    """CRM-TASK-137 AC2: an old lost deal without a reason saves a title change
+    when the status is not sent either; its empty reason stays."""
+    await _seed_deal(async_session_maker, status="lost", lost_at=DEC_1)
+    await _update(async_session_maker, {"title": "Renamed"})
 
     deal = await _deal(async_session_maker)
-    assert deal.status == "lost"
-    assert deal.lost_reason is None
-    assert deal.lost_at is not None
-    assert await _activity_contents(async_session_maker) == [
-        "Deal status changed from negotiating to lost"
-    ]
-
-
-async def test_becoming_lost_with_only_a_note_logs_only_the_note(async_session_maker):
-    """AC2 and AC3: a note without a reason is saved; the log gets only the note."""
-    await _seed_deal(async_session_maker)
-    await _update(async_session_maker, {"status": "lost", "lost_note": "  Went quiet  "})
-
-    deal = await _deal(async_session_maker)
-    assert (deal.lost_reason, deal.lost_note) == (None, "Went quiet")
-    assert await _activity_contents(async_session_maker) == [
-        "Deal status changed from negotiating to lost. Note: Went quiet"
-    ]
+    assert deal.title == "Renamed"
+    assert (deal.lost_reason, deal.lost_note, deal.lost_at) == (None, None, DEC_1)
+    assert await _activity_contents(async_session_maker) == []
 
 
 async def test_example_8_old_lost_deal_without_reason_saves_amount(async_session_maker):
-    """AC1 and AC2: an old lost deal without a reason saves an amount change and
-    keeps its empty reason."""
+    """CRM-TASK-137 AC2 (design example 8): an old lost deal without a reason
+    saves an amount change, the unchanged status sent along, and keeps its empty
+    reason."""
     await _seed_deal(async_session_maker, status="lost", lost_at=DEC_1)
     await _update(async_session_maker, {"status": "lost", "amount": Decimal("13000.00")})
 
@@ -240,7 +260,8 @@ async def test_example_8_old_lost_deal_without_reason_saves_amount(async_session
 
 
 async def test_old_lost_deal_without_reason_takes_a_note(async_session_maker):
-    """AC2: with no reason, a note alone is saved."""
+    """AC2, and CRM-TASK-137 AC2: an old lost deal with no reason still takes a
+    note alone."""
     await _seed_deal(async_session_maker, status="lost", lost_at=DEC_1)
     await _update(async_session_maker, {"lost_note": "Called twice"})
 
@@ -326,8 +347,9 @@ async def _deals_of(session_maker, contact_name: str) -> list[Deal]:
 
 @pytest.mark.parametrize("status", ["lost", "lead"])
 async def test_create_deal_records_lost_at_only_when_lost(async_session_maker, status):
-    """AC4: create_deal as lost has lost_at now and no reason; otherwise all three
-    are empty; the returned deal carries the three fields."""
+    """AC4, and CRM-TASK-137 AC2: create_deal as lost is still taken without a
+    reason and has lost_at now; otherwise all three are empty; the returned deal
+    carries the three fields."""
     await seed_people(async_session_maker)
     before = datetime.utcnow()
     async with async_session_maker() as session:
@@ -351,8 +373,9 @@ async def test_create_deal_records_lost_at_only_when_lost(async_session_maker, s
 async def test_create_contact_initial_deal_records_lost_at_only_when_lost(
     async_session_maker, status
 ):
-    """AC4: the initial deal of a new contact as lost has lost_at now and no
-    reason; otherwise all three are empty."""
+    """AC4, and CRM-TASK-137 AC2: the initial deal of a new contact as lost is
+    still taken without a reason and has lost_at now; otherwise all three are
+    empty."""
     await seed_people(async_session_maker)
     before = datetime.utcnow()
     async with async_session_maker() as session:
@@ -371,8 +394,9 @@ async def test_create_contact_initial_deal_records_lost_at_only_when_lost(
 
 
 async def test_example_10_import_records_lost_at_in_both_modes(async_session_maker):
-    """AC4: an imported lost row gets lost_at at import time and no reason, both
-    as a new contact and as a deal on an existing one; other rows get none."""
+    """AC4, and CRM-TASK-137 AC2 (design example 10): an imported lost row is
+    still taken without a reason and gets lost_at at import time, both as a new
+    contact and as a deal on an existing one; other rows get none."""
     await seed_people(async_session_maker)
     rows = [
         {"name": "Imported Lost", "status": "lost"},
