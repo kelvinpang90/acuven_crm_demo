@@ -3961,7 +3961,7 @@ tasks:
     purpose: >-
       按 docs/deal-lost-reason.md 第三节的约定、第 4.1、4.2 节与第十节第 2 至 4 条，改商机、建商机、建客户的初始商机与导入都维护丢单时间，改商机时处理原因与说明，商机的返回带上三个字段。
       原因这一步先不必填（必填是 CRM-TASK-137，等页面上线后再开）。不改请求模型、路由与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-131
     acceptance_criteria:
