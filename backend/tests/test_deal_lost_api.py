@@ -1,5 +1,6 @@
-"""The deal endpoints take the lost reason and note, accept only the five statuses
-and return the three lost fields.
+"""The deal endpoints take the lost reason and note, require the reason when a
+deal becomes lost, accept only the five statuses and return the three lost
+fields.
 
 docs/deal-lost-reason.md 4.1 and 4.3, section 10 items 2, 3 and 6. Every request
 goes through `committing_client`, which commits like the real `get_db` even when
@@ -144,6 +145,80 @@ async def test_example_3_other_without_note_is_a_400_and_stores_nothing(
     assert await _activity_contents(async_session_maker) == []
 
 
+@pytest.mark.parametrize("old_status", ["lead", "following", "negotiating", "won"])
+@pytest.mark.parametrize("extra", [{}, {"lost_reason": None}, {"lost_note": "Went quiet"}])
+async def test_becoming_lost_without_reason_is_a_400_and_stores_nothing(
+    committing_client, async_session_maker, old_status, extra
+):
+    """CRM-TASK-137 AC1: becoming lost from any other status without a reason
+    (absent, null, or with only a note) is a 400 LOST_REASON_REQUIRED; the title
+    and amount of the same request are not stored and no follow-up record is
+    added."""
+    await seed_people(async_session_maker)
+    await _seed_deal(async_session_maker, status=old_status)
+    before = _columns(await _deal(async_session_maker))
+
+    resp = await _put(
+        committing_client, REP, {"status": "lost", "title": "Changed", "amount": "1.00", **extra}
+    )
+
+    assert resp.status_code == 400
+    payload = resp.json()
+    assert payload["success"] is False
+    assert payload["error"]["code"] == "LOST_REASON_REQUIRED"
+    assert _columns(await _deal(async_session_maker)) == before
+    assert await _activity_contents(async_session_maker) == []
+
+
+@pytest.mark.parametrize("note", [None, "", "   "])
+async def test_missing_reason_is_reported_before_the_note(
+    committing_client, async_session_maker, note
+):
+    """CRM-TASK-137 AC1: with neither a reason nor a note the answer is
+    LOST_REASON_REQUIRED, not LOST_NOTE_REQUIRED, and nothing is stored."""
+    await seed_people(async_session_maker)
+    await _seed_deal(async_session_maker)
+    before = _columns(await _deal(async_session_maker))
+    body = {"status": "lost", "title": "Changed"}
+    if note is not None:
+        body["lost_note"] = note
+
+    resp = await _put(committing_client, REP, body)
+
+    assert resp.status_code == 400
+    assert resp.json()["error"]["code"] == "LOST_REASON_REQUIRED"
+    assert _columns(await _deal(async_session_maker)) == before
+    assert await _activity_contents(async_session_maker) == []
+
+
+@pytest.mark.parametrize("with_status", [False, True])
+async def test_example_8_old_lost_deal_without_reason_saves_amount(
+    committing_client, async_session_maker, with_status
+):
+    """CRM-TASK-137 AC2 (design example 8): an old lost deal without a reason
+    saves an amount change through the API, with or without the unchanged status
+    sent along; the reason stays empty, lost_at is unchanged and no follow-up
+    record is added."""
+    await seed_people(async_session_maker)
+    await _seed_deal(async_session_maker, status="lost", lost_at=DEC_1)
+    body = {"amount": "13000.00"}
+    if with_status:
+        body["status"] = "lost"
+
+    resp = await _put(committing_client, REP, body)
+
+    assert resp.status_code == 200, resp.text
+    deal = await _deal(async_session_maker)
+    assert deal.amount == Decimal("13000.00")
+    assert (deal.status, deal.lost_reason, deal.lost_note, deal.lost_at) == (
+        "lost",
+        None,
+        None,
+        DEC_1,
+    )
+    assert await _activity_contents(async_session_maker) == []
+
+
 async def test_example_4_changing_the_reason_keeps_lost_at_and_logs_nothing(
     committing_client, async_session_maker
 ):
@@ -245,7 +320,8 @@ async def test_contact_create_rejects_other_initial_statuses(
 async def test_the_five_statuses_are_accepted_everywhere(
     committing_client, async_session_maker, status
 ):
-    """AC1: each of the five values still goes through all three fields."""
+    """AC1, and CRM-TASK-137 AC2: each of the five values still goes through all
+    three fields; creating a deal or a contact as lost needs no reason."""
     await seed_people(async_session_maker)
     await _seed_deal(async_session_maker)
     with logged_in_as(ADMIN):
@@ -367,8 +443,8 @@ async def test_null_reason_is_the_same_as_not_sent(committing_client, async_sess
 
 
 async def test_creating_ignores_reason_and_note(committing_client, async_session_maker):
-    """AC3: creating a deal or a contact takes no reason or note; a deal created
-    as lost has only lost_at."""
+    """AC3, and CRM-TASK-137 AC2: creating a deal or a contact takes no reason or
+    note; a deal created as lost has only lost_at."""
     await seed_people(async_session_maker)
     extra = {"lost_reason": "price", "lost_note": "Should not be kept"}
     with logged_in_as(ADMIN):
@@ -470,13 +546,15 @@ async def test_pipeline_cards_return_the_three_fields(committing_client, async_s
 
 
 async def test_rep_editing_someone_elses_deal_is_still_404(committing_client, async_session_maker):
-    """AC3: a request that would break a lost rule on a deal the rep may not see
-    is the usual 404 NOT_FOUND, and the deal is unchanged."""
+    """AC3, and CRM-TASK-137 AC1: a request that would break a lost rule (the
+    missing reason included) on a deal the rep may not see is the usual 404
+    NOT_FOUND, and the deal is unchanged."""
     await seed_people(async_session_maker)
     await _seed_deal(async_session_maker, contact_id="c-theirs", assigned_to="u-other")
     before = _columns(await _deal(async_session_maker))
 
     for body in (
+        {"status": "lost"},
         {"status": "lost", "lost_reason": "other"},
         {"status": "lost", "lost_reason": "price", "lost_note": "Peek"},
     ):

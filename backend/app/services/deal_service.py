@@ -102,7 +102,10 @@ async def update_deal(
         result_note = deal.lost_note
 
     # Every check before anything is assigned: the session is committed even
-    # when the router answers with an error.
+    # when the router answers with an error. A missing reason is reported before
+    # a missing note (10.2).
+    if result_status == "lost" and old_status != "lost" and data.get("lost_reason") is None:
+        raise DealRuleError("LOST_REASON_REQUIRED")
     if result_status == "lost" and result_reason == "other" and not (result_note or "").strip():
         raise DealRuleError("LOST_NOTE_REQUIRED")
 

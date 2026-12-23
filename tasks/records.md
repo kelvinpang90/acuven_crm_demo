@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-137 商机变成已流失时必须带原因
+
+设计：docs/deal-lost-reason.md 第 4.1 节、第十节第 2 条、第六节例 8 与例 10；设计闸门 kelvinpang90/acuven_crm_demo#340。
+
+**做了什么**
+
+- [x] `deal_service.update_deal`：从别的状态变成「已流失」而请求没带原因（没有这个字段或为 null）时抛 `DealRuleError("LOST_REASON_REQUIRED")`，放在「其他」缺说明的检查之前、给任何字段赋值之前，接口照现有的转换回 400，商机与跟进记录都不变。
+- [x] 本来就是「已流失」的商机不经过这条检查，原因为空的旧商机照样能改其他字段；建商机、建客户与导入不经过 `update_deal`，不受影响。
+- [x] `test_deal_lost_rules.py`：原来「不带原因照收」与「只带说明照收」两条改成被拒，按四种原状态和不带、null、只带说明、空说明各测一遍，断言同一请求里的金额没入库、没有跟进记录；加缺原因先于缺说明报、旧商机不带状态改标题两条；例 8、例 10 与新建的测试写明对应本任务的验收标准。
+- [x] `test_deal_lost_api.py`：用会提交的客户端测不带原因变成「已流失」回 400 `LOST_REASON_REQUIRED`、同一请求的标题与金额没入库；缺原因先于缺说明报；例 8 走接口仍能保存；看不到的商机不带原因仍是 404。其他不带原因就改成「已流失」的现有测试已都带原因，未再改动。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-136 客户详情显示丢单原因，新建时不能直接选已流失
 
 设计：docs/deal-lost-reason.md 第 4.2 节、第五节「客户详情」一条，docs/design/lost-reason/ 的 contact-desktop 与 contact-phone 画板；设计闸门 kelvinpang90/acuven_crm_demo#340。
