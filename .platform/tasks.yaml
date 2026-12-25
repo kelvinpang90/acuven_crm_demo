@@ -3661,7 +3661,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第七节第 1 步与第十八节第 9 条，模型不再映射 reply_claimed_by 与 reply_claimed_until，收件箱推送的监听列去掉这两列。
       只改模型与推送钩子：库里的列先留着，等这一版上线后由 CRM-TASK-123 删。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-120
     acceptance_criteria:
