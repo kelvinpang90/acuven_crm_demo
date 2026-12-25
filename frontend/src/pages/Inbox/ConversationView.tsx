@@ -4,45 +4,22 @@ import toast from 'react-hot-toast';
 import axios from 'axios';
 import type { TFunction } from 'i18next';
 import { messagesApi } from '@/services/messages';
-import { activeClaim, contactsApi, type WhatsAppHandover } from '@/services/contacts';
+import { contactsApi } from '@/services/contacts';
 import { aiApi } from '@/services/ai';
 import { usersApi } from '@/services/users';
 import { useAuthStore } from '@/store/authStore';
-import type { AiConversationBrief, AiLanguage, ApiError, Contact, Message, ReplyClaim, User } from '@/types';
+import type { AiConversationBrief, AiLanguage, ApiError, Contact, Message, User } from '@/types';
 import dayjs from 'dayjs';
 import { useInboxChanges } from '@/hooks/useInboxChanges';
-import ReplyBox, { claimErrorMessage, claimedMessage } from './ReplyBox';
+import ReplyBox from './ReplyBox';
 
 interface Props {
   contactId: string;
   contactName: string;
   channel: string;
-  // The inbox's 30-second clock, shared with the list tags.
-  now: number;
   onListChange: () => void;
   // The user can no longer see this conversation.
   onClose: () => void;
-}
-
-function retryErrorMessage(error: unknown, t: TFunction<'inbox'>) {
-  if (!axios.isAxiosError<ApiError>(error) || !error.response) return t('sendUnknownResult');
-  const apiError = error.response?.data?.error;
-  if (!apiError) return t('sendFailed');
-  const fields = apiError.fields || {};
-  switch (apiError.code) {
-    case 'WINDOW_CLOSED': return t('windowClosedAt', { closedAt: fields.window_closed_at || t('unknownTime') });
-    case 'SEND_FAILED': return fields.error_code
-      ? t('metaRejected', { code: fields.error_code, title: fields.error_title || '' })
-      : t('sendNotSent');
-    case 'NOT_CONFIGURED': return t('chatbotNotConfigured');
-    case 'NOT_ASSIGNED': return t('notAssigned');
-    case 'NO_PHONE': return t('noPhone');
-    case 'RETRY_EXPIRED': return t('retryExpired');
-    case 'IN_PROGRESS': return t('sendingInProgress');
-    case 'NO_IDENTITY': return t('noWhatsAppIdentity');
-    case 'CLAIMED': return claimedMessage(apiError.fields, t);
-    default: return t('sendFailed');
-  }
 }
 
 function reassignErrorMessage(error: unknown, t: TFunction<'inbox'>) {
@@ -59,20 +36,6 @@ function isRefused(error: unknown) {
   return axios.isAxiosError(error) && (error.response?.status === 403 || error.response?.status === 404);
 }
 
-function handbackErrorMessage(error: unknown, t: TFunction<'inbox'>) {
-  if (!axios.isAxiosError<ApiError>(error) || !error.response) return t('handbackFailed');
-  const apiError = error.response.data?.error;
-  if (!apiError) return t('handbackFailed');
-
-  switch (apiError.code) {
-    case 'NOT_CONFIGURED': return t('chatbotNotConfigured');
-    case 'NOT_ASSIGNED': return t('notAssigned');
-    case 'NO_IDENTITY': return t('noWhatsAppIdentity');
-    case 'CHATBOT_FAILED': return t('handbackFailed');
-    default: return apiError.message || t('handbackFailed');
-  }
-}
-
 function workbenchErrorMessage(error: unknown, t: TFunction<'inbox'>) {
   if (!axios.isAxiosError(error)) return t('workbenchUnavailable');
   switch (error.response?.status) {
@@ -80,10 +43,6 @@ function workbenchErrorMessage(error: unknown, t: TFunction<'inbox'>) {
     case 503: return t('workbenchNotConfigured');
     default: return t('workbenchUnavailable');
   }
-}
-
-function isHandoverActive(handover: WhatsAppHandover) {
-  return handover.wa_handover_active && !!handover.wa_handover_updated_at;
 }
 
 function briefErrorMessage(error: unknown, t: TFunction<'inbox'>) {
@@ -123,31 +82,26 @@ function joinLatest(shown: Message[], page: Message[]) {
   return joint >= 0 ? [...shown.slice(0, joint), ...page] : null;
 }
 
-export default function ConversationView({ contactId, contactName, channel, now, onListChange, onClose }: Props) {
+export default function ConversationView({ contactId, contactName, channel, onListChange, onClose }: Props) {
   const { t, i18n } = useTranslation('inbox');
   const currentUser = useAuthStore((s) => s.user);
   const canReassign = currentUser?.role === 'admin' || currentUser?.role === 'manager';
   const [users, setUsers] = useState<User[]>([]);
-  const [claiming, setClaiming] = useState(false);
   const [reassigning, setReassigning] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(true);
   const [hasOlder, setHasOlder] = useState(false);
   const [loadingOlder, setLoadingOlder] = useState(false);
-  const [retryingId, setRetryingId] = useState<string | null>(null);
-  const [handingBack, setHandingBack] = useState(false);
   const [openingWorkbench, setOpeningWorkbench] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [briefing, setBriefing] = useState(false);
   const [brief, setBrief] = useState<{ contactId: string; data: AiConversationBrief } | null>(null);
   const [messageTranslations, setMessageTranslations] = useState<Record<string, string>>({});
   const [translatingId, setTranslatingId] = useState<string | null>(null);
-  const [clock, setClock] = useState(Date.now());
   const activeContactId = useRef(contactId);
   const previousContactId = useRef(contactId);
   const messageTranslationRequestVersion = useRef(0);
-  const handbackRefreshTimer = useRef<number | null>(null);
   const loadSeq = useRef(0);
   const listRef = useRef<HTMLDivElement>(null);
   const stickToBottom = useRef(false);
@@ -229,7 +183,7 @@ export default function ConversationView({ contactId, contactName, channel, now,
       keepFromBottom.current = null;
     }
   }, [messages]);
-  // An inbound message also moves the WhatsApp reply window on the contact.
+  // A change may also move the takeover status on the contact.
   useInboxChanges(() => {
     void load('refresh');
     void loadContact();
@@ -256,38 +210,14 @@ export default function ConversationView({ contactId, contactName, channel, now,
     setContact(null);
     setHasOlder(false);
     setLoadingOlder(false);
-    setHandingBack(false);
     setOpeningWorkbench(false);
-    setClaiming(false);
     setReassigning(false);
     setBrief(null);
     setBriefing(false);
     setMessageTranslations({});
     setTranslatingId(null);
     loadContact();
-    return () => {
-      if (handbackRefreshTimer.current !== null) {
-        window.clearTimeout(handbackRefreshTimer.current);
-        handbackRefreshTimer.current = null;
-      }
-    };
   }, [loadContact]);
-
-  useEffect(() => {
-    setClock(Date.now());
-  }, [channel, messages]);
-
-  useEffect(() => {
-    if (channel !== 'whatsapp') return undefined;
-    const now = Date.now();
-    const pending = messages
-      .filter((message) => message.author_kind === 'agent' && !message.external_id)
-      .map((message) => new Date(message.created_at).getTime() + 45000 - now)
-      .filter((delay) => delay > 0);
-    if (pending.length === 0) return undefined;
-    const timer = window.setTimeout(() => setClock(Date.now()), Math.min(...pending));
-    return () => window.clearTimeout(timer);
-  }, [channel, clock, messages]);
 
   const handleSent = () => {
     load('sent');
@@ -315,56 +245,11 @@ export default function ConversationView({ contactId, contactName, channel, now,
   };
 
   const deliveryLabel = (message: Message) => {
-    if (channel === 'whatsapp' && message.author_kind === 'agent' && !message.external_id) {
-      return clock < new Date(message.created_at).getTime() + 45000 ? t('sending') : t('sentUnconfirmed');
-    }
+    // CRM no longer sends, so an agent message without an id is never in flight (M-9).
+    if (channel === 'whatsapp' && message.author_kind === 'agent' && !message.external_id) return t('sentUnconfirmed');
     if (message.direction !== 'outbound' || !message.delivery_status) return null;
     if (message.delivery_status === 'failed') return message.delivery_error ? t('deliveryFailedWithError', { error: message.delivery_error }) : t('deliveryFailed');
     return t(`delivery${message.delivery_status.charAt(0).toUpperCase()}${message.delivery_status.slice(1)}`);
-  };
-
-  const isRetryable = (message: Message) => channel === 'whatsapp'
-    && message.author_kind === 'agent'
-    && !message.external_id
-    && clock >= new Date(message.created_at).getTime() + 45000;
-
-  const retry = async (message: Message) => {
-    setRetryingId(message.id);
-    try {
-      const response = await messagesApi.retryWhatsApp(message.id);
-      toast(response.status === 202 ? t('sentUnconfirmed') : t('retrySent'));
-    } catch (error: unknown) {
-      toast.error(retryErrorMessage(error, t));
-    } finally {
-      setRetryingId(null);
-      load('refresh');
-    }
-  };
-
-  const handback = async () => {
-    if (!window.confirm(t('handbackConfirm'))) return;
-    const requestedContactId = contactId;
-    setHandingBack(true);
-    try {
-      const response = await contactsApi.handbackWhatsApp(requestedContactId);
-      const handover: WhatsAppHandover = response.data.data;
-      if (activeContactId.current !== requestedContactId) return;
-      setContact((current) => current ? { ...current, ...handover } : current);
-      if (isHandoverActive(handover)) {
-        toast(t('handbackRequested'));
-        if (handbackRefreshTimer.current !== null) window.clearTimeout(handbackRefreshTimer.current);
-        handbackRefreshTimer.current = window.setTimeout(() => {
-          handbackRefreshTimer.current = null;
-          if (activeContactId.current === requestedContactId) void loadContact();
-        }, 5000);
-      } else {
-        toast(t('handbackComplete'));
-      }
-    } catch (error: unknown) {
-      if (activeContactId.current === requestedContactId) toast.error(handbackErrorMessage(error, t));
-    } finally {
-      if (activeContactId.current === requestedContactId) setHandingBack(false);
-    }
   };
 
   // LINK 6.2 step 1: the blank tab opens synchronously in the click, so the
@@ -389,47 +274,13 @@ export default function ConversationView({ contactId, contactName, channel, now,
     }
   };
 
-  const claim = contact ? activeClaim(contact, now) : null;
-  const claimIsMine = !!claim && claim.userId === currentUser?.id;
-  const claimLabel = !claim
-    ? t('claimNone')
-    : claimIsMine
-      ? t('claimMine', { until: dayjs(claim.until).format('HH:mm') })
-      : t('claimOther', { name: claim.name, until: dayjs(claim.until).format('HH:mm') });
-
-  const applyClaim = (requestedContactId: string, next: ReplyClaim) => {
-    if (activeContactId.current !== requestedContactId) return;
-    setContact((current) => current ? {
-      ...current,
-      reply_claimed_by: next.reply_claimed_by,
-      reply_claimed_by_name: next.reply_claimed_by_name,
-      reply_claimed_until: next.reply_claimed_until,
-    } : current);
-  };
-
-  // Claim when nobody holds it, release one's own, take over someone else's.
-  const changeClaim = async () => {
-    if (claim && !claimIsMine && !window.confirm(t('takeoverConfirm', { name: claim.name, until: dayjs(claim.until).format('HH:mm') }))) return;
-    const requestedContactId = contactId;
-    setClaiming(true);
-    try {
-      if (claimIsMine) {
-        const response = await contactsApi.releaseClaim(requestedContactId);
-        applyClaim(requestedContactId, response.data.data);
-      } else {
-        const response = await contactsApi.claim(requestedContactId, !!claim);
-        const result = response.data.data;
-        applyClaim(requestedContactId, result);
-        if (result.taken_over_from && activeContactId.current === requestedContactId) {
-          toast(t('takenOver', { name: result.taken_over_from_name || result.taken_over_from }));
-        }
-      }
-    } catch (error: unknown) {
-      if (activeContactId.current === requestedContactId) toast.error(claimErrorMessage(error, t));
-    } finally {
-      if (activeContactId.current === requestedContactId) setClaiming(false);
-    }
-  };
+  // One button for the header and the bottom row: same condition, same click,
+  // and both are disabled while the link is being fetched.
+  const workbenchButton = channel === 'whatsapp' && contact?.workbench_reply_available === true && (
+    <button type="button" className="btn-primary text-xs" disabled={openingWorkbench} onClick={openWorkbench}>
+      {t('workbenchReply')}
+    </button>
+  );
 
   // Changes only the owner, through the contact update. The new owner may put
   // the conversation out of this user's reach; then it is closed.
@@ -509,21 +360,9 @@ export default function ConversationView({ contactId, contactName, channel, now,
                 {contact.wa_handover_active ? t('handoverActive', { expiresAt: dayjs(contact.wa_handover_expires_at).format('YYYY-MM-DD HH:mm') }) : t('aiReplying')}
               </p>
             )}
-            {channel === 'whatsapp' && contact && (
-              <p className="text-xs text-text-secondary mt-1">{claimLabel}</p>
-            )}
           </div>
           <div className="flex flex-wrap items-center justify-end gap-2">
-          {channel === 'whatsapp' && contact?.workbench_reply_available === true && (
-            <button type="button" className="btn-primary text-xs" disabled={openingWorkbench} onClick={openWorkbench}>
-              {t('workbenchReply')}
-            </button>
-          )}
-          {channel === 'whatsapp' && contact && (
-            <button type="button" className="btn-secondary text-xs" disabled={claiming} onClick={changeClaim}>
-              {!claim ? t('claim') : claimIsMine ? t('releaseClaim') : t('takeover')}
-            </button>
-          )}
+          {workbenchButton}
           {canReassign && contact && (
             <select className="input w-auto text-xs" value="" disabled={reassigning || users.length === 0} onChange={(event) => void reassign(event.target.value)}>
               <option value="" disabled>{t('reassign')}</option>
@@ -531,11 +370,6 @@ export default function ConversationView({ contactId, contactName, channel, now,
                 <option key={user.id} value={user.id}>{user.name}</option>
               ))}
             </select>
-          )}
-          {channel === 'whatsapp' && contact && isHandoverActive(contact) && (
-            <button type="button" className="btn-secondary text-xs" disabled={handingBack} onClick={handback}>
-              {t('handbackToAi')}
-            </button>
           )}
           {aiEnabled && (
             <button type="button" className="btn-secondary text-xs" disabled={briefing || messages.length === 0} onClick={createBrief}>
@@ -593,17 +427,20 @@ export default function ConversationView({ contactId, contactName, channel, now,
                 {deliveryLabel(msg) && <span>{deliveryLabel(msg)}</span>}
                 <span>{dayjs(msg.created_at).format('HH:mm')}</span>
               </div>
-              {isRetryable(msg) && (
-                <button type="button" className="text-xs text-primary mt-1" disabled={retryingId === msg.id} onClick={() => retry(msg)}>
-                  {t('retry')}
-                </button>
-              )}
             </div>
           </div>
         ))}
       </div>
 
-      <ReplyBox contactId={contactId} contactName={contact?.name || contactName} channel={channel} waReplyWindowUntil={contact?.wa_reply_window_until} contactPhone={contact?.phone} aiEnabled={aiEnabled} messageCount={messages.length} onSent={handleSent} onClaimChange={(next) => applyClaim(contactId, next)} />
+      {channel === 'whatsapp' ? (
+        // Replies to WhatsApp are made in the workbench; the hint shows even without the button.
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-dark-border p-3">
+          <p className="text-sm text-text-secondary">{t('workbenchReplyHint')}</p>
+          {workbenchButton}
+        </div>
+      ) : (
+        <ReplyBox contactId={contactId} aiEnabled={aiEnabled} messageCount={messages.length} onSent={handleSent} />
+      )}
     </div>
   );
 }

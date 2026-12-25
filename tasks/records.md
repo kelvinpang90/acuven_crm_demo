@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-114 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示
+
+设计：docs/chatbot-workbench.md 第 6.1 节前端部分、第 6.2 节与第十八节第 3 条，docs/design/inbox-readonly/README.md 与 `boards/*.html`；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `ConversationView.tsx`：WhatsApp 会话底部不再渲染 ReplyBox，换成一行（上边线、`p-3`，左边「回复请到工作台」、右边「去回复」，放不下时按钮换行）；「去回复」按钮只定义一次（`workbenchButton`，显示条件仍是 WhatsApp 会话且 `workbench_reply_available === true`，点击走同一个 `openWorkbench`，共用 `openingWorkbench` 禁用），头部与底部渲染的是同一个元素；按钮不显示时提示照样在。邮件会话照旧渲染 ReplyBox。
+- [x] `ConversationView.tsx` 删掉认领状态与认领、释放、接手按钮及头部的认领一行，交还 AI 的按钮、确认、5 秒延时刷新，重试按钮，以及 45 秒「发送中」计时；`author_kind` 为 agent、没有 `external_id` 的 WhatsApp 消息一律显示「未确认送出」、没有按钮；同时删掉 `retryErrorMessage`、`handbackErrorMessage`、`isHandoverActive` 与 `now` 属性。接管状态、送达状态与失败原因、消息来源、模板标签、会话简报、每条消息的翻译、转派、推送刷新与加载更早的消息不变。
+- [x] `ReplyBox.tsx` 只剩邮件：主题、正文、发送、AI 起草（`channel` 固定 `email`）、回复框翻译与覆盖确认照旧；删掉 24 小时窗口、缺号码提示、发模板、认领冲突与接手并发送、4096 字上限，以及只给它们用的属性（`channel`、`contactName`、`waReplyWindowUntil`、`contactPhone`、`onClaimChange`）和 `claimedMessage`、`claimErrorMessage`、`whatsappErrorMessage`。`TemplateDialog.tsx` 整个删除。
+- [x] `MessageList.tsx` 去掉「X 正在处理」小标与 `now` 属性；`Inbox/index.tsx` 去掉 30 秒时钟与传给两个子组件的 `now`。
+- [x] `services/messages.ts` 删 `sendWhatsApp`、`getWhatsAppTemplates`、`sendWhatsAppTemplate`、`retryWhatsApp`；`services/contacts.ts` 删 `handbackWhatsApp`、`claim`、`releaseClaim`、`activeClaim` 与 `WhatsAppHandover`、`ActiveClaim`；`services/ai.ts` 的 `createReplyDraft` 只接受 `'email'`；`types/index.ts` 删 `WhatsAppTemplate`、`WhatsAppTemplateParam`、`ReplyClaim`、`ClaimResult`，以及 Contact 的 `wa_reply_window_until` 与三个 `reply_claimed_*`，`Conversation` 不再继承 `ReplyClaim`。
+- [x] 中英 `inbox.json` 加 `workbenchReplyHint`（回复请到工作台 / Reply to WhatsApp messages in the workbench），删掉只被上述代码用到的文案（发送与重试的错误提示、窗口、发送中、交还、模板弹窗、认领、缺号码、译文超 WhatsApp 上限等）；仍被引用的与改动前就没人引用的不动，两个文件的键集合一致。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过收件箱，在任何环境都没有；以上行为是对照视觉稿与现有代码读代码写出的，删改后用搜索确认前端不再引用被删的接口、字段、函数与文案键。
+
+---
+
 ## CRM-TASK-139 数据分析页加丢单原因卡片，并把总客户改叫总商机
 
 设计：docs/deal-lost-reason.md 第五节、第十节第 9 条与第 10 条，docs/design/lost-reason/README.md 与 `boards/analytics-*.html`；设计闸门 kelvinpang90/acuven_crm_demo#340。

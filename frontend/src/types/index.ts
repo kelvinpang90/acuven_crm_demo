@@ -38,10 +38,6 @@ export interface Contact {
   wa_handover_active: boolean;
   wa_handover_expires_at: string | null;
   wa_handover_updated_at: string | null;
-  wa_reply_window_until: string | null;
-  reply_claimed_by: string | null;
-  reply_claimed_by_name: string | null;
-  reply_claimed_until: string | null;
   phone_conflict: boolean;
   // Only the detail endpoint returns it (docs/chatbot-workbench.md 5.2).
   workbench_reply_available?: boolean;
@@ -171,21 +167,6 @@ export interface Message {
   template_name: string | null;
 }
 
-// One item of the chatbot's template whitelist.
-export interface WhatsAppTemplateParam {
-  label: string;
-  max_len: number;
-}
-
-export interface WhatsAppTemplate {
-  name: string;
-  language: string;
-  category?: string;
-  params: WhatsAppTemplateParam[];
-  // The approved body, with {{1}}… placeholders.
-  body: string;
-}
-
 export type TriageIntent =
   | 'inquiry'
   | 'quotation'
@@ -203,22 +184,8 @@ export interface ConversationTriage {
   triaged_at: string;
 }
 
-// Who is replying to a contact right now; all empty when nobody or expired
-// (docs/chatbot-phase3.md 5.2).
-export interface ReplyClaim {
-  reply_claimed_by: string | null;
-  reply_claimed_by_name: string | null;
-  reply_claimed_until: string | null;
-}
-
-// A successful claim; after a takeover, whose claim it replaced.
-export interface ClaimResult extends ReplyClaim {
-  taken_over_from: string | null;
-  taken_over_from_name: string | null;
-}
-
 // A customer's latest message, as one row of the grouped inbox.
-export interface Conversation extends Message, ReplyClaim {
+export interface Conversation extends Message {
   unread_count: number;
   triage: ConversationTriage | null;
 }
