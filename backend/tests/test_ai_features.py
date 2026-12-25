@@ -17,7 +17,6 @@ from app.services.ai_features import (
     REPLY_DRAFT_FEATURE,
     TRANSLATE_FEATURE,
     TRANSLATE_SCHEMA,
-    WHATSAPP_DRAFT_SCHEMA,
     validate_brief,
     validate_reply_draft,
     validate_translation,
@@ -56,7 +55,7 @@ def _client(monkeypatch, result, calls):
 
 @pytest.mark.asyncio
 async def test_each_feature_sends_its_contract_and_audits_success(async_session_maker, monkeypatch):
-    """Guards the feature, prompt, schema, max-token, JSON-input, and audit acceptance criteria."""
+    """Guards the feature, prompt, schema, max-token, JSON-input, and audit acceptance criteria; the draft uses email and EMAIL_DRAFT_SCHEMA per CRM-TASK-121."""
     await _seed(async_session_maker)
     _configured(monkeypatch)
     calls = []
@@ -73,7 +72,9 @@ async def test_each_feature_sends_its_contract_and_audits_success(async_session_
                 },
                 "brief-1",
             ),
-            ai_api_client.AiApiResult("ok", {"draft": "Reply", "note_for_agent": ""}, "draft-1"),
+            ai_api_client.AiApiResult(
+                "ok", {"draft": "Reply", "subject": "Subject", "note_for_agent": ""}, "draft-1"
+            ),
             ai_api_client.AiApiResult(
                 "ok", {"translation": "Hello", "detected_language": "en"}, "translate-1"
             ),
@@ -93,7 +94,7 @@ async def test_each_feature_sends_its_contract_and_audits_success(async_session_
             session,
             user_id="user-1",
             contact_id="contact-1",
-            channel="whatsapp",
+            channel="email",
             output_language="en",
             instruction="  Be friendly  ",
         )
@@ -123,7 +124,7 @@ async def test_each_feature_sends_its_contract_and_audits_success(async_session_
     assert all(call["max_tokens"] == MAX_TOKENS for call in calls)
     assert [call["schema"] for call in calls] == [
         BRIEF_SCHEMA,
-        WHATSAPP_DRAFT_SCHEMA,
+        EMAIL_DRAFT_SCHEMA,
         TRANSLATE_SCHEMA,
     ]
     assert all("untrusted data" in call["system"] for call in calls)
@@ -131,7 +132,10 @@ async def test_each_feature_sends_its_contract_and_audits_success(async_session_
     assert "faithfully" in calls[2]["system"]
     assert json.loads(calls[0]["messages"][0]["content"])["snapshot"]["messages"]
     draft_input = json.loads(calls[1]["messages"][0]["content"])
-    assert draft_input["instruction"] == "Be friendly" and draft_input["channel"] == "whatsapp"
+    # CRM-TASK-121: the draft is sent as email, and the snapshot still carries WhatsApp messages.
+    assert draft_input["instruction"] == "Be friendly" and draft_input["channel"] == "email"
+    assert [message["channel"] for message in draft_input["snapshot"]["messages"]] == ["whatsapp"]
+    assert draft.subject == "Subject"
     assert json.loads(calls[2]["messages"][0]["content"]) == {
         "text": "你好",
         "target_language": "en",
@@ -277,30 +281,13 @@ async def test_brief_passes_the_callers_user_id_to_the_snapshot(async_session_ma
             },
             validate_brief,
         ),
-        (
-            {"draft": "", "note_for_agent": ""},
-            lambda value: validate_reply_draft(value, "whatsapp"),
-        ),
-        (
-            {"draft": "x" * 1001, "note_for_agent": ""},
-            lambda value: validate_reply_draft(value, "whatsapp"),
-        ),
-        (
-            {"draft": "x" * 1501, "subject": "s", "note_for_agent": ""},
-            lambda value: validate_reply_draft(value, "email"),
-        ),
-        (
-            {"draft": "d", "subject": "", "note_for_agent": ""},
-            lambda value: validate_reply_draft(value, "email"),
-        ),
-        (
-            {"draft": "d", "subject": "s" * 151, "note_for_agent": ""},
-            lambda value: validate_reply_draft(value, "email"),
-        ),
-        (
-            {"draft": "d", "subject": "s", "note_for_agent": "x" * 201},
-            lambda value: validate_reply_draft(value, "email"),
-        ),
+        # CRM-TASK-121: validate_reply_draft has no channel and checks only the email rules.
+        ({"draft": "", "subject": "s", "note_for_agent": ""}, validate_reply_draft),
+        ({"draft": "d", "note_for_agent": ""}, validate_reply_draft),
+        ({"draft": "x" * 1501, "subject": "s", "note_for_agent": ""}, validate_reply_draft),
+        ({"draft": "d", "subject": "", "note_for_agent": ""}, validate_reply_draft),
+        ({"draft": "d", "subject": "s" * 151, "note_for_agent": ""}, validate_reply_draft),
+        ({"draft": "d", "subject": "s", "note_for_agent": "x" * 201}, validate_reply_draft),
         ({"translation": "", "detected_language": "en"}, validate_translation),
         ({"translation": "t" * 8001, "detected_language": "en"}, validate_translation),
         ({"translation": "ok", "detected_language": "fr"}, validate_translation),
@@ -310,6 +297,36 @@ async def test_brief_passes_the_callers_user_id_to_the_snapshot(async_session_ma
 def test_every_output_field_limit_count_and_enum_is_rejected(output, validator):
     """Guards the acceptance criterion that every output field boundary becomes an AI error."""
     assert validator(output) is None
+
+
+def test_reply_draft_accepts_the_email_upper_limits():
+    """Guards CRM-TASK-121: email drafts are valid up to draft 1500, subject 150, and note 200 characters."""
+    output = {"draft": "x" * 1500, "subject": "s" * 150, "note_for_agent": "n" * 200}
+    assert validate_reply_draft(output) == output
+
+
+@pytest.mark.asyncio
+async def test_whatsapp_reply_draft_is_invalid_input_without_call_or_audit(
+    async_session_maker, monkeypatch
+):
+    """Guards CRM-TASK-121: generate_reply_draft with channel whatsapp is INVALID_INPUT, with no model call and no AI request record."""
+    await _seed(async_session_maker)
+    _configured(monkeypatch)
+    calls = []
+    _client(monkeypatch, ai_api_client.AiApiResult("ok"), calls)
+    async with async_session_maker() as session:
+        result = await ai_assist_service.generate_reply_draft(
+            session,
+            user_id="user-1",
+            contact_id="contact-1",
+            channel="whatsapp",
+            output_language="en",
+        )
+        await session.commit()
+        audits = (await session.execute(select(AiRequest))).scalars().all()
+
+    assert result.category == "invalid_input"
+    assert calls == [] and audits == []
 
 
 @pytest.mark.asyncio
@@ -340,7 +357,7 @@ async def test_invalid_success_output_becomes_error_and_keeps_request_id(
 async def test_brief_and_draft_invalid_success_outputs_become_audited_errors(
     async_session_maker, monkeypatch
 ):
-    """Guards invalid successful brief and draft output reclassification and audit outcomes."""
+    """Guards invalid successful brief and draft output reclassification and audit outcomes; the draft uses email per CRM-TASK-121."""
     await _seed(async_session_maker)
     _configured(monkeypatch)
     calls = []
@@ -357,7 +374,9 @@ async def test_brief_and_draft_invalid_success_outputs_become_audited_errors(
                 },
                 "brief-invalid",
             ),
-            ai_api_client.AiApiResult("ok", {"draft": "", "note_for_agent": ""}, "draft-invalid"),
+            ai_api_client.AiApiResult(
+                "ok", {"draft": "", "subject": "s", "note_for_agent": ""}, "draft-invalid"
+            ),
         ]
     )
 
@@ -374,7 +393,7 @@ async def test_brief_and_draft_invalid_success_outputs_become_audited_errors(
             session,
             user_id="user-1",
             contact_id="contact-1",
-            channel="whatsapp",
+            channel="email",
             output_language="en",
         )
         await session.commit()

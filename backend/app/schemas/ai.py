@@ -3,7 +3,7 @@ from typing import Literal
 from pydantic import BaseModel, Field, field_validator
 
 Language = Literal["zh-CN", "en", "ms"]
-Channel = Literal["whatsapp", "email"]
+Channel = Literal["email"]
 ReportType = Literal["inspection", "completion"]
 
 

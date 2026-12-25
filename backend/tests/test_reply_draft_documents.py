@@ -15,7 +15,6 @@ from app.services import ai_api_client, ai_assist_service
 from app.services.ai_features import (
     EMAIL_DRAFT_SCHEMA,
     REPLY_DRAFT_SYSTEM,
-    WHATSAPP_DRAFT_SCHEMA,
 )
 
 SYNCED_AT = datetime(2026, 10, 27, 2, 0, 0, 123456)
@@ -82,25 +81,24 @@ def _client(monkeypatch, calls, output=None):
     async def send_message(**kwargs):
         calls.append(kwargs)
         return ai_api_client.AiApiResult(
-            "ok", output or {"draft": "Reply", "note_for_agent": ""}, "draft-1"
+            "ok",
+            output or {"draft": "Reply", "subject": "Subject", "note_for_agent": ""},
+            "draft-1",
         )
 
     monkeypatch.setattr(ai_assist_service.ai_api_client, "send_message", send_message)
 
 
-async def _draft_input(maker, monkeypatch, documents=(), channel="whatsapp", instruction=None):
+async def _draft_input(maker, monkeypatch, documents=(), instruction=None):
     await _seed(maker, documents)
     calls = []
-    output = {"draft": "Reply", "note_for_agent": ""}
-    if channel == "email":
-        output["subject"] = "Subject"
-    _client(monkeypatch, calls, output)
+    _client(monkeypatch, calls)
     async with maker() as session:
         result = await ai_assist_service.generate_reply_draft(
             session,
             user_id="user-1",
             contact_id="contact-1",
-            channel=channel,
+            channel="email",
             output_language="en",
             instruction=instruction,
         )
@@ -330,21 +328,15 @@ async def test_line_numbers_are_normalized(
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize(
-    ("channel", "instruction", "schema"),
-    [
-        ("whatsapp", None, WHATSAPP_DRAFT_SCHEMA),
-        ("email", "  Be brief  ", EMAIL_DRAFT_SCHEMA),
-    ],
-)
+@pytest.mark.parametrize("instruction", [None, "  Be brief  "])
 async def test_draft_request_has_exact_keys_and_prompt(
-    async_session_maker, monkeypatch, channel, instruction, schema
+    async_session_maker, monkeypatch, instruction
 ):
     """Guards criteria 4 and 5 (request): exact payload keys with and without instruction,
-    empty documents without truncation, unchanged schema, and the section-four prompt rules."""
-    payload, call = await _draft_input(
-        async_session_maker, monkeypatch, channel=channel, instruction=instruction
-    )
+    empty documents without truncation, unchanged schema, and the section-four prompt rules.
+    CRM-TASK-121: both cases use channel email and EMAIL_DRAFT_SCHEMA, and the payload keys and
+    values stay as before (channel email, snapshot still carries the WhatsApp message)."""
+    payload, call = await _draft_input(async_session_maker, monkeypatch, instruction=instruction)
 
     expected_keys = {
         "as_of",
@@ -358,7 +350,9 @@ async def test_draft_request_has_exact_keys_and_prompt(
         expected_keys.add("instruction")
     assert set(payload) == expected_keys
     assert payload["documents"] == [] and payload["documents_truncated"] is False
-    assert call["schema"] == schema
+    assert payload["channel"] == "email"
+    assert [message["channel"] for message in payload["snapshot"]["messages"]] == ["whatsapp"]
+    assert call["schema"] == EMAIL_DRAFT_SCHEMA
     assert call["system"] == REPLY_DRAFT_SYSTEM
     for phrase in ("documents", "synced_at", "validity", "documents_truncated", "To confirm"):
         assert phrase in call["system"]
@@ -465,7 +459,8 @@ async def test_brief_request_has_no_documents(async_session_maker, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_documents_without_messages_stay_no_messages(async_session_maker, monkeypatch):
-    """Guards criterion 4 (unchanged): documents alone still give no_messages, no call, no audit."""
+    """Guards criterion 4 (unchanged): documents alone still give no_messages, no call, no audit;
+    the request uses channel email per CRM-TASK-121."""
     await _seed(async_session_maker, [_document("iv-1")], with_message=False)
     calls = []
     _client(monkeypatch, calls)
@@ -474,7 +469,7 @@ async def test_documents_without_messages_stay_no_messages(async_session_maker, 
             session,
             user_id="user-1",
             contact_id="contact-1",
-            channel="whatsapp",
+            channel="email",
             output_language="en",
         )
         await session.commit()

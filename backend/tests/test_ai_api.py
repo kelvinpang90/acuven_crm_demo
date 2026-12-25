@@ -74,6 +74,21 @@ async def test_request_models_reject_invalid_input(client, async_session_maker, 
     assert response.status_code == 422
 
 
+@pytest.mark.parametrize("payload", [{"channel": "whatsapp"}, {}])
+async def test_reply_draft_accepts_only_email_channel(
+    client, async_session_maker, monkeypatch, payload
+):
+    """Guards CRM-TASK-121: ReplyDraftRequest accepts only channel email; whatsapp and a missing channel are 422."""
+    await _seed(async_session_maker)
+    mocked = AsyncMock()
+    monkeypatch.setattr(ai_assist_service, "generate_reply_draft", mocked)
+    response = await _request(
+        client, REP, "post", "/api/ai/conversations/contact/reply-draft", json=payload
+    )
+    assert response.status_code == 422
+    mocked.assert_not_awaited()
+
+
 @pytest.mark.parametrize(
     "path,payload,service_name",
     [
@@ -199,7 +214,7 @@ async def test_routes_map_every_business_failure(
 async def test_success_responses_follow_the_three_contracts(
     client, async_session_maker, monkeypatch
 ):
-    """Guards the acceptance criterion that successful responses expose all design section 4.3 fields."""
+    """Guards the acceptance criterion that successful responses expose all design section 4.3 fields; the draft uses email per CRM-TASK-121 (ReplyDraftRequest accepts only email)."""
     await _seed(async_session_maker)
     monkeypatch.setattr(
         ai_assist_service,
@@ -225,7 +240,7 @@ async def test_success_responses_follow_the_three_contracts(
                 ai_assist_service.OK,
                 request_id="draft-id",
                 draft="draft",
-                subject=None,
+                subject="subject",
                 note_for_agent="note",
             )
         ),
@@ -248,7 +263,7 @@ async def test_success_responses_follow_the_three_contracts(
         REP,
         "post",
         "/api/ai/conversations/contact/reply-draft",
-        json={"channel": "whatsapp"},
+        json={"channel": "email"},
     )
     translation = await _request(
         client,
@@ -261,7 +276,7 @@ async def test_success_responses_follow_the_three_contracts(
     assert draft.json()["data"] == {
         "request_id": "draft-id",
         "draft": "draft",
-        "subject": None,
+        "subject": "subject",
         "note_for_agent": "note",
     }
     assert translation.json()["data"] == {

@@ -6,6 +6,31 @@
 
 ---
 
+## CRM-TASK-121 AI 起草回复只支持邮件，WhatsApp 起草请求回 422
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 8 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `schemas/ai.py` 的 `Channel` 只剩 `email`，`ReplyDraftRequest.channel` 仍必填，`whatsapp` 与其他值都是 422；`routers/ai.py` 没改。
+- [x] `ai_assist_service.generate_reply_draft` 保留 `channel` 参数，只接受 `email`，其他值在调用模型与写 AI 请求记录之前返回 `INVALID_INPUT`；schema 固定为 `EMAIL_DRAFT_SCHEMA`，数据块的键与取值不变，快照照旧含 WhatsApp 与邮件消息。
+- [x] `ai_features.py` 删 `WHATSAPP_DRAFT_SCHEMA`；`validate_reply_draft` 去掉 `channel` 参数，只按邮件规则校验（正文 1 至 1500、主题 1 至 150、提醒 0 至 200 字符）；`REPLY_DRAFT_SYSTEM` 没改。
+- [x] `evals/samples/reply_draft.json` 的 8 个 WhatsApp 样例（reply-01 至 05、11、13、15）只把 `params.channel` 改为 `email`，`covers` 的渠道说明改为「邮件……（来往消息为 WhatsApp）」；消息、单据、员工要求与 `must_not_contain` 不变，仍是 16 个样例。`docs/ai-eval.md` 样例表起草回复一行改为只有邮件。
+- [x] `tests/test_ai_api.py` 新增 `test_reply_draft_accepts_only_email_channel`（守 AC1：`whatsapp` 与缺 `channel` 都是 422，不调业务函数）；成功响应用例改用 `email`。
+- [x] `tests/test_ai_features.py` 新增 `test_whatsapp_reply_draft_is_invalid_input_without_call_or_audit`（守 AC2）与 `test_reply_draft_accepts_the_email_upper_limits`（守 AC3）；原用 `whatsapp` 的用例改用 `email` 与 `EMAIL_DRAFT_SCHEMA`，并断言数据块 `channel` 为 `email`、快照仍是 WhatsApp 消息；WhatsApp 的 1000 字上限用例删掉，缺 `subject` 改为无效。
+- [x] `tests/test_reply_draft_documents.py` 的 `_draft_input` 固定用 `email`，请求键用例改为有无员工要求两例、都断言 `EMAIL_DRAFT_SCHEMA`；只有单据没有消息的用例改用 `email`。
+- [x] `tests/test_evals_samples_inbox.py` 的渠道计数改为 16 个 `email`（守 AC4），其他计数不变。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-120 删掉认领的接口与服务，联系人和会话不再返回认领与回复窗口
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 7 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

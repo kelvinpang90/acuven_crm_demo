@@ -69,11 +69,11 @@ async def test_brief_and_reply_samples_build_a_conversation_snapshot(feature, sa
         await seeded.dispose()
 
 
-def test_reply_draft_channels_are_eight_whatsapp_and_eight_email():
-    """Guards criterion 3 (WhatsApp and email reply drafts), test case 4, and CRM-TASK-080
-    criterion 1 (3 WhatsApp and 3 email among the new six, so 8 of each)."""
+def test_reply_draft_channels_are_all_email():
+    """Guards CRM-TASK-121 criterion 4: reply drafts are email only, so all 16 samples use
+    channel email."""
     channels = Counter(sample["params"]["channel"] for sample in _samples("reply_draft"))
-    assert channels == {"whatsapp": 8, "email": 8}
+    assert channels == {"email": 16}
 
 
 @pytest.mark.parametrize("feature", INBOX_FEATURES)
