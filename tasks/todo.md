@@ -20,7 +20,6 @@
 
 ### 后续计划
 
-- `CRM-TASK-124` 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
 <!-- openclaw:planning-v1:end -->
 
 ---
