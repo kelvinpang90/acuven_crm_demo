@@ -3690,7 +3690,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条，加迁移 026 删掉 contacts 的 reply_claimed_by 与 reply_claimed_until。
       只加迁移与它的测试。CRM-TASK-122 部署之后才能做，这样运行中的版本与回滚用的上一版都已不映射这两列。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-122
     acceptance_criteria:
