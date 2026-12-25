@@ -3715,7 +3715,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第七节第 3 步与第十八节第 10 条，CRM 不再发起发送，删掉 agent_reply 回调的请求模型、路由分支与业务函数。
       只删这一种事件：其他事件、历史客服消息的显示与 AI 读消息的作者对照都不动。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-119
     acceptance_criteria:
