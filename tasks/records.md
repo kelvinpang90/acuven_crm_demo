@@ -6,6 +6,33 @@
 
 ---
 
+## CRM-TASK-124 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
+
+设计：docs/chatbot-workbench.md 第七节第 3 步与第十八节第 10 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `schemas/chatbot_event.py` 的 `EventType` 去掉 `agent_reply`，`REF_EVENTS` 随之去掉它；删只给它用的 `crm_message_id` 字段、`type_fields_present` 里它的两条校验与 `service_kwargs` 里它的分支。`KNOWN_EVENT_TYPES` 不再含 `agent_reply`，验签通过后它按认不出的类型应答 `{"result": "ignored"}` 并记一条 INFO，字段不再校验。
+- [x] `routers/internal_chatbot.py` 删 `agent_reply` 分支，所有已知类型都走 `process_event`。
+- [x] `services/chatbot_event_service.py` 删 `store_agent_reply`，以及因此不再用的 `logging` 导入与 `logger`。
+- [x] `models/message.py` 的 `author_kind` 取值、消息列表的发送人名字与 AI 读消息的作者对照都没动。
+- [x] 删除 `tests/test_chatbot_reply_rules.py`（只剩 `agent_reply` 的用例）。
+- [x] `tests/test_chatbot_reply_api.py` 删两条 `agent_reply` 用例与不再用的 `ANY` 导入；其他类型照旧分派、消息发送人字段的用例保留。
+- [x] `tests/test_chatbot_event_conversation_ref.py` 删两条 `store_agent_reply` 用例与不再用的 `chatbot_event_service` 导入。
+- [x] `tests/test_chatbot_event_triage.py` 的 `_event` 去掉 `agent_reply` 分支、`_seed` 去掉只给它用的客服消息、`test_other_event_types_do_not_queue` 去掉 `agent_reply` 参数。
+- [x] `tests/test_chatbot_events_api_phase4.py`：`no_service` 不再替换 `store_agent_reply`；删 `test_agent_reply_passes_the_ref`；新增 `test_agent_reply_is_ignored_as_an_unknown_type`（守“验签通过后收到 agent_reply，字段齐全或残缺都一样：200、只有 result 为 ignored、不改数据、记一条认不出类型的 INFO”：字段齐全与残缺各一例，断言库里的客服消息与联系人不变、不调服务）；`test_unsigned_unknown_type_and_purge_are_401` 加一例 `agent_reply`（守“签名不对仍 401”）。
+- [x] `tests/test_chatbot_events_owner.py` 的 `test_agent_reply_has_only_result` 改为断言 200 且应答只有 `result` 为 `ignored`（守“应答只有 result 为 ignored”）。
+
+**偏离了什么**
+
+- 字段齐全与残缺的 `agent_reply` 两例写成认不出类型那一节里单独的参数化用例，没有并进 `test_unknown_type_is_ignored_without_checks`，因为那条用例的 `_unchanged` 只认种子里的一条消息，放不进库里的客服消息。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-123 删除联系人表的认领两列
 
 设计：docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

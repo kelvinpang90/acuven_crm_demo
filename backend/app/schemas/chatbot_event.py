@@ -28,7 +28,6 @@ EventType = Literal[
     "customer_message",
     "ai_reply",
     "console_reply",
-    "agent_reply",
     "handover_changed",
     "delivery_status",
     "workbench_reply",
@@ -40,7 +39,7 @@ KNOWN_EVENT_TYPES = frozenset(EventType.__args__) | {MESSAGES_PURGED}
 MESSAGE_EVENTS = ("customer_message", "ai_reply", "console_reply", "workbench_reply", "phone_reply")
 REPLY_EVENTS = ("workbench_reply", "phone_reply")
 # Events that hand conversation_ref to the service (delivery_status ignores it).
-REF_EVENTS = MESSAGE_EVENTS + ("agent_reply", "handover_changed")
+REF_EVENTS = MESSAGE_EVENTS + ("handover_changed",)
 MAX_CONVERSATION_REF = 64
 
 
@@ -147,7 +146,6 @@ class ChatbotEvent(BaseModel):
     bot_id: Optional[StrictStr] = Field(None, max_length=50)
     handover: Optional[EventHandover] = None
     status: Optional[EventStatus] = None
-    crm_message_id: Optional[StrictStr] = Field(None, min_length=1, max_length=36)
     # Lenient optional keys: taken as sent, replaced by the checked value (or
     # None) in drop_invalid_optional_keys.
     conversation_ref: Any = None
@@ -161,10 +159,8 @@ class ChatbotEvent(BaseModel):
 
     @model_validator(mode="after")
     def type_fields_present(self) -> "ChatbotEvent":
-        if (self.type in MESSAGE_EVENTS or self.type == "agent_reply") and self.message is None:
+        if self.type in MESSAGE_EVENTS and self.message is None:
             raise ValueError(f"{self.type} needs message")
-        if self.type == "agent_reply" and not self.crm_message_id:
-            raise ValueError("agent_reply needs crm_message_id")
         if self.type == "handover_changed" and self.handover is None:
             raise ValueError("handover_changed needs handover")
         if self.type == "delivery_status" and self.status is None:
@@ -214,13 +210,6 @@ class ChatbotEvent(BaseModel):
                     template_name=template.get("name"),
                     template_language=template.get("language"),
                 )
-        elif self.type == "agent_reply":
-            kwargs.update(
-                crm_message_id=self.crm_message_id,
-                wa_message_id=self.message.wa_message_id,
-                body=self.message.body,
-                conversation_ref=self.conversation_ref,
-            )
         elif self.type == "handover_changed":
             kwargs.update(
                 handover_active=self.handover.active,

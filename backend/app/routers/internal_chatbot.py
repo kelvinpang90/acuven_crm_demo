@@ -187,16 +187,7 @@ async def chatbot_event(
     except ValidationError as exc:
         return _invalid_event(_validation_fields(exc))
 
-    if event.type == "agent_reply":
-        result = await chatbot_event_service.store_agent_reply(
-            db,
-            crm_message_id=event.crm_message_id,
-            wa_message_id=event.message.wa_message_id,
-            body=event.message.body,
-            conversation_ref=event.conversation_ref,
-        )
-    else:
-        result = await chatbot_event_service.process_event(db, **event.service_kwargs())
+    result = await chatbot_event_service.process_event(db, **event.service_kwargs())
     owner = None
     if _answers_owner(event.type, result):
         owner = await chatbot_event_service.response_owner(

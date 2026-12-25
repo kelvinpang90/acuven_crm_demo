@@ -12,7 +12,6 @@ from sqlalchemy import select
 from app.models.contact import Contact
 from app.models.message import Message
 from app.models.user import User
-from app.services import chatbot_event_service
 from app.services.chatbot_event_service import process_event
 
 T0 = datetime(2026, 12, 10, 8, 0, 0)
@@ -179,54 +178,6 @@ async def test_handover_for_unknown_visitor_writes_nothing(async_session_maker):
     assert result == "ignored"
     async with async_session_maker() as session:
         assert (await session.execute(select(Contact))).scalars().all() == []
-
-
-async def test_agent_reply_fills_its_message_ref_when_stored(async_session_maker):
-    """AC1: store_agent_reply with a ref fills the confirmed agent message's empty ref."""
-    await _seed(
-        async_session_maker,
-        _old("m-agent", direction="outbound", author_kind="agent", sender_id="ai_chatbot_demo"),
-    )
-    async with async_session_maker() as session:
-        result = await chatbot_event_service.store_agent_reply(
-            session,
-            crm_message_id="m-agent",
-            wa_message_id="wamid.a",
-            body="x",
-            conversation_ref="501",
-        )
-        await session.commit()
-    assert result == "stored"
-    message = await _message(async_session_maker, id="m-agent")
-    assert message.external_id == "wamid.a"
-    assert message.conversation_ref == "501"
-
-
-async def test_agent_reply_keeps_an_existing_ref_and_ignores_duplicates(async_session_maker):
-    """AC1: an agent message that already has a ref keeps it; a duplicate confirmation
-    changes nothing."""
-    await _seed(
-        async_session_maker,
-        _old(
-            "m-agent",
-            direction="outbound",
-            author_kind="agent",
-            sender_id="ai_chatbot_demo",
-            conversation_ref="400",
-        ),
-    )
-    for expected in ("stored", "duplicate"):
-        async with async_session_maker() as session:
-            result = await chatbot_event_service.store_agent_reply(
-                session,
-                crm_message_id="m-agent",
-                wa_message_id="wamid.a",
-                body="x",
-                conversation_ref="501",
-            )
-            await session.commit()
-        assert result == expected
-    assert (await _message(async_session_maker, id="m-agent")).conversation_ref == "400"
 
 
 # --- AC2: backfill ---

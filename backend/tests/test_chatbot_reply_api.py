@@ -3,11 +3,12 @@
 CRM-TASK-117 removed the WhatsApp text send and retry endpoints, and with them the
 send and retry cases here, including those CRM-TASK-115 brought over from
 tests/test_template_api.py. CRM-TASK-119 removed the handback endpoint and its cases.
-CRM-TASK-120 removed the contact reply window and its case.
+CRM-TASK-120 removed the contact reply window and its case. CRM-TASK-124 removed
+the agent_reply event and its cases.
 """
 
 from datetime import datetime
-from unittest.mock import ANY, AsyncMock
+from unittest.mock import AsyncMock
 
 import pytest
 
@@ -84,43 +85,6 @@ def _event_payload(event_type, **extra):
     }
     payload.update(extra)
     return payload
-
-
-@pytest.mark.parametrize(
-    "extra",
-    [
-        {},
-        {"message": {"body": "reply"}},
-        {"message": {"wa_message_id": "wa"}},
-        {"message": {"wa_message_id": "wa", "body": "reply"}, "crm_message_id": ""},
-    ],
-)
-async def test_agent_reply_requires_all_reply_fields(client, monkeypatch, extra):
-    """Guards agent_reply acceptance criterion: message, both message fields and non-empty CRM id are required."""
-    monkeypatch.setattr("app.routers.internal_chatbot._configured_secrets", lambda: ["secret"])
-    monkeypatch.setattr("app.routers.internal_chatbot.signature_ok", lambda *args: True)
-    response = await client.post(
-        "/internal/chatbot/events", json=_event_payload("agent_reply", **extra)
-    )
-    assert response.status_code == 422
-
-
-async def test_agent_reply_delegates_to_rule(client, monkeypatch):
-    """Guards agent_reply acceptance criterion: valid callbacks pass their exact reply values to CRM-TASK-014."""
-    monkeypatch.setattr("app.routers.internal_chatbot._configured_secrets", lambda: ["secret"])
-    monkeypatch.setattr("app.routers.internal_chatbot.signature_ok", lambda *args: True)
-    mocked = AsyncMock(return_value="stored")
-    monkeypatch.setattr(chatbot_event_service, "store_agent_reply", mocked)
-    response = await client.post(
-        "/internal/chatbot/events",
-        json=_event_payload(
-            "agent_reply", message={"wa_message_id": "wa", "body": "reply"}, crm_message_id="crm"
-        ),
-    )
-    assert response.json() == {"result": "stored"}
-    mocked.assert_awaited_once_with(
-        ANY, crm_message_id="crm", wa_message_id="wa", body="reply", conversation_ref=None
-    )
 
 
 @pytest.mark.parametrize(

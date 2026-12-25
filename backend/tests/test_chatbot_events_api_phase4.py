@@ -71,8 +71,7 @@ def _warnings(caplog) -> list[str]:
 def no_service(monkeypatch):
     """Any call into the services fails the test."""
     broken = AsyncMock(side_effect=AssertionError("service must not be called"))
-    for name in ("process_event", "store_agent_reply"):
-        monkeypatch.setattr(chatbot_event_service, name, broken)
+    monkeypatch.setattr(chatbot_event_service, "process_event", broken)
     monkeypatch.setattr(chatbot_purge_service, "purge_messages", broken)
     return broken
 
@@ -93,7 +92,7 @@ def no_service(monkeypatch):
 async def test_unknown_type_is_ignored_without_checks(
     client, async_session_maker, no_service, caplog, body
 ):
-    """AC1: a type outside the nine known ones -> 200 ignored, other fields unchecked,
+    """AC1: a type outside the known ones -> 200 ignored, other fields unchecked,
     no service call, no data changed (design section 12 example 1)."""
     await _seed(async_session_maker)
     with caplog.at_level(logging.INFO, logger=LOGGER):
@@ -117,9 +116,79 @@ async def test_unknown_type_logs_info_with_string_event_id(
     assert f"chatbot event {shown} " in infos[0].getMessage()
 
 
-@pytest.mark.parametrize("raw", [_encode({"type": "foo_bar"}), _encode(_purge())])
+def _agent_message() -> Message:
+    """A CRM agent message from before CRM-TASK-124, never confirmed by the chatbot."""
+    return Message(
+        id="m-agent",
+        contact_id="c1",
+        channel="whatsapp",
+        direction="outbound",
+        sender_id="agent",
+        recipient_id=PHONE,
+        body="A person here",
+        author_kind="agent",
+        sent_by="u-agent",
+        is_read=True,
+    )
+
+
+def _agent_reply(**changes) -> dict:
+    """An agent_reply body as the chatbot sent it before CRM-TASK-124."""
+    body = _valid("console_reply", type="agent_reply", crm_message_id="m-agent")
+    body["message"] = {"wa_message_id": "wamid.agent", "body": "changed text"}
+    body["conversation_ref"] = "501"
+    for key, value in changes.items():
+        if value is _DROP:
+            body.pop(key, None)
+        else:
+            body[key] = value
+    return body
+
+
+@pytest.mark.parametrize(
+    "body",
+    [_agent_reply(), _agent_reply(message=_DROP, crm_message_id=_DROP, occurred_at=5)],
+    ids=["agent_reply_complete", "agent_reply_incomplete"],
+)
+async def test_agent_reply_is_ignored_as_an_unknown_type(
+    client, async_session_maker, no_service, caplog, body
+):
+    """CRM-TASK-124 (agent_reply, complete or not, answered as an unknown type): signed
+    -> 200 with only result ignored, one unknown-type INFO line, no service call, and the
+    agent message in the database is unchanged."""
+    await _seed(async_session_maker)
+    async with async_session_maker() as session:
+        session.add(_agent_message())
+        await session.commit()
+    with caplog.at_level(logging.INFO, logger=LOGGER):
+        resp = await _post(client, body)
+    assert resp.status_code == 200
+    assert resp.json() == {"result": "ignored"}
+    no_service.assert_not_awaited()
+    infos = [r.getMessage() for r in caplog.records if r.name == LOGGER and r.levelname == "INFO"]
+    assert len(infos) == 1
+    assert "'agent_reply'" in infos[0] and "unknown type" in infos[0]
+    async with async_session_maker() as session:
+        message = await session.get(Message, "m-agent")
+        assert message.external_id is None
+        assert message.delivery_status is None
+        assert message.conversation_ref is None
+        assert message.body == "A person here"
+        assert message.author_kind == "agent"
+        assert message.sent_by == "u-agent"
+        count = (await session.execute(select(func.count(Message.id)))).scalar()
+        assert count == 2
+    assert (await _contact(async_session_maker)).wa_conversation_ref is None
+
+
+@pytest.mark.parametrize(
+    "raw",
+    [_encode({"type": "foo_bar"}), _encode(_purge()), _encode(_agent_reply())],
+    ids=["unknown", "purge", "agent_reply"],
+)
 async def test_unsigned_unknown_type_and_purge_are_401(client, async_session_maker, raw):
-    """AC1: the signature is still checked first: a wrong key is 401, not ignored."""
+    """AC1 and CRM-TASK-124 (a wrong signature is still 401 for agent_reply): the
+    signature is still checked first: a wrong key is 401, not ignored."""
     await _seed(async_session_maker)
     resp = await _post(client, raw, _sign(raw, secret="some-other-key"))
     assert resp.status_code == 401
@@ -230,18 +299,6 @@ async def test_conversation_ref_is_passed_to_the_service(client, monkeypatch, ev
     monkeypatch.setattr(chatbot_event_service, "process_event", mocked)
     base = "console_reply" if event_type.endswith("_reply") else event_type
     body = _valid(base, type=event_type, conversation_ref=501, **extra)
-    resp = await _post(client, body)
-    assert resp.json() == {"result": "stored"}
-    assert mocked.await_args.kwargs["conversation_ref"] == "501"
-
-
-async def test_agent_reply_passes_the_ref(client, monkeypatch):
-    """AC2: agent_reply hands the checked ref to store_agent_reply."""
-    mocked = AsyncMock(return_value="stored")
-    monkeypatch.setattr(chatbot_event_service, "store_agent_reply", mocked)
-    body = _valid(
-        "console_reply", type="agent_reply", crm_message_id="crm-1", conversation_ref="501"
-    )
     resp = await _post(client, body)
     assert resp.json() == {"result": "stored"}
     assert mocked.await_args.kwargs["conversation_ref"] == "501"
