@@ -3626,7 +3626,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 8 条，起草回复去掉 WhatsApp 用法，评测样例随之改成邮件。
       不改提示词与发给模型的数据范围，所以不用重新评测；会话简报、翻译与其他 AI 功能不动。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-114
     acceptance_criteria:
