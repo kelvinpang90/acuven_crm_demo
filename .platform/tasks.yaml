@@ -3527,7 +3527,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条，删掉接口删完后没有人用的发送与重试函数和它们的测试。
       交还 AI 用到的部分先留着，由 CRM-TASK-119 删；认领接口与认领服务留给 CRM-TASK-120。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-117
     acceptance_criteria:
