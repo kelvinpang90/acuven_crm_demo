@@ -3439,7 +3439,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条，删掉 WhatsApp 模板的两个接口与请求模型。
       模板服务留给 CRM-TASK-116，文字发送与重试留给 CRM-TASK-117、118；重试此时还在，它的测试不能跟着丢。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-114
     acceptance_criteria:
