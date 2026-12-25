@@ -2,9 +2,11 @@
 
 Each test names the acceptance criterion of CRM-TASK-008 it guards:
 AC4 the message fields, AC5 the contact handover fields and phone_conflict.
+test_messages_carry_template_name came from tests/test_template_api.py (CRM-TASK-098 AC4)
+when CRM-TASK-115 removed the template endpoints.
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pytest
 from sqlalchemy import select
@@ -106,6 +108,65 @@ async def test_mark_read_returns_new_fields(client, async_session_maker):
     message = resp.json()["data"]
     assert message["is_read"] is True
     _assert_message_fields(message)
+
+
+def _outbound(message_id, contact_id, created_at, **template):
+    return Message(
+        id=message_id,
+        contact_id=contact_id,
+        channel="whatsapp",
+        direction="outbound",
+        sender_id="ai_chatbot_demo",
+        recipient_id=SHARED_PHONE,
+        body="reply",
+        is_read=True,
+        assigned_to="u-rep",
+        author_kind="agent",
+        sent_by="u-rep",
+        created_at=created_at,
+        **template,
+    )
+
+
+async def test_messages_carry_template_name(client, async_session_maker):
+    """Guards CRM-TASK-098 AC4 (the message list, contact messages and conversation list
+    return template_name on every message: the name for a template, empty for text)."""
+    await seed_people(async_session_maker)
+    now = datetime.utcnow()
+    async with async_session_maker() as session:
+        session.add_all(
+            [
+                Contact(id="c-mine2", name="Lim", phone="60199999999", assigned_to="u-rep"),
+                _outbound("text", "c-mine", now - timedelta(minutes=5)),
+                _outbound(
+                    "tmpl",
+                    "c-mine",
+                    now - timedelta(minutes=1),
+                    template_name="crm_followup",
+                    template_language="en",
+                    template_params=["Mei", "Acuven"],
+                ),
+                _outbound("text2", "c-mine2", now - timedelta(minutes=2)),
+            ]
+        )
+        await session.commit()
+
+    with logged_in_as(ADMIN):
+        listing = await client.get("/api/messages")
+    listed = {item["id"]: item["template_name"] for item in listing.json()["data"]["data"]}
+    assert listed == {"text": None, "tmpl": "crm_followup", "text2": None}
+
+    with logged_in_as(REP):
+        contact = await client.get("/api/messages/contact/c-mine")
+    assert [(item["id"], item["template_name"]) for item in contact.json()["data"]] == [
+        ("text", None),
+        ("tmpl", "crm_followup"),
+    ]
+
+    with logged_in_as(REP):
+        conversations = await client.get("/api/messages/conversations")
+    rows = {item["id"]: item["template_name"] for item in conversations.json()["data"]["data"]}
+    assert rows == {"tmpl": "crm_followup", "text2": None}
 
 
 # --- AC5: contact handover fields ---
