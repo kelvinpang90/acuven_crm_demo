@@ -6,6 +6,26 @@
 
 ---
 
+## CRM-TASK-116 删掉模板服务，重试模板消息的测试搬到发送服务的测试里
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `services/chatbot_template_service.py` 整个删除；删前用搜索确认 backend 下只有 `tests/test_chatbot_template_service.py` 引用它。`chatbot_send_service.py` 没改，重试模板消息的分支留给 CRM-TASK-118。
+- [x] `tests/test_chatbot_template_service.py` 整个删除。重试一节的四条（`test_template_retry_with_the_window_closed_calls_send_template`、`test_template_retry_keeps_the_row_whatever_the_outcome`、`test_template_retry_keeps_the_other_retry_checks`、`test_text_retry_still_calls_the_text_send`）搬到 `tests/test_chatbot_send_service.py`，参数与断言不变，说明里写明守住的是 CRM-TASK-097 的 AC5。
+- [x] 随测试搬过去的夹具：`NOW`、`BSUID`、`BASE_URL`、`SECRET`、`S1`、`M1`、`SEND_TEMPLATE_PATH`，`_template_message`、`_user`、`_stored_claim`、`_sent`、`_chatbot`、`_paths`、`_retry`；与该文件已有夹具同名但内容不同的改名为 `_retry_contact`、`_retry_inbound`、`_retry_configured`，内容不变；`_seed`、`_response`、`_outbound` 与 `PHONE` 用该文件原有的。`_chatbot` 去掉只给读白名单用的 `templates` 分支与回调分支，替换 HTTP 客户端时改用该文件原有的 `_stub_http`，签名校验与路径检查不变，不引用模板服务。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-115 删掉读模板与发模板的接口，重试模板消息的测试先搬走
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

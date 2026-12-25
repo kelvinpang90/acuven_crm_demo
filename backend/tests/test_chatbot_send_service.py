@@ -15,15 +15,20 @@ from sqlalchemy import select, update
 from app.config import settings
 from app.models.contact import Contact
 from app.models.message import Message
+from app.models.user import User
 from app.services import chatbot_send_service
 from app.services.chatbot_send_service import (
+    CLAIMED,
+    IN_PROGRESS,
     NO_PHONE,
     NOT_CONFIGURED,
     NOT_FOUND,
+    RETRY_EXPIRED,
     SEND_FAILED,
     SENT,
     UNCONFIRMED,
     WINDOW_CLOSED,
+    retry_agent_reply,
     send_agent_reply,
 )
 
@@ -361,3 +366,246 @@ async def test_conditional_updates_do_not_downgrade_delivery_and_response_handov
         contact = (await session.execute(select(Contact).where(Contact.id == "c1"))).scalar_one()
     assert contact.wa_handover_active is False
     assert contact.wa_handover_updated_at == T0 + timedelta(minutes=2)
+
+
+# --- Retrying template messages (CRM-TASK-097 AC5) ------------------------------
+# Moved from tests/test_chatbot_template_service.py by CRM-TASK-116, which deletes the
+# template service; the retry branch stays in chatbot_send_service until CRM-TASK-118.
+# Names follow docs/chatbot-phase3.md section 12: contact C1 (owner sales S1 "Mei",
+# manager M1), now 10:00. chatbot is stubbed at the HTTP client; every request's
+# signature is recomputed here. These fixtures do not reference the template service.
+
+NOW = datetime(2026, 11, 1, 10, 0)
+BSUID = "MY.visitor"
+BASE_URL = "http://chatbot.internal:8000"
+SECRET = "shared-send-secret"
+S1 = "s1"
+M1 = "m1"
+SEND_TEMPLATE_PATH = "/internal/crm/send-template"
+
+
+def _retry_contact(**kwargs):
+    values = {
+        "id": "c1",
+        "name": "Mei",
+        "phone": PHONE,
+        "whatsapp_bsuid": BSUID,
+        "assigned_to": S1,
+    }
+    values.update(kwargs)
+    return Contact(**values)
+
+
+def _retry_inbound(
+    created_at=NOW - timedelta(days=2), *, message_id="inbound-1", channel="whatsapp"
+):
+    return Message(
+        id=message_id,
+        contact_id="c1",
+        channel=channel,
+        direction="inbound",
+        sender_id=PHONE,
+        recipient_id="ai_chatbot_demo",
+        body="hello",
+        is_read=True,
+        created_at=created_at,
+    )
+
+
+def _template_message(**kwargs):
+    values = {
+        "id": "msg1",
+        "contact_id": "c1",
+        "channel": "whatsapp",
+        "direction": "outbound",
+        "sender_id": "ai_chatbot_demo",
+        "recipient_id": PHONE,
+        "body": "Hi Mei, Acuven would like to follow up. Mei, reply any time.",
+        "is_read": True,
+        "author_kind": "agent",
+        "sent_by": S1,
+        "template_name": "crm_followup",
+        "template_language": "en",
+        "template_params": ["Mei", "Acuven"],
+        "created_at": NOW - timedelta(minutes=30),
+    }
+    values.update(kwargs)
+    return Message(**values)
+
+
+def _user(user_id, name):
+    return User(
+        id=user_id, name=name, email=f"{user_id}@example.com", password_hash="x", role="sales"
+    )
+
+
+async def _stored_claim(maker):
+    async with maker() as session:
+        contact = await session.get(Contact, "c1")
+        return contact.reply_claimed_by, contact.reply_claimed_until
+
+
+def _retry_configured(monkeypatch):
+    monkeypatch.setattr(settings, "chatbot_send_url", BASE_URL + "/")
+    monkeypatch.setattr(settings, "chatbot_send_secret", SECRET)
+
+
+def _sent(wa_message_id="wamid.T1", **extra):
+    return _response(200, {"result": "sent", "wa_message_id": wa_message_id, **extra})
+
+
+def _chatbot(monkeypatch, *, send=None):
+    """Stub chatbot's send paths. ``send`` is a response or an exception to raise.
+    Returns the recorded calls as (path, parsed body, raw body).
+
+    The service swallows any Exception from the client, so problems found here
+    use pytest.fail, whose exception is not an Exception subclass."""
+    calls = []
+
+    async def post(url, *, content, headers):
+        expected = hmac.new(
+            SECRET.encode(),
+            headers["X-Acuven-Timestamp"].encode() + b"." + content,
+            hashlib.sha256,
+        ).hexdigest()
+        if headers["X-Acuven-Signature"] != "sha256=" + expected:
+            pytest.fail("chatbot request signature does not match")
+        if not url.startswith(BASE_URL + "/internal/"):
+            pytest.fail(f"unexpected chatbot url {url}")
+        path = url[len(BASE_URL) :]
+        calls.append((path, json.loads(content), content))
+        if send is None:
+            pytest.fail(f"unexpected chatbot call to {path}")
+        if isinstance(send, BaseException):
+            raise send
+        return send
+
+    _stub_http(monkeypatch, post)
+    return calls
+
+
+def _paths(calls):
+    return [path for path, _, _ in calls]
+
+
+async def _retry(maker, *, requester_id=S1, now=NOW):
+    async with maker() as session:
+        return await retry_agent_reply(
+            session, message_id="msg1", requester_id=requester_id, now=now
+        )
+
+
+async def test_template_retry_with_the_window_closed_calls_send_template(
+    async_session_maker, monkeypatch
+):
+    """Guards CRM-TASK-097 AC5 (a template message's retry skips the window, eligibility,
+    rate and whitelist checks and calls send-template with the same request_id, the
+    stored name, language and params, the stored recipient and the original sender)."""
+    await _seed(
+        async_session_maker,
+        _user(S1, "Mei"),
+        _retry_contact(),
+        _retry_inbound(NOW - timedelta(days=2)),
+        _template_message(recipient_id="60111111111", template_params=["Mei", "Acuven Sdn"]),
+    )
+    _retry_configured(monkeypatch)
+    calls = _chatbot(monkeypatch, send=_sent(body="chatbot rendered text"))
+
+    result = await _retry(async_session_maker, requester_id=M1)
+
+    assert result.category == SENT
+    assert _paths(calls) == [SEND_TEMPLATE_PATH]
+    assert calls[0][1] == {
+        "request_id": "msg1",
+        "visitor": {"phone": "60111111111", "bsuid": BSUID},
+        "template": {"name": "crm_followup", "language": "en", "params": ["Mei", "Acuven Sdn"]},
+        "agent": {"id": S1, "name": "Mei"},
+    }
+    async with async_session_maker() as session:
+        stored = await session.get(Message, "msg1")
+    assert (stored.external_id, stored.delivery_status) == ("wamid.T1", "sent")
+    assert stored.body == _template_message().body
+    assert await _stored_claim(async_session_maker) == (M1, NOW + timedelta(minutes=15))
+
+
+@pytest.mark.parametrize(
+    ("outcome", "expected"),
+    [(_response(502, {"result": "rejected"}), SEND_FAILED), (_response(500), UNCONFIRMED)],
+    ids=["explicit-failure", "unknown"],
+)
+async def test_template_retry_keeps_the_row_whatever_the_outcome(
+    async_session_maker, monkeypatch, outcome, expected
+):
+    """Guards CRM-TASK-097 AC5 (after the call a template retry is handled like a text
+    retry: the row is kept)."""
+    await _seed(async_session_maker, _retry_contact(), _retry_inbound(), _template_message())
+    _retry_configured(monkeypatch)
+    _chatbot(monkeypatch, send=outcome)
+
+    result = await _retry(async_session_maker)
+
+    assert result.category == expected
+    assert [message.id for message in await _outbound(async_session_maker)] == ["msg1"]
+
+
+@pytest.mark.parametrize(
+    ("message_kwargs", "contact_kwargs", "configured", "expected"),
+    [
+        ({"external_id": "wamid.done"}, {}, True, SENT),
+        ({"created_at": NOW - timedelta(seconds=10)}, {}, True, IN_PROGRESS),
+        ({"created_at": NOW - timedelta(hours=24)}, {}, True, RETRY_EXPIRED),
+        ({}, {"deleted_at": NOW}, True, NOT_FOUND),
+        (
+            {},
+            {"reply_claimed_by": M1, "reply_claimed_until": NOW + timedelta(minutes=5)},
+            True,
+            CLAIMED,
+        ),
+        ({}, {}, False, NOT_CONFIGURED),
+    ],
+    ids=["confirmed", "in-progress", "expired", "deleted", "claimed", "not-configured"],
+)
+async def test_template_retry_keeps_the_other_retry_checks(
+    async_session_maker, monkeypatch, message_kwargs, contact_kwargs, configured, expected
+):
+    """Guards CRM-TASK-097 AC5 (confirmed, IN_PROGRESS, RETRY_EXPIRED, NOT_FOUND, claim
+    and settings checks still apply to a template retry and none of them calls chatbot)."""
+    await _seed(
+        async_session_maker,
+        _retry_contact(**contact_kwargs),
+        _retry_inbound(),
+        _template_message(**message_kwargs),
+    )
+    if configured:
+        _retry_configured(monkeypatch)
+    else:
+        monkeypatch.setattr(settings, "chatbot_send_url", "")
+    calls = _chatbot(monkeypatch)
+
+    assert (await _retry(async_session_maker)).category == expected
+    assert calls == []
+
+
+async def test_text_retry_still_calls_the_text_send(async_session_maker, monkeypatch):
+    """Guards CRM-TASK-097 AC5 (a text message's retry is unchanged: it still goes to
+    /internal/crm/send with its text)."""
+    await _seed(
+        async_session_maker,
+        _user(S1, "Mei"),
+        _retry_contact(),
+        _retry_inbound(NOW - timedelta(hours=1)),
+        _template_message(
+            body="plain reply", template_name=None, template_language=None, template_params=None
+        ),
+    )
+    _retry_configured(monkeypatch)
+    calls = _chatbot(monkeypatch, send=_sent())
+
+    assert (await _retry(async_session_maker)).category == SENT
+    assert _paths(calls) == ["/internal/crm/send"]
+    assert calls[0][1] == {
+        "request_id": "msg1",
+        "visitor": {"phone": PHONE, "bsuid": BSUID},
+        "text": "plain reply",
+        "agent": {"id": S1, "name": "Mei"},
+    }
