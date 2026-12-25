@@ -14,7 +14,6 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
-1. `CRM-TASK-114` 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示
 
 ### 已阻塞
 
