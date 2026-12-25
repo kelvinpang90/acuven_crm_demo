@@ -8,8 +8,8 @@ running several would need Redis pub/sub in place of `_subscribers`.
 
 Any committed write to `messages` publishes, whichever code path made it
 (chatbot events, webhooks, agent sends, mark-read), via the session hooks below.
-Besides messages, committed changes to a contact's handover, owner and reply
-claim columns publish too.
+Besides messages, committed changes to a contact's handover and owner columns
+publish too.
 """
 
 import asyncio
@@ -32,8 +32,6 @@ _INBOX_CONTACT_COLUMNS = frozenset(
         "wa_handover_expires_at",
         "wa_handover_updated_at",
         "assigned_to",
-        "reply_claimed_by",
-        "reply_claimed_until",
     }
 )
 

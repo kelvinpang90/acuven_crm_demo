@@ -1,5 +1,6 @@
-"""CRM-TASK-091 migration and model coverage for ``contacts.reply_claimed_by`` and
-``contacts.reply_claimed_until``."""
+"""CRM-TASK-091 migration coverage for ``contacts.reply_claimed_by`` and
+``contacts.reply_claimed_until``. CRM-TASK-122 stopped mapping both columns in the
+model, so only the migration's own cases remain here."""
 
 import importlib.util
 from pathlib import Path
@@ -7,10 +8,6 @@ from pathlib import Path
 import sqlalchemy as sa
 from alembic.migration import MigrationContext
 from alembic.operations import Operations
-from sqlalchemy.orm import Session
-
-from app.database import Base
-from app.models.contact import Contact
 
 _VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 _CLAIM_COLUMNS = {"reply_claimed_by", "reply_claimed_until"}
@@ -82,43 +79,5 @@ def test_upgrade_adds_claim_columns_then_downgrade_removes_them():
             assert set(_columns(conn, "contacts")) == {"id"}
             rows = conn.execute(sa.text("SELECT id FROM contacts ORDER BY id")).all()
             assert [tuple(row) for row in rows] == [("contact-1",), ("contact-2",)]
-    finally:
-        engine.dispose()
-
-
-def test_model_matches_migration_columns():
-    """AC2: the model declares the two columns exactly as the migration adds them, without
-    foreign keys or indexes."""
-    columns = Contact.__table__.c
-    assert isinstance(columns.reply_claimed_by.type, sa.String)
-    assert columns.reply_claimed_by.type.length == 36
-    assert isinstance(columns.reply_claimed_until.type, sa.DateTime)
-    assert columns.reply_claimed_until.type.timezone is False
-    assert columns.reply_claimed_by.nullable is True
-    assert columns.reply_claimed_until.nullable is True
-    assert not columns.reply_claimed_by.foreign_keys
-    assert not columns.reply_claimed_until.foreign_keys
-    indexed = {column.name for index in Contact.__table__.indexes for column in index.columns}
-    assert not indexed & _CLAIM_COLUMNS
-
-
-def test_contact_created_without_claim_columns_has_them_empty():
-    """AC1: a table built from the Contact model accepts a contact inserted without the two
-    columns, and both are NULL."""
-    engine = sa.create_engine("sqlite://")
-    try:
-        Base.metadata.create_all(engine, tables=[Contact.__table__])
-        with Session(engine) as session:
-            session.add(Contact(name="a"))
-            session.flush()
-
-            stored = session.execute(sa.select(Contact)).scalar_one()
-            assert stored.reply_claimed_by is None
-            assert stored.reply_claimed_until is None
-
-            raw = session.execute(
-                sa.text("SELECT reply_claimed_by, reply_claimed_until FROM contacts")
-            ).one()
-            assert tuple(raw) == (None, None)
     finally:
         engine.dispose()

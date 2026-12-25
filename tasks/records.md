@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-122 联系人模型取消认领两列的映射，收件箱推送不再监听它们
+
+设计：docs/chatbot-workbench.md 第七节第 1 步与第十八节第 9 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `models/contact.py` 删 `reply_claimed_by`、`reply_claimed_until` 两个字段及其注释，其他字段与索引不变；没加迁移，库里的两列留给 CRM-TASK-123 删。
+- [x] `services/inbox_events.py` 的 `_INBOX_CONTACT_COLUMNS` 只剩接管三列与 `assigned_to`，模块说明改为只提接管与负责人列；消息写入的推送不变；`backend/app` 下不再出现 `reply_claimed`。
+- [x] `tests/test_contact_model_unmapped.py` 的期望列去掉这两列、模块说明补一句 CRM-TASK-122，期望索引不变；新增 `test_contacts_work_on_the_old_table_with_claim_columns`（守 AC4：由模型建表后手工加两个可空列，新建、读取与修改联系人都成功，两列保持原值）。
+- [x] `tests/test_inbox_events.py` 删 `test_contact_reply_claim_change_publishes`，模块说明随之改；新增 `test_inbox_contact_columns_are_handover_and_owner`（守 AC2：监听列正好是接管三列与 `assigned_to`）。
+- [x] `tests/test_migration_019.py` 删 `test_model_matches_migration_columns` 与 `test_contact_created_without_claim_columns_has_them_empty`，以及不再用的 `Session`、`Base`、`Contact` 导入；迁移本身的两条用例保留。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-121 AI 起草回复只支持邮件，WhatsApp 起草请求回 422
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 8 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

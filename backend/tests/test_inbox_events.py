@@ -1,7 +1,7 @@
 """Inbox push: GET /api/messages/stream and the signal behind it.
 
-Committed writes to `messages`, and to a contact's handover, owner or claim
-columns, must reach open streams as `messages_changed`; other writes, and writes not yet committed, must not. The stream is driven
+Committed writes to `messages`, and to a contact's handover or owner columns,
+must reach open streams as `messages_changed`; other writes, and writes not yet committed, must not. The stream is driven
 directly here: an endless HTTP stream would hang the ASGI test client.
 """
 
@@ -137,13 +137,15 @@ async def test_contact_assigned_to_change_publishes_on_commit_not_flush(
     assert len(published) == 1
 
 
-# Criterion: setting reply_claimed_by directly publishes once on commit.
-async def test_contact_reply_claim_change_publishes(async_session_maker, published):
-    async with async_session_maker() as session:
-        contact = await _saved_contact(session)
-        contact.reply_claimed_by = "u-rep"
-        await session.commit()
-    assert len(published) == 1
+# CRM-TASK-122 AC2: the hook listens to exactly the three handover columns and
+# assigned_to, no longer to the reply claim columns.
+def test_inbox_contact_columns_are_handover_and_owner():
+    assert inbox_events._INBOX_CONTACT_COLUMNS == {
+        "wa_handover_active",
+        "wa_handover_expires_at",
+        "wa_handover_updated_at",
+        "assigned_to",
+    }
 
 
 # Criterion: one commit publishes once however many changes it holds.

@@ -50,10 +50,6 @@ class Contact(Base):
     # The chatbot's conversation id from the latest event for this contact
     # (docs/chatbot-workbench.md 3.2).
     wa_conversation_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # Conversation claim: who is replying right now and until when (naive UTC).
-    # A claim is valid only while reply_claimed_until is in the future.
-    reply_claimed_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
-    reply_claimed_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # When assigned_to was last set, naive UTC to the millisecond (DATETIME(3)
     # on MySQL). Written only by owner_service.set_owner, together with
     # assigned_to; sent with the owner to the chatbot, which keeps only the
