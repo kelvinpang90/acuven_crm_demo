@@ -3470,7 +3470,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条，删掉接口删完后没有人用的模板服务。
       重试模板消息的代码在发送服务里，留给 CRM-TASK-118，所以它的测试先搬家、不删。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-115
     acceptance_criteria:
