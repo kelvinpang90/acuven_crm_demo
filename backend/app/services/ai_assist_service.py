@@ -36,7 +36,6 @@ from app.services.ai_features import (
     TRANSLATE_FEATURE,
     TRANSLATE_SCHEMA,
     TRANSLATE_SYSTEM,
-    WHATSAPP_DRAFT_SCHEMA,
     validate_brief,
     validate_reply_draft,
     validate_translation,
@@ -481,12 +480,13 @@ async def generate_reply_draft(
     output_language: str,
     instruction: str | None = None,
 ) -> AiAssistResult:
-    """Generate a validated channel-specific reply draft and audit the AI request."""
+    """Generate a validated email reply draft and audit the AI request."""
+    # docs/chatbot-workbench.md section 6.1: reply drafts are email only.
     if (
         not isinstance(output_language, str)
         or output_language not in LANGUAGES
         or not isinstance(channel, str)
-        or channel not in {"whatsapp", "email"}
+        or channel != "email"
     ):
         return AiAssistResult(INVALID_INPUT)
     normalized_instruction = None
@@ -517,7 +517,7 @@ async def generate_reply_draft(
         system=REPLY_DRAFT_SYSTEM,
         messages=[{"role": "user", "content": compact_json(payload)}],
         max_tokens=MAX_TOKENS,
-        schema=WHATSAPP_DRAFT_SCHEMA if channel == "whatsapp" else EMAIL_DRAFT_SCHEMA,
+        schema=EMAIL_DRAFT_SCHEMA,
     )
     if result.outcome != ai_api_client.OK:
         recorded = await _record_result(
@@ -532,7 +532,7 @@ async def generate_reply_draft(
             request_id=recorded.request_id,
             truncated=snapshot["truncated"],
         )
-    output = validate_reply_draft(result.output, channel)
+    output = validate_reply_draft(result.output)
     if output is None:
         result = ai_api_client.AiApiResult(ERROR, request_id=result.request_id)
         recorded = await _record_result(

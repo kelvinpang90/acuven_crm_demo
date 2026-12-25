@@ -272,13 +272,6 @@ BRIEF_SCHEMA = {
     "additionalProperties": False,
 }
 
-WHATSAPP_DRAFT_SCHEMA = {
-    "type": "object",
-    "properties": {"draft": {"type": "string"}, "note_for_agent": {"type": "string"}},
-    "required": ["draft", "note_for_agent"],
-    "additionalProperties": False,
-}
-
 EMAIL_DRAFT_SCHEMA = {
     "type": "object",
     "properties": {
@@ -494,24 +487,16 @@ def validate_brief(output: Any) -> dict[str, Any] | None:
     }
 
 
-def validate_reply_draft(output: Any, channel: str) -> dict[str, str] | None:
-    """Return normalized output only when the channel-specific draft is valid."""
-    schema_keys = (
-        {"draft", "note_for_agent"}
-        if channel == "whatsapp"
-        else {"draft", "subject", "note_for_agent"}
-    )
-    if not _shape(output, schema_keys):
+def validate_reply_draft(output: Any) -> dict[str, str] | None:
+    """Return normalized output only when the email draft is valid."""
+    if not _shape(output, {"draft", "subject", "note_for_agent"}):
         return None
-    draft = _text(output["draft"], 1, 1000 if channel == "whatsapp" else 1500)
+    draft = _text(output["draft"], 1, 1500)
     note = _text(output["note_for_agent"], 0, 200)
-    subject = None if channel == "whatsapp" else _text(output["subject"], 1, 150)
-    if draft is None or note is None or (channel == "email" and subject is None):
+    subject = _text(output["subject"], 1, 150)
+    if draft is None or note is None or subject is None:
         return None
-    normalized = {"draft": draft, "note_for_agent": note}
-    if subject is not None:
-        normalized["subject"] = subject
-    return normalized
+    return {"draft": draft, "note_for_agent": note, "subject": subject}
 
 
 def validate_translation(output: Any) -> dict[str, str] | None:
