@@ -12,7 +12,7 @@ from app.models.conversation_triage import ConversationTriage
 from app.models.message import Message
 from app.models.user import User
 from app.schemas.message import EmailSendRequest
-from app.services import access_service, contact_service, email_service, inbox_events
+from app.services import access_service, email_service, inbox_events
 from app.services.email_service import EmailSendError
 from app.utils.response import fail, ok
 
@@ -152,11 +152,9 @@ async def list_conversations(
     items = await _message_dicts(db, messages, include_contact_name=True)
     contact_ids = {m.contact_id for m in messages if m.contact_id}
     triage = await _triage_by_contact(db, contact_ids)
-    claims = await contact_service.claims_for_contact_ids(db, contact_ids)
     for item, row in zip(items, rows):
         item["unread_count"] = int(row[1] or 0)
         item["triage"] = triage.get(item["contact_id"])
-        item.update(claims.get(item["contact_id"]) or contact_service.empty_claim())
     return ok(data={"data": items, "total": total, "page": page, "page_size": page_size})
 
 
