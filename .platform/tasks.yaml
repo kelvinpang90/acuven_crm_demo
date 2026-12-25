@@ -3591,7 +3591,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 7 条，删掉认领与释放的接口、认领服务，联系人与会话列表不再返回回复窗口与认领字段。
       联系人表的认领两列与模型映射先留着，由 CRM-TASK-122、123 分两次删。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-118
     acceptance_criteria:
