@@ -11,14 +11,8 @@ from app.models.contact import Contact
 from app.models.conversation_triage import ConversationTriage
 from app.models.message import Message
 from app.models.user import User
-from app.schemas.message import EmailSendRequest, WhatsAppSendRequest
-from app.services import (
-    access_service,
-    chatbot_send_service,
-    contact_service,
-    email_service,
-    inbox_events,
-)
+from app.schemas.message import EmailSendRequest
+from app.services import access_service, contact_service, email_service, inbox_events
 from app.services.email_service import EmailSendError
 from app.utils.response import fail, ok
 
@@ -265,59 +259,6 @@ async def mark_read(
     return ok(data=(await _message_dicts(db, [msg]))[0])
 
 
-@router.post("/whatsapp/send")
-async def send_whatsapp(
-    body: WhatsAppSendRequest,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-):
-    if not await access_service.may_access_contact(db, current_user, body.contact_id):
-        return fail(message=NOT_YOURS, code="NOT_ASSIGNED", status_code=403)
-
-    result = await chatbot_send_service.send_agent_reply(
-        db,
-        contact_id=body.contact_id,
-        text=body.message,
-        agent_id=current_user.id,
-        agent_name=current_user.name,
-    )
-    return await _send_result(db, result)
-
-
-@router.post("/{message_id}/whatsapp/retry")
-async def retry_whatsapp(
-    message_id: str,
-    current_user: Annotated[User, Depends(get_current_user)],
-    db: Annotated[AsyncSession, Depends(get_db)],
-):
-    message = (
-        await db.execute(select(Message).where(Message.id == message_id))
-    ).scalar_one_or_none()
-    contact_is_live = (
-        message is not None
-        and (
-            await db.execute(
-                select(Contact.id).where(
-                    Contact.id == message.contact_id, Contact.deleted_at.is_(None)
-                )
-            )
-        ).scalar_one_or_none()
-    )
-    if (
-        message is None
-        or message.author_kind != "agent"
-        or not await access_service.may_access_contact(db, current_user, message.contact_id)
-        or contact_is_live is None
-    ):
-        return fail(message=NOT_YOURS, code="NOT_ASSIGNED", status_code=403)
-    result = await chatbot_send_service.retry_agent_reply(
-        db, message_id=message_id, requester_id=current_user.id
-    )
-    if result.category in (chatbot_send_service.NOT_FOUND, chatbot_send_service.NOT_RETRYABLE):
-        return fail(message=NOT_YOURS, code="NOT_ASSIGNED", status_code=403)
-    return await _send_result(db, result)
-
-
 @router.post("/email/send")
 async def send_email(
     body: EmailSendRequest,
@@ -415,50 +356,3 @@ async def _triage_by_contact(db: AsyncSession, contact_ids: set[str]) -> dict[st
         }
         for row in rows
     }
-
-
-async def _send_result(db: AsyncSession, result: chatbot_send_service.SendReplyResult):
-    category = result.category
-    if category == chatbot_send_service.SENT:
-        return ok(data=(await _message_dicts(db, [result.message]))[0])
-    if category == chatbot_send_service.UNCONFIRMED:
-        return ok(
-            data=(await _message_dicts(db, [result.message]))[0],
-            message="UNCONFIRMED",
-            status_code=202,
-        )
-    # After the 403 and before NO_PHONE in the check order (docs/chatbot-phase3.md section 8).
-    if category == chatbot_send_service.CLAIMED:
-        return fail(
-            contact_service.CLAIMED_MESSAGE,
-            code="CLAIMED",
-            fields=await contact_service.claim_conflict_fields(
-                db, result.claimed_by, result.claimed_until
-            ),
-            status_code=409,
-        )
-    if category == chatbot_send_service.NO_PHONE:
-        return fail("Contact not found or has no phone number", code="NO_PHONE", status_code=400)
-    if category == chatbot_send_service.WINDOW_CLOSED:
-        return fail(
-            "WhatsApp reply window is closed",
-            code="WINDOW_CLOSED",
-            fields={"window_closed_at": result.window_until},
-            status_code=409,
-        )
-    if category == chatbot_send_service.NOT_CONFIGURED:
-        return fail("Chatbot is not configured", code="NOT_CONFIGURED", status_code=503)
-    if category == chatbot_send_service.CHATBOT_FAILED:
-        return fail("Chatbot request failed", code="CHATBOT_FAILED", status_code=502)
-    if category == chatbot_send_service.IN_PROGRESS:
-        return fail("Message is still being sent", code="IN_PROGRESS", status_code=409)
-    if category == chatbot_send_service.RETRY_EXPIRED:
-        return fail("Retry window has expired", code="RETRY_EXPIRED", status_code=409)
-    if category == chatbot_send_service.SEND_FAILED:
-        return fail(
-            "Chatbot did not send the message",
-            code="SEND_FAILED",
-            fields={"error_code": result.error_code, "error_title": result.error_title},
-            status_code=502,
-        )
-    return fail(message=NOT_YOURS, code="NOT_ASSIGNED", status_code=403)

@@ -1,24 +1,24 @@
-"""CRM-TASK-094: claim and release endpoints, 409 CLAIMED on send and retry, and the
-claim fields of the contact list, contact detail and conversation list.
+"""CRM-TASK-094: claim and release endpoints, 409 CLAIMED, and the claim fields of the
+contact list, contact detail and conversation list.
 
-AC1 = POST claim, AC2 = DELETE claim, AC3 = 409 CLAIMED (also on send and retry),
-AC4 = claim fields in the lists and detail. Claims are judged by the server clock,
-so seeded claims are placed relative to datetime.utcnow().
+AC1 = POST claim, AC2 = DELETE claim, AC3 = 409 CLAIMED, AC4 = claim fields in the
+lists and detail. Claims are judged by the server clock, so seeded claims are placed
+relative to datetime.utcnow(). The send and retry cases of AC3 went with those
+endpoints in CRM-TASK-117.
 """
 
 from datetime import datetime, timedelta
 from unittest.mock import AsyncMock
 
 import pytest
-from sqlalchemy import event, select
+from sqlalchemy import event
 
-from app.config import settings
 from app.dependencies import get_current_user
 from app.main import app
 from app.models.contact import Contact
 from app.models.message import Message
 from app.models.user import User
-from app.services import chatbot_send_service, contact_service
+from app.services import contact_service
 
 ADMIN = User(id="admin", name="Admin", email="admin@example.com", password_hash="x", role="admin")
 REP = User(id="rep", name="Rep", email="rep@example.com", password_hash="x", role="sales")
@@ -262,132 +262,6 @@ async def test_release_of_another_users_claim_with_takeover_clears(client, async
     assert response.status_code == 200
     assert response.json()["data"] == _CLEARED
     assert await _stored_claim(async_session_maker) == (None, None)
-
-
-# --- Send and retry ---
-
-
-def _configured(monkeypatch):
-    monkeypatch.setattr(settings, "chatbot_send_url", "http://chatbot.internal:8000")
-    monkeypatch.setattr(settings, "chatbot_send_secret", "secret")
-
-
-async def _outbound(maker):
-    async with maker() as session:
-        result = await session.execute(select(Message).where(Message.direction == "outbound"))
-        return result.scalars().all()
-
-
-async def test_send_while_another_user_holds_the_claim_is_409(
-    client, async_session_maker, monkeypatch
-):
-    """Guards AC3 (POST /api/messages/whatsapp/send meeting another user's claim: 409
-    CLAIMED with its fields, no message stored, chatbot not called)."""
-    until = _at(10)
-    await _seed(
-        async_session_maker,
-        _contact(reply_claimed_by="admin", reply_claimed_until=until),
-        _inbound(),
-    )
-    _configured(monkeypatch)
-    post = AsyncMock()
-    monkeypatch.setattr(chatbot_send_service, "_post_chatbot", post)
-
-    response = await _request(
-        client,
-        REP,
-        "POST",
-        "/api/messages/whatsapp/send",
-        json={"contact_id": "contact", "message": "hi"},
-    )
-
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "CLAIMED"
-    assert response.json()["error"]["fields"] == {
-        "claimed_by": "admin",
-        "claimed_by_name": "Admin",
-        "claimed_until": _utc(until),
-    }
-    assert await _outbound(async_session_maker) == []
-    post.assert_not_awaited()
-    assert await _stored_claim(async_session_maker) == ("admin", until)
-
-
-async def test_send_claim_comes_after_403_and_before_no_phone(client, async_session_maker):
-    """Guards AC3 (CLAIMED sits after 403 and before NO_PHONE)."""
-    await _seed(
-        async_session_maker,
-        _contact(phone=None, reply_claimed_by="admin", reply_claimed_until=_at(10)),
-    )
-    body = {"contact_id": "contact", "message": "hi"}
-    claimed = await _request(client, REP, "POST", "/api/messages/whatsapp/send", json=body)
-    hidden = await _request(client, OTHER, "POST", "/api/messages/whatsapp/send", json=body)
-    assert claimed.json()["error"]["code"] == "CLAIMED"
-    assert (hidden.status_code, hidden.json()["error"]["code"]) == (403, "NOT_ASSIGNED")
-
-
-def _agent_message():
-    return Message(
-        id="agent",
-        contact_id="contact",
-        channel="whatsapp",
-        direction="outbound",
-        sender_id="ai_chatbot_demo",
-        recipient_id="60123456789",
-        body="original reply",
-        is_read=True,
-        assigned_to="rep",
-        sent_by="rep",
-        author_kind="agent",
-        created_at=_at(-30),
-    )
-
-
-async def test_retry_while_another_user_holds_the_claim_is_409(
-    client, async_session_maker, monkeypatch
-):
-    """Guards AC3 (POST /api/messages/{id}/whatsapp/retry meeting another user's claim:
-    409 CLAIMED with its fields, chatbot not called, message unchanged)."""
-    until = _at(10)
-    await _seed(
-        async_session_maker,
-        _contact(reply_claimed_by="admin", reply_claimed_until=until),
-        _agent_message(),
-        _inbound(),
-    )
-    _configured(monkeypatch)
-    post = AsyncMock()
-    monkeypatch.setattr(chatbot_send_service, "_post_chatbot", post)
-
-    response = await _request(client, REP, "POST", "/api/messages/agent/whatsapp/retry")
-
-    assert response.status_code == 409
-    assert response.json()["error"]["code"] == "CLAIMED"
-    assert response.json()["error"]["fields"] == {
-        "claimed_by": "admin",
-        "claimed_by_name": "Admin",
-        "claimed_until": _utc(until),
-    }
-    post.assert_not_awaited()
-    outbound = await _outbound(async_session_maker)
-    assert [(m.id, m.external_id, m.delivery_status) for m in outbound] == [("agent", None, None)]
-    assert await _stored_claim(async_session_maker) == ("admin", until)
-
-
-async def test_retry_passes_the_requester_to_the_retry_service(
-    client, async_session_maker, monkeypatch
-):
-    """Guards AC3 (the retry endpoint hands the requesting user to the retry service)."""
-    await _seed(async_session_maker, _contact(), _agent_message())
-    retry = AsyncMock(
-        return_value=chatbot_send_service.SendReplyResult(
-            chatbot_send_service.UNCONFIRMED, message=_agent_message()
-        )
-    )
-    monkeypatch.setattr(chatbot_send_service, "retry_agent_reply", retry)
-    response = await _request(client, ADMIN, "POST", "/api/messages/agent/whatsapp/retry")
-    assert response.status_code == 202
-    assert retry.await_args.kwargs["requester_id"] == "admin"
 
 
 # --- Claim fields of the lists and detail ---

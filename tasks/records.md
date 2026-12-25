@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-117 删掉 WhatsApp 文字发送与重试的接口和接口测试
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `routers/messages.py` 删 `POST /api/messages/whatsapp/send`、`POST /api/messages/{message_id}/whatsapp/retry`、`_send_result`，以及只给它们用的 `WhatsAppSendRequest` 与 `chatbot_send_service` 导入；`contact_service` 仍给会话列表的认领字段用，留着。`POST /api/messages/email/send` 没改。
+- [x] `schemas/message.py` 删 `WhatsAppSendRequest` 与只给它用的 `field_validator` 导入。`chatbot_send_service.py`、`claim_service.py`、`routers/contacts.py`、`contact_service` 都没改。
+- [x] `tests/test_chatbot_reply_api.py` 删经接口发送与重试的用例，含 CRM-TASK-115 搬来的四条 `test_template_retry_*` 与 `test_text_send_returns_empty_template_name`，以及只给它们用的 `_template_message`、`_text_message`、`_inbound`、`_chatbot`、`_seed_unconfirmed_template` 和无用导入；交还、agent_reply、消息字段与窗口字段的用例不变。
+- [x] `tests/test_contact_claim_api.py` 删发送与重试遇到认领的四条用例和只给它们用的 `_configured`、`_outbound`、`_agent_message` 与导入；认领、释放与认领字段的用例不变。
+- [x] `tests/test_message_permission.py` 的 `test_send_endpoint_refuses_and_sends_nothing` 改对 `POST /api/messages/email/send` 验证：403、`NOT_ASSIGNED`、`email_service.send_email` 没被调用；权限矩阵那条不变。
+- [x] `tests/test_whatsapp_write_routes_removed.py` 加 `test_send_and_retry_routes_are_404_and_write_nothing`：对有号码且一分钟前来过消息的联系人请求发送、对一条 30 分钟前未确认的客服消息请求重试，都是 404，所有消息的内容与投递字段不变，替换 `httpx.AsyncClient` 断言没有建客户端也没有发请求，不引用 `chatbot_send_service`。共用的 `_seed` 加了那条未确认的客服消息，模板两条用例的断言不变。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-116 删掉模板服务，重试模板消息的测试搬到发送服务的测试里
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

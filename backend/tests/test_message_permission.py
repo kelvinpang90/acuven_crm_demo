@@ -1,7 +1,7 @@
 """Only whoever the customer belongs to may write to them.
 
 A shared WhatsApp number means several reps work one inbox, so "can I see it"
-and "may I answer it" have to be the same question. Both send endpoints took a
+and "may I answer it" have to be the same question. The send endpoints once took a
 current_user and never looked at it.
 """
 
@@ -76,17 +76,17 @@ async def test_permission_matrix(async_session_maker, user, contact_id, allowed)
 
 
 async def test_send_endpoint_refuses_and_sends_nothing(client, async_session_maker):
-    """The refusal has to happen before the provider call, not after."""
+    """Guards CRM-TASK-117's permission criterion (POST /api/messages/email/send refuses a
+    user without access to the contact: 403 NOT_ASSIGNED, and email_service's send is
+    never called). The refusal has to happen before the provider call, not after."""
     await _seed(async_session_maker)
 
     app.dependency_overrides[get_current_user] = lambda: REP
     try:
-        with patch(
-            "app.services.chatbot_send_service.send_agent_reply", new=AsyncMock()
-        ) as mock_send:
+        with patch("app.services.email_service.send_email", new=AsyncMock()) as mock_send:
             resp = await client.post(
-                "/api/messages/whatsapp/send",
-                json={"contact_id": "c-theirs", "message": "hello"},
+                "/api/messages/email/send",
+                json={"contact_id": "c-theirs", "subject": "hi", "body": "hello"},
             )
     finally:
         app.dependency_overrides.pop(get_current_user, None)
