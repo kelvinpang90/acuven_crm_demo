@@ -53,9 +53,6 @@ def _event(event_type: str, **changes) -> dict:
     }
     if event_type == "customer_message":
         body["message"] = {"wa_message_id": "wamid.in", "body": "hello"}
-    elif event_type == "agent_reply":
-        body["crm_message_id"] = "m-agent"
-        body["message"] = {"wa_message_id": "wamid.agent", "body": "A person here"}
     elif event_type == "handover_changed":
         body["handover"] = {"active": True, "expires_at": "2026-10-12T08:30:00Z"}
     elif event_type == "delivery_status":
@@ -75,7 +72,7 @@ async def _post(client, body: dict):
 
 
 async def _seed(maker) -> None:
-    """Contact c1 with PHONE, one outbound chatbot message and one unconfirmed agent message."""
+    """Contact c1 with PHONE and one outbound chatbot message."""
     async with maker() as session:
         session.add_all(
             [
@@ -89,17 +86,6 @@ async def _seed(maker) -> None:
                     recipient_id=PHONE,
                     body="earlier reply",
                     external_id="wamid.out",
-                    is_read=True,
-                ),
-                Message(
-                    id="m-agent",
-                    contact_id="c1",
-                    channel="whatsapp",
-                    direction="outbound",
-                    sender_id="agent",
-                    recipient_id=PHONE,
-                    body="A person here",
-                    author_kind="agent",
                     is_read=True,
                 ),
             ]
@@ -173,13 +159,11 @@ async def test_ignored_customer_message_does_not_queue(
     assert triage_calls == []
 
 
-@pytest.mark.parametrize(
-    "event_type", ["agent_reply", "handover_changed", "delivery_status", "ai_reply"]
-)
+@pytest.mark.parametrize("event_type", ["handover_changed", "delivery_status", "ai_reply"])
 async def test_other_event_types_do_not_queue(
     client, async_session_maker, triage_calls, event_type
 ):
-    """AC1 (test 2): agent_reply, handover and delivery events (and ai_reply) are stored
+    """AC1 (test 2): handover and delivery events (and ai_reply) are stored
     but never queue run_triage."""
     await _seed(async_session_maker)
     body = _event(event_type)

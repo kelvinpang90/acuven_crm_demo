@@ -294,7 +294,8 @@ async def test_delivery_status_has_only_result(client, async_session_maker):
 
 
 async def test_agent_reply_has_only_result(client, async_session_maker):
-    """AC3: agent_reply -> only result, even when the visitor has a contact."""
+    """CRM-TASK-124 (agent_reply answered as an unknown type): a signed agent_reply ->
+    only result, ignored, even when the visitor has a contact."""
     await _seed(async_session_maker, _person("c1"))
     async with async_session_maker() as session:
         session.add(
@@ -314,7 +315,8 @@ async def test_agent_reply_has_only_result(client, async_session_maker):
     body = _valid("console_reply", type="agent_reply", crm_message_id="m-agent")
     body["message"] = {"wa_message_id": "wamid.agent", "body": "A person here"}
     resp = await _post(client, body)
-    assert resp.json() == {"result": "stored"}
+    assert resp.status_code == 200
+    assert resp.json() == {"result": "ignored"}
 
 
 async def test_messages_purged_has_only_result(client, async_session_maker):
