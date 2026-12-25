@@ -3554,7 +3554,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、6 条，删掉交还 AI 的接口，发送服务不再有人用、整个删除。
       负责人通知的后台任务、收事件写接管状态都不动；认领留给 CRM-TASK-120。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-118
       - CRM-TASK-109
