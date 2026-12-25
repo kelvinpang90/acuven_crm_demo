@@ -3,6 +3,7 @@
 CRM-TASK-117 removed the WhatsApp text send and retry endpoints, and with them the
 send and retry cases here, including those CRM-TASK-115 brought over from
 tests/test_template_api.py. CRM-TASK-119 removed the handback endpoint and its cases.
+CRM-TASK-120 removed the contact reply window and its case.
 """
 
 from datetime import datetime
@@ -167,54 +168,3 @@ async def test_message_endpoints_include_sender_and_missing_name(client, async_s
     marked = await _request(client, ADMIN, "patch", "/api/messages/agent/read")
     assert marked.json()["data"]["sent_by"] == "rep"
     assert marked.json()["data"]["sent_by_name"] == "Rep"
-
-
-async def test_contact_list_and_detail_reply_windows(client, async_session_maker):
-    """Guards contact field acceptance criterion: only inbound WhatsApp messages produce UTC reply windows, otherwise null."""
-    await _seed(async_session_maker)
-    async with async_session_maker() as session:
-        session.add(Contact(id="quiet", name="Quiet", assigned_to="rep"))
-        session.add_all(
-            [
-                Message(
-                    id="inbound",
-                    contact_id="contact",
-                    channel="whatsapp",
-                    direction="inbound",
-                    sender_id="visitor",
-                    recipient_id="crm",
-                    body="hello",
-                    assigned_to="rep",
-                    created_at=datetime(2026, 1, 1, 12),
-                ),
-                Message(
-                    id="email",
-                    contact_id="quiet",
-                    channel="email",
-                    direction="inbound",
-                    sender_id="visitor",
-                    recipient_id="crm",
-                    body="email",
-                    assigned_to="rep",
-                    created_at=datetime(2026, 1, 1, 12),
-                ),
-                Message(
-                    id="outbound",
-                    contact_id="quiet",
-                    channel="whatsapp",
-                    direction="outbound",
-                    sender_id="crm",
-                    recipient_id="visitor",
-                    body="outbound",
-                    assigned_to="rep",
-                    created_at=datetime(2026, 1, 1, 12),
-                ),
-            ]
-        )
-        await session.commit()
-    listing = await _request(client, ADMIN, "get", "/api/contacts")
-    contacts = {item["id"]: item for item in listing.json()["data"]["data"]}
-    assert contacts["contact"]["wa_reply_window_until"] == "2026-01-02T12:00:00Z"
-    assert contacts["quiet"]["wa_reply_window_until"] is None
-    detail = await _request(client, ADMIN, "get", "/api/contacts/contact")
-    assert detail.json()["data"]["wa_reply_window_until"] == "2026-01-02T12:00:00Z"

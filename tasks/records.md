@@ -6,6 +6,31 @@
 
 ---
 
+## CRM-TASK-120 删掉认领的接口与服务，联系人和会话不再返回认领与回复窗口
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 7 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `routers/contacts.py` 删 `POST` 与 `DELETE /api/contacts/{contact_id}/claim`、只给它们用的 `_claim_refused`，以及 `ClaimRequest`、`claim_service` 的导入；`_not_assigned` 还给 workbench-link 用，留着。
+- [x] `services/claim_service.py` 整个删除；删前用搜索确认 `backend/app` 下只有 `routers/contacts.py` 与 `contact_service.py` 引用它。
+- [x] `schemas/contact.py` 删 `ClaimRequest` 与不再用的 `StrictBool` 导入；`ContactResponse` 删 `wa_reply_window_until`、`reply_claimed_by`、`reply_claimed_by_name`、`reply_claimed_until`。
+- [x] `contact_service.py` 删 `_reply_windows_for`、`CLAIMED_MESSAGE`、`_user_names`、`empty_claim`、`_claim_fields`、`claims_for`、`claims_for_contact_ids`、`claim_to_dict`、`claim_conflict_fields`，以及 `timedelta`、`claim_service` 的导入；列表与详情不再拼回复窗口和认领三个字段，`_contact_to_dict` 不再带 `wa_reply_window_until`，所以新建、编辑、归档返回的联系人也没有这个键。
+- [x] `contact_service.update_contact` 换负责人时不再清认领两列；设定负责人（带通知）与同步消息 `assigned_to` 不变。
+- [x] `routers/messages.py` 会话列表不再拼认领三个字段，删掉不再用的 `contact_service` 导入；其余键不变。
+- [x] `tests/test_claim_service.py`、`tests/test_contact_claim_api.py`、`tests/test_chatbot_send_claim.py` 整个删除；`tests/test_chatbot_reply_api.py` 删 `test_contact_list_and_detail_reply_windows`。
+- [x] `tests/test_whatsapp_write_routes_removed.py` 新增 `test_claim_and_release_routes_are_404`（守 AC1：负责人对自己的联系人认领与释放都得到 404）与 `test_contacts_and_conversations_omit_reply_window_and_claim`（守 AC2：联系人列表、详情与会话列表的每一项都没有这四个键）。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-119 删掉交还 AI 的接口与整个发送服务
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、6 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

@@ -8,6 +8,10 @@ example 13).
 CRM-TASK-119 AC6 = routers/contacts.py no longer has
 POST /api/contacts/{contact_id}/whatsapp/handback; a request for a contact under an
 active takeover is 404 and leaves the three takeover columns unchanged.
+CRM-TASK-120 AC1 = routers/contacts.py no longer has POST or DELETE
+/api/contacts/{contact_id}/claim.
+CRM-TASK-120 AC2 = the contact list and detail and the conversation list no longer
+return wa_reply_window_until or the three reply_claimed fields.
 """
 
 from datetime import datetime, timedelta
@@ -26,6 +30,13 @@ SEND_TEMPLATE = "/api/messages/whatsapp/send-template"
 SEND = "/api/messages/whatsapp/send"
 RETRY = "/api/messages/unconfirmed/whatsapp/retry"
 HANDBACK = "/api/contacts/c-mine/whatsapp/handback"
+CLAIM = "/api/contacts/c-mine/claim"
+REMOVED_KEYS = {
+    "wa_reply_window_until",
+    "reply_claimed_by",
+    "reply_claimed_by_name",
+    "reply_claimed_until",
+}
 
 
 class _RecordingClient:
@@ -205,3 +216,40 @@ async def test_handback_route_is_404_and_keeps_takeover(client, async_session_ma
     assert await _handover(async_session_maker) == before
     assert before[0] is True
     assert outbound.made == []
+
+
+@pytest.mark.parametrize(
+    "method,kwargs",
+    [("post", {"json": {"takeover": False}}), ("delete", {})],
+    ids=["claim", "release"],
+)
+async def test_claim_and_release_routes_are_404(client, async_session_maker, method, kwargs):
+    """Guards CRM-TASK-120 AC1 (POST and DELETE /api/contacts/{contact_id}/claim are
+    removed: the owner of a live contact gets 404 for both)."""
+    await _seed(async_session_maker)
+
+    with logged_in_as(REP):
+        response = await getattr(client, method)(CLAIM, **kwargs)
+
+    assert response.status_code == 404
+
+
+async def test_contacts_and_conversations_omit_reply_window_and_claim(client, async_session_maker):
+    """Guards CRM-TASK-120 AC2 (the contact list, the contact detail and every item of
+    the conversation list carry none of wa_reply_window_until, reply_claimed_by,
+    reply_claimed_by_name and reply_claimed_until, here for a contact whose customer
+    wrote on WhatsApp a minute ago)."""
+    await _seed(async_session_maker)
+
+    with logged_in_as(ADMIN):
+        listing = await client.get("/api/contacts")
+        detail = await client.get("/api/contacts/c-mine")
+        conversations = await client.get("/api/messages/conversations")
+
+    contacts = listing.json()["data"]["data"]
+    items = conversations.json()["data"]["data"]
+    assert {c["id"] for c in contacts} == {"c-mine", "c-theirs", "c-orphan"}
+    assert detail.json()["data"]["id"] == "c-mine"
+    assert [item["contact_id"] for item in items] == ["c-mine"]
+    for item in [*contacts, detail.json()["data"], *items]:
+        assert not REMOVED_KEYS & item.keys()
