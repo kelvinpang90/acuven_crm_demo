@@ -6,6 +6,31 @@
 
 ---
 
+## CRM-TASK-119 删掉交还 AI 的接口与整个发送服务
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、6 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `routers/contacts.py` 删 `POST /api/contacts/{contact_id}/whatsapp/handback` 与 `chatbot_send_service` 的导入，认领那里提到交还的注释改掉；`contact_service.py` 删 `handover_to_dict`，联系人与会话返回接管三个字段用的 `_handover_in_effect`、`_isoformat` 不变。
+- [x] `services/chatbot_send_service.py` 整个删除；删前用搜索确认 `backend/app` 下只有 `routers/contacts.py` 引用它。
+- [x] `chatbot_event_service.py` 删 `write_response_handover` 和只给它用的 `or_` 导入；`update_handover` 不变。
+- [x] `config.py` 的 `chatbot_send_url`、`chatbot_send_secret` 保留，注释改为只用来通知 Chatbot 负责人变了（拼 `/internal/crm/owner`）；`utils/chatbot_signature.py`、`tasks/owner_notifier.py` 不改。
+- [x] `tests/test_chatbot_reply_rules.py` 删 `_handback` 与全部 `test_handback_*` 用例及只给它们用的夹具和导入，四条 agent_reply 用例不变；`tests/test_chatbot_reply_api.py` 删三条交还用例与 `chatbot_send_service` 导入、不再用的 `OTHER`。
+- [x] `tests/test_owner_notifier.py` 删 `test_send_service_uses_the_shared_signature` 与 `chatbot_send_service` 导入；用同一密钥验出签名的断言保留。
+- [x] `tests/test_inbox_events.py` 的 `test_bulk_contact_handover_update_publishes` 改为直接执行原来 `write_response_handover` 那条写接管三列的批量 update，原来断言返回 `STORED` 改为断言影响一行，提交前不推送、提交后推送一次不变。
+- [x] `tests/test_whatsapp_write_routes_removed.py` 新增 `test_handback_route_is_404_and_keeps_takeover`：负责人对正在接管中的联系人请求交还得到 404，接管三列不变，也没有经 httpx 发出请求。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-118 发送服务删掉发送与重试的函数，只留交还 AI 用到的
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

@@ -760,11 +760,3 @@ async def claim_conflict_fields(
         "claimed_by_name": names.get(claimed_by),
         "claimed_until": claimed_until,
     }
-
-
-def handover_to_dict(contact: Contact) -> dict:
-    return {
-        "wa_handover_active": _handover_in_effect(contact),
-        "wa_handover_expires_at": _isoformat(contact.wa_handover_expires_at),
-        "wa_handover_updated_at": _isoformat(contact.wa_handover_updated_at),
-    }

@@ -8,12 +8,12 @@ directly here: an endless HTTP stream would hang the ASGI test client.
 from datetime import datetime
 
 import pytest
-from sqlalchemy import update
+from sqlalchemy import or_, update
 
 from app.models.contact import Contact
 from app.models.message import Message
 from app.models.user import User
-from app.services import chatbot_event_service, inbox_events
+from app.services import inbox_events
 from tests._people import REP, logged_in_as
 
 URL = "/api/messages/stream"
@@ -173,19 +173,31 @@ async def test_new_contact_does_not_publish(async_session_maker, published):
     assert published == []
 
 
-# Criterion: a bulk update(Contact) setting the handover columns, written the same
-# way as the chatbot's synchronous response, publishes once.
+# Criterion: a bulk update(Contact) setting the handover columns publishes once,
+# after commit only. CRM-TASK-119 AC5: write_response_handover is gone, so the test
+# runs the same three-column bulk update statement it used to issue.
 async def test_bulk_contact_handover_update_publishes(async_session_maker, published):
     async with async_session_maker() as session:
         contact = await _saved_contact(session)
-        result = await chatbot_event_service.write_response_handover(
-            session,
-            contact_id=contact.id,
-            occurred_at=datetime(2026, 1, 1),
-            active=True,
-            expires_at=datetime(2026, 1, 2),
+        occurred_at = datetime(2026, 1, 1)
+        result = await session.execute(
+            update(Contact)
+            .where(
+                Contact.id == contact.id,
+                or_(
+                    Contact.wa_handover_updated_at.is_(None),
+                    Contact.wa_handover_updated_at < occurred_at,
+                ),
+            )
+            .values(
+                wa_handover_active=True,
+                wa_handover_expires_at=datetime(2026, 1, 2),
+                wa_handover_updated_at=occurred_at,
+            )
+            .execution_options(synchronize_session="fetch")
         )
-        assert result == chatbot_event_service.STORED
+        assert result.rowcount == 1
+        await session.flush()
         assert published == []
         await session.commit()
     assert len(published) == 1

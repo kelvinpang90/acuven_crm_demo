@@ -24,7 +24,6 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.models.chatbot_owner_outbox import ChatbotOwnerOutbox
-from app.services import chatbot_send_service
 from app.tasks import owner_notifier
 from app.utils import chatbot_signature
 
@@ -319,9 +318,3 @@ def test_signature_helpers_sign_timestamp_dot_body(monkeypatch):
         "X-Acuven-Timestamp": "1700000000",
         "X-Acuven-Signature": "sha256=" + expected.hexdigest(),
     }
-
-
-def test_send_service_uses_the_shared_signature():
-    """Guards AC1: chatbot_send_service references the shared helper and keeps no copy."""
-    assert chatbot_send_service.signed_headers is chatbot_signature.signed_headers
-    assert not hasattr(chatbot_send_service, "_request_signature")
