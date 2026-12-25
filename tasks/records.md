@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-118 发送服务删掉发送与重试的函数，只留交还 AI 用到的
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `services/chatbot_send_service.py` 删 `send_agent_reply`、`retry_agent_reply`、`_deliver_stored`、`SendReplyResult`，以及只给它们用的 `_last_inbound`、`_message`、`_claimed_by_other`、`_take_claim`、`_apply_sent_response`、`_explicit_failure`、`_sent`，常量 `CHATBOT_PARTY`、`REPLY_WINDOW`、`NO_PHONE`、`WINDOW_CLOSED`、`SENT`、`SEND_FAILED`、`UNCONFIRMED`、`NOT_RETRYABLE`、`IN_PROGRESS`、`RETRY_EXPIRED`、`CLAIMED`，和 `timedelta`、`update`、`Message`、`User`、`claim_service` 的导入；删前用搜索确认 backend 下只有这三个测试文件引用被删的函数。
+- [x] 留下 `handback_to_ai`、`HandbackResult`、`_live_contact`、`_post_chatbot`、`_handover`，常量 `NOT_FOUND`、`NOT_CONFIGURED`、`NO_IDENTITY`、`CHATBOT_FAILED`、`HANDOFF_FAILED`、`ENDED`、`NOT_ACTIVE`；交还的代码不变，只改了模块说明和交还里提到重试的那句注释。`routers/contacts.py` 用到的常量都还在。
+- [x] `tests/test_chatbot_send_service.py` 整个删除。
+- [x] `tests/test_chatbot_send_claim.py` 只留 `test_reassignment_clears_the_claim_only_when_the_owner_changes` 与它用到的 `NOW`、`PHONE`、`S1`、`S2`、`_contact`、`_seed`、`_stored_claim`、`_user`、`_ADMIN`；发送与重试遇到认领的用例、其余夹具和无用导入都删了，模块说明改为只讲换负责人清认领。
+- [x] `tests/test_chatbot_reply_rules.py` 删 `_retry` 与六条 `test_retry_*` 用例，以及只给它们用的 `_inbound` 和导入；agent_reply 与交还的用例不变。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-117 删掉 WhatsApp 文字发送与重试的接口和接口测试
 
 设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。

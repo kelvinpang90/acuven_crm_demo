@@ -1,4 +1,4 @@
-"""CRM-TASK-014 rules for retry callbacks and returning a visitor to AI."""
+"""CRM-TASK-014 rules for agent_reply callbacks and returning a visitor to AI."""
 
 import json
 import logging
@@ -17,19 +17,11 @@ from app.services import chatbot_event_service, chatbot_send_service
 from app.services.chatbot_send_service import (
     ENDED,
     HANDOFF_FAILED,
-    IN_PROGRESS,
     NO_IDENTITY,
     NOT_ACTIVE,
     NOT_CONFIGURED,
     NOT_FOUND,
-    NOT_RETRYABLE,
-    RETRY_EXPIRED,
-    SEND_FAILED,
-    SENT,
-    UNCONFIRMED,
-    WINDOW_CLOSED,
     handback_to_ai,
-    retry_agent_reply,
 )
 
 T0 = datetime(2026, 10, 14, 8, 0)
@@ -58,20 +50,6 @@ def _agent_message(**kwargs):
     }
     values.update(kwargs)
     return Message(**values)
-
-
-def _inbound():
-    return Message(
-        id="inbound",
-        contact_id="c1",
-        channel="whatsapp",
-        direction="inbound",
-        sender_id=PHONE,
-        recipient_id="ai_chatbot_demo",
-        body="hello",
-        is_read=True,
-        created_at=T0,
-    )
 
 
 async def _seed(maker, *rows):
@@ -112,151 +90,6 @@ def _stub_http(monkeypatch, post):
         ),
     )
     return post
-
-
-async def _retry(maker, **kwargs):
-    async with maker() as session:
-        return await retry_agent_reply(
-            session, message_id="m1", now=kwargs.pop("now", T0 + timedelta(minutes=1))
-        )
-
-
-@pytest.mark.parametrize(
-    ("message", "now", "category"),
-    [
-        (_agent_message(author_kind="console"), T0 + timedelta(minutes=1), NOT_RETRYABLE),
-        (_agent_message(external_id="wamid.done"), T0 + timedelta(minutes=1), SENT),
-        (_agent_message(), T0 + timedelta(seconds=44), IN_PROGRESS),
-        (_agent_message(), T0 + timedelta(hours=24), RETRY_EXPIRED),
-    ],
-)
-async def test_retry_preconditions_do_not_call_chatbot(
-    async_session_maker, monkeypatch, message, now, category
-):
-    """Guards retry acceptance rules (1)--(3): local state wins before a call."""
-    await _seed(
-        async_session_maker,
-        _contact(deleted_at=T0) if category in (IN_PROGRESS, RETRY_EXPIRED) else _contact(),
-        message,
-    )
-    _configured(monkeypatch)
-    post = _stub_http(monkeypatch, AsyncMock())
-    result = await _retry(async_session_maker, now=now)
-    assert result.category == category
-    post.assert_not_awaited()
-
-
-@pytest.mark.parametrize("contact", [None, _contact(deleted_at=T0)])
-async def test_retry_missing_or_deleted_contact_does_not_call(
-    async_session_maker, monkeypatch, contact
-):
-    """Guards retry acceptance rule (4): deleted contacts cannot be retried."""
-    await _seed(async_session_maker, *([contact] if contact else []), _agent_message())
-    _configured(monkeypatch)
-    post = _stub_http(monkeypatch, AsyncMock())
-    assert (await _retry(async_session_maker)).category == NOT_FOUND
-    post.assert_not_awaited()
-
-
-@pytest.mark.parametrize(
-    "configured, inbound_at, expected",
-    [
-        (True, T0 - timedelta(days=2), WINDOW_CLOSED),
-        (False, T0, NOT_CONFIGURED),
-    ],
-)
-async def test_retry_window_and_configuration_do_not_call(
-    async_session_maker, monkeypatch, configured, inbound_at, expected
-):
-    """Guards retry acceptance rule (5): window and settings are checked locally."""
-    await _seed(async_session_maker, _contact(), _agent_message(), _inbound())
-    async with async_session_maker() as session:
-        inbound = (
-            await session.execute(select(Message).where(Message.id == "inbound"))
-        ).scalar_one()
-        inbound.created_at = inbound_at
-        await session.commit()
-    if configured:
-        _configured(monkeypatch)
-    else:
-        _unconfigured(monkeypatch)
-    post = _stub_http(monkeypatch, AsyncMock())
-    assert (await _retry(async_session_maker)).category == expected
-    post.assert_not_awaited()
-
-
-async def test_retry_reuses_durable_request_details_and_confirms(async_session_maker, monkeypatch):
-    """Guards retry acceptance rules (6)--(7); design section 11 example 4 (duplicate confirms).
-
-    The original recipient and idempotency key survive later contact changes.
-    """
-    await _seed(
-        async_session_maker,
-        _contact(phone="60111111111", whatsapp_bsuid="new.bsuid"),
-        _agent_message(),
-        _inbound(),
-    )
-    _configured(monkeypatch)
-
-    async def post(url, *, content, headers):
-        body = json.loads(content)
-        assert url.endswith("/internal/crm/send")
-        assert body == {
-            "request_id": "m1",
-            "visitor": {"phone": PHONE, "bsuid": "new.bsuid"},
-            "text": "original reply",
-            "agent": {"id": "deleted-user", "name": "deleted-user"},
-        }
-        return _response(200, {"result": "duplicate", "wa_message_id": "wamid.1"})
-
-    _stub_http(monkeypatch, AsyncMock(side_effect=post))
-    result = await _retry(async_session_maker)
-    assert result.category == SENT
-    assert result.message.external_id == "wamid.1"
-    assert result.message.delivery_status == "sent"
-
-
-async def test_retry_sends_null_bsuid_when_contact_has_none(async_session_maker, monkeypatch):
-    """Guards retry acceptance rule (6): an absent current BSUID is sent as null."""
-    await _seed(async_session_maker, _contact(), _agent_message(), _inbound())
-    _configured(monkeypatch)
-
-    async def post(url, *, content, headers):
-        assert json.loads(content)["visitor"] == {"phone": PHONE, "bsuid": None}
-        return _response(200, {"result": "duplicate", "wa_message_id": "wamid.1"})
-
-    _stub_http(monkeypatch, AsyncMock(side_effect=post))
-    assert (await _retry(async_session_maker)).category == SENT
-
-
-@pytest.mark.parametrize(
-    ("outcome", "category"),
-    [
-        (_response(502, {"result": "rejected", "error_code": 131026}), SEND_FAILED),
-        (_response(401), SEND_FAILED),
-        (httpx.ReadTimeout("late"), UNCONFIRMED),
-        (httpx.ConnectError("offline"), SEND_FAILED),
-        (_response(200, {"result": "mystery"}), UNCONFIRMED),
-    ],
-)
-async def test_retry_failures_keep_the_original_message(
-    async_session_maker, monkeypatch, outcome, category
-):
-    """Guards retry acceptance rule (8); design section 11 example 4 (rejected or 401 retry).
-
-    Every unsuccessful retry keeps the message unchanged and reports the same
-    category CRM-TASK-013 would: explicit failures as send_failed, the rest as
-    unconfirmed.
-    """
-    await _seed(async_session_maker, _contact(), _agent_message(), _inbound())
-    _configured(monkeypatch)
-    _stub_http(monkeypatch, AsyncMock(side_effect=[outcome]))
-    result = await _retry(async_session_maker)
-    assert result.category == category
-    assert result.message.id == "m1"
-    async with async_session_maker() as session:
-        message = (await session.execute(select(Message).where(Message.id == "m1"))).scalar_one()
-    assert message.external_id is None and message.delivery_status is None
 
 
 @pytest.mark.parametrize(
