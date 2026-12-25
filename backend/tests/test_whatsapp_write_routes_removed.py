@@ -1,10 +1,13 @@
-"""CRM-TASK-115: the WhatsApp template list and send-template endpoints are gone.
+"""CRM-TASK-115 and CRM-TASK-117: the WhatsApp write endpoints are gone.
 
-AC1 = routers/messages.py no longer has GET /api/messages/whatsapp/templates or
-POST /api/messages/whatsapp/send-template.
+CRM-TASK-115 AC1 = routers/messages.py no longer has GET /api/messages/whatsapp/templates
+or POST /api/messages/whatsapp/send-template.
+CRM-TASK-117 AC1 = routers/messages.py no longer has POST /api/messages/whatsapp/send or
+POST /api/messages/{message_id}/whatsapp/retry (docs/chatbot-workbench.md section 12,
+example 13).
 """
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import httpx
 import pytest
@@ -16,6 +19,8 @@ from tests._people import ADMIN, logged_in_as, seed_people
 
 TEMPLATES = "/api/messages/whatsapp/templates"
 SEND_TEMPLATE = "/api/messages/whatsapp/send-template"
+SEND = "/api/messages/whatsapp/send"
+RETRY = "/api/messages/unconfirmed/whatsapp/retry"
 
 
 class _RecordingClient:
@@ -40,23 +45,42 @@ class _RecordingClient:
 
 
 async def _seed(maker):
-    """A live contact of the rep that wrote on WhatsApp a minute ago, so a template
-    send would have passed every check had the endpoint still existed."""
+    """A live contact of the rep with a phone that wrote on WhatsApp a minute ago, and
+    an agent reply to it from 30 minutes ago that was never confirmed, so a send, a
+    template send or a retry would have passed every check had the endpoint still
+    existed."""
     await seed_people(maker)
+    now = datetime.utcnow()
     async with maker() as session:
-        session.add(
-            Message(
-                id="inbound",
-                contact_id="c-mine",
-                channel="whatsapp",
-                direction="inbound",
-                sender_id="60111111111",
-                recipient_id="ai_chatbot_demo",
-                body="hello",
-                is_read=False,
-                assigned_to="u-rep",
-                created_at=datetime.utcnow(),
-            )
+        session.add_all(
+            [
+                Message(
+                    id="inbound",
+                    contact_id="c-mine",
+                    channel="whatsapp",
+                    direction="inbound",
+                    sender_id="60111111111",
+                    recipient_id="ai_chatbot_demo",
+                    body="hello",
+                    is_read=False,
+                    assigned_to="u-rep",
+                    created_at=now - timedelta(minutes=1),
+                ),
+                Message(
+                    id="unconfirmed",
+                    contact_id="c-mine",
+                    channel="whatsapp",
+                    direction="outbound",
+                    sender_id="ai_chatbot_demo",
+                    recipient_id="60111111111",
+                    body="reply",
+                    is_read=True,
+                    assigned_to="u-rep",
+                    sent_by="u-rep",
+                    author_kind="agent",
+                    created_at=now - timedelta(minutes=30),
+                ),
+            ]
         )
         await session.commit()
 
@@ -64,6 +88,15 @@ async def _seed(maker):
 async def _message_count(maker) -> int:
     async with maker() as session:
         return (await session.execute(select(func.count()).select_from(Message))).scalar_one()
+
+
+async def _messages(maker) -> list[tuple]:
+    async with maker() as session:
+        rows = (await session.execute(select(Message).order_by(Message.id))).scalars().all()
+        return [
+            (m.id, m.body, m.external_id, m.delivery_status, m.delivery_error, m.created_at)
+            for m in rows
+        ]
 
 
 @pytest.fixture
@@ -107,4 +140,30 @@ async def test_template_routes_are_404_and_write_nothing(
 
     assert response.status_code == 404
     assert await _message_count(async_session_maker) == before
+    assert outbound.made == []
+
+
+@pytest.mark.parametrize(
+    "path,kwargs",
+    [
+        (SEND, {"json": {"contact_id": "c-mine", "message": "hi"}}),
+        (RETRY, {}),
+    ],
+    ids=["send", "retry"],
+)
+async def test_send_and_retry_routes_are_404_and_write_nothing(
+    client, async_session_maker, outbound, path, kwargs
+):
+    """Guards CRM-TASK-117 AC1 (the text send and retry routes are removed: a send to a
+    contact with a phone that wrote within 24 hours, and a retry of an unconfirmed agent
+    reply, are both 404; no message is added or changed and no request goes out through
+    httpx)."""
+    await _seed(async_session_maker)
+    before = await _messages(async_session_maker)
+
+    with logged_in_as(ADMIN):
+        response = await client.post(path, **kwargs)
+
+    assert response.status_code == 404
+    assert await _messages(async_session_maker) == before
     assert outbound.made == []

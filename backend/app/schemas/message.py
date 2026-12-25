@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Optional
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel
 
 
 class MessageResponse(BaseModel):
@@ -29,18 +29,6 @@ class MessageResponse(BaseModel):
     template_name: Optional[str] = None
 
     model_config = {"from_attributes": True}
-
-
-class WhatsAppSendRequest(BaseModel):
-    contact_id: str
-    message: str
-
-    @field_validator("message")
-    @classmethod
-    def message_length(cls, value: str) -> str:
-        if not 1 <= len(value.strip()) <= 4096:
-            raise ValueError("message must contain 1 to 4096 non-whitespace characters")
-        return value
 
 
 class EmailSendRequest(BaseModel):
