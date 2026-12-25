@@ -3496,7 +3496,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、5 条，删掉 CRM 经 Chatbot 发 WhatsApp 回复与重试的两个接口。
       发送服务里的业务函数与它们的测试留给 CRM-TASK-118；交还、认领、邮件发送不动。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-116
     acceptance_criteria:
