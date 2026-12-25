@@ -3402,7 +3402,7 @@ tasks:
     purpose: >-
       按 docs/chatbot-workbench.md 第 6.1 节前端部分、第 6.2 节与第十八节第 3 条，WhatsApp 会话去掉回复框、模板弹窗、认领、交还、重试与发送中计时，原位置换成一行提示加去回复按钮；邮件会话照旧能回复。
       只改前端，后端接口留给后面的任务删。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-113
     acceptance_criteria:
