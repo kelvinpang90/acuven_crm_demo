@@ -1,10 +1,17 @@
-"""CRM-TASK-015 API mappings for chatbot replies, retries and handback."""
+"""CRM-TASK-015 API mappings for chatbot replies, retries and handback.
 
-from datetime import datetime
+The template retry tests and the text send's template_name came from
+tests/test_template_api.py (CRM-TASK-098 AC4) when CRM-TASK-115 removed the template
+endpoints; the retry endpoint still retries template messages.
+"""
+
+from datetime import datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import ANY, AsyncMock
 
 import pytest
 
+from app.config import settings
 from app.dependencies import get_current_user
 from app.main import app
 from app.models.contact import Contact
@@ -17,7 +24,10 @@ REP = User(id="rep", name="Rep", email="rep@example.com", password_hash="x", rol
 OTHER = User(id="other", name="Other", email="other@example.com", password_hash="x", role="sales")
 
 
-async def _seed(maker, *, deleted=False, phone="60123456789"):
+PHONE = "60123456789"
+
+
+async def _seed(maker, *rows, deleted=False, phone=PHONE):
     async with maker() as session:
         session.add_all(
             [
@@ -38,6 +48,7 @@ async def _seed(maker, *, deleted=False, phone="60123456789"):
                     assigned_to="rep",
                     deleted_at=datetime.utcnow() if deleted else None,
                 ),
+                *rows,
             ]
         )
         await session.commit()
@@ -334,6 +345,176 @@ async def test_retry_confirmed_and_unconfirmed_include_sender(
     assert response.json()["message"] == "UNCONFIRMED"
     assert response.json()["data"]["sent_by"] == "rep"
     assert response.json()["data"]["sent_by_name"] == "Rep"
+
+
+def _template_message(message_id="tmpl", **kwargs):
+    values = {
+        "id": message_id,
+        "contact_id": "contact",
+        "channel": "whatsapp",
+        "direction": "outbound",
+        "sender_id": "ai_chatbot_demo",
+        "recipient_id": PHONE,
+        "body": "Hi Mei, Acuven would like to follow up.",
+        "is_read": True,
+        "assigned_to": "rep",
+        "author_kind": "agent",
+        "sent_by": "rep",
+        "template_name": "crm_followup",
+        "template_language": "en",
+        "template_params": ["Mei", "Acuven"],
+    }
+    values.update(kwargs)
+    return Message(**values)
+
+
+def _text_message(message_id="text", **kwargs):
+    values = {
+        "id": message_id,
+        "contact_id": "contact",
+        "channel": "whatsapp",
+        "direction": "outbound",
+        "sender_id": "ai_chatbot_demo",
+        "recipient_id": PHONE,
+        "body": "plain reply",
+        "is_read": True,
+        "assigned_to": "rep",
+        "author_kind": "agent",
+        "sent_by": "rep",
+    }
+    values.update(kwargs)
+    return Message(**values)
+
+
+def _inbound(created_at):
+    return Message(
+        id="inbound",
+        contact_id="contact",
+        channel="whatsapp",
+        direction="inbound",
+        sender_id=PHONE,
+        recipient_id="ai_chatbot_demo",
+        body="hello",
+        is_read=True,
+        assigned_to="rep",
+        created_at=created_at,
+    )
+
+
+def _chatbot(monkeypatch, send_outcome):
+    """Configure chatbot and stub its signed calls; ``send_outcome`` is the
+    (status, payload) of every call. Returns the recorded (path, payload)."""
+    monkeypatch.setattr(settings, "chatbot_send_url", "http://chatbot.internal:8000")
+    monkeypatch.setattr(settings, "chatbot_send_secret", "secret")
+    calls = []
+
+    async def post(path, payload):
+        calls.append((path, payload))
+        status, response_payload = send_outcome
+        return SimpleNamespace(status_code=status), response_payload, False
+
+    monkeypatch.setattr(chatbot_send_service, "_post_chatbot", post)
+    return calls
+
+
+async def _seed_unconfirmed_template(maker):
+    """A template message sent 30 minutes ago, never confirmed; the reply window has
+    been closed for a day, which a template retry does not check."""
+    now = datetime.utcnow()
+    await _seed(
+        maker,
+        _inbound(now - timedelta(days=2)),
+        _template_message(created_at=now - timedelta(minutes=30)),
+    )
+
+
+async def test_template_retry_sent_is_200(client, async_session_maker, monkeypatch):
+    """Guards CRM-TASK-098 AC4 (the existing retry path retries a template message through
+    send-template with its stored name, language and params; sent is 200 with
+    template_name)."""
+    await _seed_unconfirmed_template(async_session_maker)
+    calls = _chatbot(monkeypatch, (200, {"result": "sent", "wa_message_id": "wamid.R1"}))
+
+    response = await _request(client, REP, "post", "/api/messages/tmpl/whatsapp/retry")
+
+    assert response.status_code == 200
+    assert response.json()["message"] == "OK"
+    data = response.json()["data"]
+    assert (data["id"], data["template_name"], data["external_id"]) == (
+        "tmpl",
+        "crm_followup",
+        "wamid.R1",
+    )
+    assert [path for path, _ in calls] == ["/internal/crm/send-template"]
+    assert calls[0][1]["request_id"] == "tmpl"
+    assert calls[0][1]["template"] == {
+        "name": "crm_followup",
+        "language": "en",
+        "params": ["Mei", "Acuven"],
+    }
+
+
+async def test_template_retry_unknown_is_202(client, async_session_maker, monkeypatch):
+    """Guards CRM-TASK-098 AC4 (a template retry with an unknown outcome is 202, ok
+    envelope, message UNCONFIRMED, and returns the kept message with template_name)."""
+    await _seed_unconfirmed_template(async_session_maker)
+    _chatbot(monkeypatch, (500, {}))
+
+    response = await _request(client, REP, "post", "/api/messages/tmpl/whatsapp/retry")
+
+    assert response.status_code == 202
+    assert response.json()["success"] is True
+    assert response.json()["message"] == "UNCONFIRMED"
+    assert response.json()["data"]["template_name"] == "crm_followup"
+
+
+async def test_template_retry_send_failed_is_502(client, async_session_maker, monkeypatch):
+    """Guards CRM-TASK-098 AC4 (a template retry uses the same mapping: explicitly not sent
+    is 502 SEND_FAILED with error_code and error_title)."""
+    await _seed_unconfirmed_template(async_session_maker)
+    _chatbot(monkeypatch, (502, {"result": "rejected", "error_code": 1, "error_title": "No"}))
+
+    response = await _request(client, REP, "post", "/api/messages/tmpl/whatsapp/retry")
+
+    assert response.status_code == 502
+    assert response.json()["error"]["code"] == "SEND_FAILED"
+    assert response.json()["error"]["fields"] == {"error_code": 1, "error_title": "No"}
+
+
+async def test_template_retry_keeps_the_retry_permission(client, async_session_maker, monkeypatch):
+    """Guards CRM-TASK-098 AC4 (the retry endpoint's permission is unchanged: a user without
+    access to the contact gets 403 NOT_ASSIGNED and chatbot is not called)."""
+    await _seed_unconfirmed_template(async_session_maker)
+    calls = _chatbot(monkeypatch, (200, {"result": "sent", "wa_message_id": "wamid.R1"}))
+    response = await _request(client, OTHER, "post", "/api/messages/tmpl/whatsapp/retry")
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "NOT_ASSIGNED"
+    assert calls == []
+
+
+async def test_text_send_returns_empty_template_name(client, async_session_maker, monkeypatch):
+    """Guards CRM-TASK-098 AC4 (the text send endpoint's message also carries template_name,
+    empty)."""
+    await _seed(async_session_maker)
+    monkeypatch.setattr(
+        chatbot_send_service,
+        "send_agent_reply",
+        AsyncMock(
+            return_value=chatbot_send_service.SendReplyResult(
+                chatbot_send_service.SENT, _text_message()
+            )
+        ),
+    )
+    response = await _request(
+        client,
+        REP,
+        "post",
+        "/api/messages/whatsapp/send",
+        json={"contact_id": "contact", "message": "hi"},
+    )
+    assert response.status_code == 200
+    assert "template_name" in response.json()["data"]
+    assert response.json()["data"]["template_name"] is None
 
 
 async def test_handback_hides_missing_deleted_and_unassigned_contacts(client, async_session_maker):

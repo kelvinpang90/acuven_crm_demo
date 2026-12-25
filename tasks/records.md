@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-115 删掉读模板与发模板的接口，重试模板消息的测试先搬走
+
+设计：docs/chatbot-workbench.md 第 6.1 节后端部分与第十八节第 2、4 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] `routers/messages.py` 删 `GET /api/messages/whatsapp/templates`、`POST /api/messages/whatsapp/send-template`、`_template_dict` 与对 `chatbot_template_service` 的引用；`_send_result` 删 NO_OPT_IN、TEMPLATE_PENDING、TEMPLATE_UNKNOWN、TEMPLATE_PARAMS 四个分支，其余分支与顺序不变。文字发送与重试（含重试模板消息）不动，消息返回的 `template_name` 照旧。
+- [x] `schemas/message.py` 删 `WhatsAppTemplateSendRequest`、`TEMPLATE_PARAM_FORBIDDEN` 以及只给它们用的 `re` 与 `Field` 导入；`chatbot_template_service.py`、`chatbot_send_service.py`、消息表的三列模板字段都没改。
+- [x] `tests/test_template_api.py` 整个删除。`test_messages_carry_template_name` 搬到 `tests/test_chatbot_fields_api.py`，改用 `tests._people` 的人和客户，断言不变；四条 `test_template_retry_*` 与 `test_text_send_returns_empty_template_name` 搬到 `tests/test_chatbot_reply_api.py`，连同 `_template_message`、`_text_message`、`_inbound`、`_chatbot`、`_seed_unconfirmed_template`，断言不变；`_chatbot` 只替换 `chatbot_send_service._post_chatbot`，不再引用 `chatbot_template_service`；该文件原有的 `_seed` 加了可选的 `*rows`，原有调用不受影响。
+- [x] 新增 `tests/test_whatsapp_write_routes_removed.py`：管理员登录后请求两个路径都得 404、消息数不变，并把 `httpx.AsyncClient` 换成记录用的假客户端，断言没有建客户端也没有发请求；测试不引用任何发送服务或模板服务。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-114 收件箱的 WhatsApp 会话改只读，回复框换成去工作台回复的提示
 
 设计：docs/chatbot-workbench.md 第 6.1 节前端部分、第 6.2 节与第十八节第 3 条，docs/design/inbox-readonly/README.md 与 `boards/*.html`；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
