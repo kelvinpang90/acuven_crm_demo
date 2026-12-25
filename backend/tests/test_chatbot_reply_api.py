@@ -1,8 +1,8 @@
-"""CRM-TASK-015 API mappings for chatbot handback and agent replies.
+"""CRM-TASK-015 API mappings for chatbot agent replies.
 
 CRM-TASK-117 removed the WhatsApp text send and retry endpoints, and with them the
 send and retry cases here, including those CRM-TASK-115 brought over from
-tests/test_template_api.py.
+tests/test_template_api.py. CRM-TASK-119 removed the handback endpoint and its cases.
 """
 
 from datetime import datetime
@@ -15,11 +15,10 @@ from app.main import app
 from app.models.contact import Contact
 from app.models.message import Message
 from app.models.user import User
-from app.services import chatbot_event_service, chatbot_send_service
+from app.services import chatbot_event_service
 
 ADMIN = User(id="admin", name="Admin", email="admin@example.com", password_hash="x", role="admin")
 REP = User(id="rep", name="Rep", email="rep@example.com", password_hash="x", role="sales")
-OTHER = User(id="other", name="Other", email="other@example.com", password_hash="x", role="sales")
 
 
 PHONE = "60123456789"
@@ -74,71 +73,6 @@ def _agent_message(message_id="agent", *, sent_by="rep"):
         sent_by=sent_by,
         author_kind="agent",
     )
-
-
-async def test_handback_hides_missing_deleted_and_unassigned_contacts(client, async_session_maker):
-    """Guards handback acceptance criterion: every inaccessible contact is NOT_ASSIGNED."""
-    await _seed(async_session_maker)
-    missing = await _request(client, REP, "post", "/api/contacts/missing/whatsapp/handback")
-    unassigned = await _request(client, OTHER, "post", "/api/contacts/contact/whatsapp/handback")
-    assert missing.json() == unassigned.json()
-    async with async_session_maker() as session:
-        contact = await session.get(Contact, "contact")
-        contact.deleted_at = datetime.utcnow()
-        await session.commit()
-    deleted = await _request(client, ADMIN, "post", "/api/contacts/contact/whatsapp/handback")
-    assert deleted.json() == missing.json()
-
-
-@pytest.mark.parametrize(
-    "category,status,code",
-    [
-        (chatbot_send_service.NO_IDENTITY, 400, "NO_IDENTITY"),
-        (chatbot_send_service.NOT_CONFIGURED, 503, "NOT_CONFIGURED"),
-        (chatbot_send_service.CHATBOT_FAILED, 502, "CHATBOT_FAILED"),
-    ],
-)
-async def test_handback_maps_chatbot_failures(
-    client, async_session_maker, monkeypatch, category, status, code
-):
-    """Guards handback acceptance criterion: every service failure has its specified API mapping."""
-    await _seed(async_session_maker)
-    monkeypatch.setattr(
-        chatbot_send_service,
-        "handback_to_ai",
-        AsyncMock(return_value=chatbot_send_service.HandbackResult(category)),
-    )
-    response = await _request(client, REP, "post", "/api/contacts/contact/whatsapp/handback")
-    assert response.status_code == status
-    assert response.json()["error"]["code"] == code
-
-
-async def test_handback_returns_takeover_fields(client, async_session_maker, monkeypatch):
-    """Guards handback acceptance criterion: successful output follows the three-field takeover contract."""
-    await _seed(async_session_maker)
-    contact = Contact(
-        id="returned",
-        name="Returned",
-        wa_handover_active=False,
-        wa_handover_expires_at=None,
-        wa_handover_updated_at=datetime(2026, 1, 1),
-    )
-    monkeypatch.setattr(
-        chatbot_send_service,
-        "handback_to_ai",
-        AsyncMock(
-            return_value=chatbot_send_service.HandbackResult(
-                chatbot_send_service.ENDED, contact=contact
-            )
-        ),
-    )
-    response = await _request(client, REP, "post", "/api/contacts/contact/whatsapp/handback")
-    assert response.status_code == 200
-    assert response.json()["data"] == {
-        "wa_handover_active": False,
-        "wa_handover_expires_at": None,
-        "wa_handover_updated_at": "2026-01-01T00:00:00Z",
-    }
 
 
 def _event_payload(event_type, **extra):

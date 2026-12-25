@@ -5,6 +5,9 @@ or POST /api/messages/whatsapp/send-template.
 CRM-TASK-117 AC1 = routers/messages.py no longer has POST /api/messages/whatsapp/send or
 POST /api/messages/{message_id}/whatsapp/retry (docs/chatbot-workbench.md section 12,
 example 13).
+CRM-TASK-119 AC6 = routers/contacts.py no longer has
+POST /api/contacts/{contact_id}/whatsapp/handback; a request for a contact under an
+active takeover is 404 and leaves the three takeover columns unchanged.
 """
 
 from datetime import datetime, timedelta
@@ -14,13 +17,15 @@ import pytest
 from sqlalchemy import func, select
 
 from app.config import settings
+from app.models.contact import Contact
 from app.models.message import Message
-from tests._people import ADMIN, logged_in_as, seed_people
+from tests._people import ADMIN, REP, logged_in_as, seed_people
 
 TEMPLATES = "/api/messages/whatsapp/templates"
 SEND_TEMPLATE = "/api/messages/whatsapp/send-template"
 SEND = "/api/messages/whatsapp/send"
 RETRY = "/api/messages/unconfirmed/whatsapp/retry"
+HANDBACK = "/api/contacts/c-mine/whatsapp/handback"
 
 
 class _RecordingClient:
@@ -166,4 +171,37 @@ async def test_send_and_retry_routes_are_404_and_write_nothing(
 
     assert response.status_code == 404
     assert await _messages(async_session_maker) == before
+    assert outbound.made == []
+
+
+async def _handover(maker) -> tuple:
+    async with maker() as session:
+        contact = await session.get(Contact, "c-mine")
+        return (
+            contact.wa_handover_active,
+            contact.wa_handover_expires_at,
+            contact.wa_handover_updated_at,
+        )
+
+
+async def test_handback_route_is_404_and_keeps_takeover(client, async_session_maker, outbound):
+    """Guards CRM-TASK-119 AC6 (the handback route is removed: the owner asking to hand a
+    contact under an active takeover back to AI gets 404, the three takeover columns are
+    unchanged and no request goes out through httpx)."""
+    await _seed(async_session_maker)
+    now = datetime.utcnow().replace(microsecond=0)
+    async with async_session_maker() as session:
+        contact = await session.get(Contact, "c-mine")
+        contact.wa_handover_active = True
+        contact.wa_handover_expires_at = now + timedelta(hours=1)
+        contact.wa_handover_updated_at = now - timedelta(minutes=5)
+        await session.commit()
+    before = await _handover(async_session_maker)
+
+    with logged_in_as(REP):
+        response = await client.post(HANDBACK)
+
+    assert response.status_code == 404
+    assert await _handover(async_session_maker) == before
+    assert before[0] is True
     assert outbound.made == []
