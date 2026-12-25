@@ -6,6 +6,25 @@
 
 ---
 
+## CRM-TASK-123 删除联系人表的认领两列
+
+设计：docs/chatbot-workbench.md 第七节第 2 步、第八节与第十八节第 9 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
+
+**做了什么**
+
+- [x] 新迁移 `alembic/versions/026_drop_contact_reply_claim.py`（revision 026，down_revision 025）：upgrade 删 `contacts.reply_claimed_until` 与 `contacts.reply_claimed_by`，不动其他列、索引与数据；downgrade 按迁移 019 加回两列（字符串 36 可空、DateTime 可空，没有外键与索引），迁移说明写明原来的值不还原。
+- [x] 新测试 `tests/test_migration_026.py`：`test_migration_revises_025`（守 AC1：迁移号与 down_revision）；`test_upgrade_drops_claim_columns_then_downgrade_adds_them_back_empty`（守 AC1 与 AC2：内存 SQLite 的最小 contacts 表上 upgrade 后两列消失、行与其他列的值和索引还在，downgrade 后两列可空且为空、没有外键与新索引）；`test_mysql_statements_touch_only_the_claim_columns`（守 AC1 与 AC2：MySQL 方言离线生成的语句只有这两列的删与加）。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+后端测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-122 联系人模型取消认领两列的映射，收件箱推送不再监听它们
 
 设计：docs/chatbot-workbench.md 第七节第 1 步与第十八节第 9 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
