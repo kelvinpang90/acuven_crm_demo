@@ -113,6 +113,7 @@
     "create": "+ Create project",
     "view": "View project →"
   },
+  "dealQuotations": "Quotations",
   "nav": {
     "dashboard": "Dashboard",
     "contacts": "Contacts",

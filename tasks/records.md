@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-155 漏斗卡片与客户详情加报价单入口
+
+设计：docs/quotation.md 第六节，视觉稿 docs/design/quotation/README.md 与画板 pipeline-desktop、contact-desktop、contact-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Pipeline/PipelineCard.tsx`：每张卡片底部加一行链接，在拖动区外面、已流失的原因一行下面；左边「报价单」链到 `/quotations?deal=<商机 id>`，`state` 带 `returnTo: '/pipeline'`；右边是原来的项目链接，去处与显示条件不变；没有项目链接时「报价单」占满整行。两个链接各占一半、互不重叠，手机上至少 44px 高（桌面 36px）。
+- [x] `frontend/src/pages/Contacts/ContactDetailPanel.tsx`：每一单商机底部同样一行，左边「报价单」（`returnTo` 是 `/contacts?contact=<客户 id>`），右边是原来的项目链接。
+- [x] `frontend/src/pages/Pipeline/DealEditModal.tsx`：金额栏与打开时的内容相同就不发送 `amount`；改过才发送，清空照旧当作 0；其他栏目不变。
+- [x] `frontend/src/locales/{zh,en}/common.json` 新增 `dealQuotations`（报价单 / Quotations），文案照 README 文案表；只用项目现有的 Tailwind 类名。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-154 报价填写页、定稿确认与复制
 
 设计：docs/quotation.md 第六节、4.1 与第十一节，视觉稿 docs/design/quotation/README.md 与画板 edit-*、issue-*；设计闸门 kelvinpang90/acuven_crm_demo#400。
