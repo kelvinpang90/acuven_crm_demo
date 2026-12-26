@@ -1,6 +1,7 @@
 import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import { formatMYR } from '@/utils/currency';
 import Badge from '@/components/common/Badge';
 import SourceBadge from '@/components/common/SourceBadge';
@@ -77,6 +78,17 @@ export default function PipelineCard({ deal, showLostReason, pending, onEdit }: 
           </p>
         )}
       </div>
+
+      {/* Project link, outside the drag area (docs/won-deal-to-project.md 5) */}
+      {(deal.project_id || deal.status === 'won') && (
+        <Link
+          to={deal.project_id ? `/projects?project=${deal.project_id}` : `/projects?from_deal=${deal.id}`}
+          state={{ returnTo: '/pipeline' }}
+          className="flex items-center gap-1.5 -mx-3 -mb-3 mt-2 px-3 min-h-[44px] md:min-h-[36px] border-t border-dark-border rounded-b-lg text-xs font-medium text-primary hover:bg-dark-hover transition-colors"
+        >
+          {deal.project_id ? t('dealProject.view') : t('dealProject.create')}
+        </Link>
+      )}
 
       {/* Edit button */}
       <button

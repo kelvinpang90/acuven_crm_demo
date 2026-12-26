@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-144 漏斗卡片与客户详情加建项目和查看项目
+
+设计：docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md；设计闸门 kelvinpang90/acuven_crm_demo#388。
+
+**做了什么**
+
+- [x] `services/pipeline.ts` 的 `PipelineStageDeal` 与 `types/index.ts` 的 `Deal` 多一个 `project_id: string | null`。
+- [x] `PipelineCard.tsx`：拖动区外面、卡片最下面加一行链接：有 `project_id` 的在哪一栏都显示「查看项目」，到 `/projects?project=<项目 id>`；没有的只在「已成交」显示「建项目」，到 `/projects?from_deal=<商机 id>`；都带 `state.returnTo = '/pipeline'`；其他商机不渲染这一行。「已流失」的原因一行仍在拖动区里，在它上面。拖到「已成交」后漏斗现有的乐观更新把卡片状态改成 `won`，链接随即出现，不弹表单。`PipelineColumn.tsx` 不需要改。
+- [x] `ContactDetailPanel.tsx`：商机列表每一条同样的规则，`returnTo` 为 `/contacts?contact=<客户 id>`；原来的一行内容与删除按钮包进一层，链接放在下面。
+- [x] 链接整行可点，上面一条分隔线，手机上 `min-h-[44px]`、`md` 以上 36px；只用现有 Tailwind 类名。
+- [x] 客户详情载入商机时记下请求的客户 id，回来时已换了客户就丢掉结果、不改载入状态；换客户时先清空列表。
+- [x] 文案中英两份照 README 文案表，放 `common` 命名空间的 `dealProject.create` 与 `dealProject.view`。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱，未启动前端与后端）。
+
+---
+
 ## CRM-TASK-143 项目页能用商机预填新建表单，详情显示来源
 
 设计：docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md；设计闸门 kelvinpang90/acuven_crm_demo#388。

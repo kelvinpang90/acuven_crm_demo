@@ -109,6 +109,10 @@
     "saveFailed": "Not saved. Please try again.",
     "noReason": "No reason given"
   },
+  "dealProject": {
+    "create": "+ Create project",
+    "view": "View project →"
+  },
   "nav": {
     "dashboard": "Dashboard",
     "contacts": "Contacts",

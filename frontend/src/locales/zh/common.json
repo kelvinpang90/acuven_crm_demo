@@ -109,6 +109,10 @@
     "saveFailed": "没有保存成功，请再试一次",
     "noReason": "未填写原因"
   },
+  "dealProject": {
+    "create": "＋ 建项目",
+    "view": "查看项目 →"
+  },
   "nav": {
     "dashboard": "仪表盘",
     "contacts": "客户管理",
