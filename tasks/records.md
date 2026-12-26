@@ -6,6 +6,32 @@
 
 ---
 
+## CRM-TASK-154 报价填写页、定稿确认与复制
+
+设计：docs/quotation.md 第六节、4.1 与第十一节，视觉稿 docs/design/quotation/README.md 与画板 edit-*、issue-*；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Quotations/QuotationDetail.tsx`：`/quotations/new?deal=` 由现有的 `/quotations/:id` 路由接住，调 `GET /quotations/prefill` 用预填内容打开表单（没有 deal 参数或 404/422 提示「找不到这一单，或你没有权限查看」回漏斗页，其他失败提示「暂时打不开，请再试一次」）；草稿的编号打开同一个表单，定稿的仍是只读页。第一次保存后以替换方式把网址换成 `/quotations/<id>`，`returnTo` 照样带着，表单不重载、不重新取数。只读页加「复制成新的一份」（桌面在标题右边，手机在底部固定栏），成功后打开新的草稿，失败提示「没有复制成功，请再试一次」；复制与下载进行中两个按钮都停用。
+- [x] 新文件 `frontend/src/pages/Quotations/QuotationForm.tsx`：照画板 edit-desktop、edit-phone 排客户、各行、合计（折扣与税率是输入框）、有效天数与条款；文字框按 3.1 与 4.1 用 `maxLength` 限制（姓名 100、公司 200、地址 300、说明 300、单位 20、条款 1000）。保存前按 4.1 检查，有错写在那一栏下面（`role="alert"`），不发请求；保存成功后表单改用接口返回的内容。看草稿 PDF 与定稿在没保存过或有改动时先保存，成功才继续。任何请求进行中，整张表单与所有按钮都停用并防重复点击。
+- [x] 保存失败提示「没有保存成功，请再试一次」，409 提示「这份报价已经被改过或定稿了……」与「重新载入」，都用 `role="alert"`，桌面在按钮上方，手机在底部固定栏的总计上方；填好的内容留着，只有点「重新载入」才用接口的内容替换（重新载入时已定稿就变成只读页）。
+- [x] 有没保存的改动时按「返回」用 `window.confirm` 确认，关闭或刷新由 `beforeunload` 让浏览器提示；「删除草稿」只在保存过后出现，先确认，成功回到这一单的列表（替换当前记录），失败提示「没有删除成功，请再试一次」。
+- [x] 新文件 `frontend/src/pages/Quotations/IssueDialog.tsx`：照 issue-desktop、issue-phone-en，写明编号会固定、内容不能再改，显示总计；勾选框「同时把商机金额改成 RM …」默认勾上，下面写未含税与现在的商机金额；商机已成交或已流失时不显示勾选框，请求里 `update_deal_amount` 为假。成功后页面变成只读，提示「已定稿，编号 …」；`deal_amount_updated` 为假时提示「已定稿。商机已经结束，金额没有改」。409 关掉确认框并显示 409 提示；`COMPANY_PROFILE_MISSING` 时框里改成没有公司资料的说明，管理员有「去填公司资料」（到 `/settings/company`），其他人只有「知道了」；其他失败在框里按钮上方提示「没有定稿成功，请再试一次」，可以再试。
+- [x] 新文件 `frontend/src/pages/Quotations/LineItems.tsx`：桌面是表格，手机每行一张卡片；只剩一行时删行按钮停用，满 50 行时「加一行」变灰并写「最多 50 行」；每行删除按钮有读屏文字，算不出来的金额显示「—」。
+- [x] 新文件 `frontend/src/pages/Quotations/calc.ts`：金额用 `BigInt` 按分计算，四步与逢五进一同 4.1（每行、小计、税额、总计）；有一项算不出来时对应的小计、SST、总计显示「—」。检查项：客户姓名与说明必填，数量大于 0 且不超过 999,999.99，单价 0 到 9,999,999.99，最多两位小数，税率 0 到 100，有效天数 1 到 365，小计不超过 9,999,999,999.99，折扣不大于小计；`-0` 算 0；折扣与税率空着当作 0。
+- [x] `frontend/src/pages/Quotations/index.tsx`：右上角（手机在标题下整行）显示「＋ 新建报价」，链到 `/quotations/new?deal=` 并带 `returnTo`；草稿可以点开；列表为空时补上第二行「点「新建报价」，客户资料会自动带出。」。
+- [x] `frontend/src/services/quotations.ts` 新增 `prefill`、`create`、`update`、`remove`、`issue`、`copy`、`quotationApiCode` 与 `saveBlob`；`frontend/src/types/index.ts` 新增 `QuotationPrefill`、`QuotationFieldsInput`、`IssuedQuotation`；`frontend/src/locales/{zh,en}/quotations.json` 照 README 文案表与画板补齐文案，不显示后端的英文信息。
+
+**偏离了什么**
+
+- 文字框的 `maxLength` 按 UTF-16 计数，基本多文种平面以外的字符（如表情符号）算两个字，比后端按字符计数的上限略严。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-153 报价列表与已定稿的只读页，可以下载 PDF
 
 设计：docs/quotation.md 第六节与第十一节第 15、17 条，视觉稿 docs/design/quotation/README.md 与画板 list-desktop、list-phone、list-empty、issued-desktop、issued-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。

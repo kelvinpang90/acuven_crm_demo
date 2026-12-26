@@ -1,55 +1,107 @@
 import { useEffect, useRef, useState } from 'react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
-import { quotationsApi, quotationApiStatus } from '@/services/quotations';
+import { quotationsApi, quotationApiStatus, saveBlob } from '@/services/quotations';
 import { formatAmount, formatMYRFull, formatRate, isZeroAmount } from '@/utils/currency';
-import type { Quotation } from '@/types';
+import type { Quotation, QuotationPrefill } from '@/types';
 import Skeleton from '@/components/common/Skeleton';
 import { QUOTATION_TOAST_ID, StatusBadge, dealSubtitle, readReturnTo } from './index';
+import QuotationForm from './QuotationForm';
 
-// /quotations/<id>: one quotation, read-only. An issued one can be downloaded;
-// a draft opened by its URL shows the same way with no buttons until the form
-// comes with the next task. "Copy to new" comes with it too.
+type View = { kind: 'new'; prefill: QuotationPrefill } | { kind: 'quotation'; quotation: Quotation };
+
+// /quotations/new?deal=<deal id> and /quotations/<id>. A new one and a draft
+// open the form; an issued one is read-only, with "Download PDF" and "Copy to
+// new" (docs/quotation.md section 6).
 export default function QuotationDetailPage() {
   const { t } = useTranslation('quotations');
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const { id: idParam } = useParams();
+  const dealParam = searchParams.get('deal');
   const returnTo = readReturnTo(location.state);
 
-  const [quotation, setQuotation] = useState<Quotation | null>(null);
-  const [downloading, setDownloading] = useState(false);
-  const downloadingRef = useRef(false);
+  const [view, setView] = useState<View | null>(null);
+  // The quotation on screen; when the URL moves to it (first save, copy) it is
+  // not fetched again and the form is not reset.
+  const shownIdRef = useRef<number | null>(null);
+  const [pending, setPending] = useState<'copy' | 'download' | null>(null);
+  const pendingRef = useRef(false);
 
   // A new id drops the old result, and an answer for an old id is ignored.
   // When it cannot be opened: a notice, then back without leaving this entry
   // (docs/quotation.md section 11 item 17).
   useEffect(() => {
-    setQuotation(null);
-    const leave = (message: string) => {
+    if (idParam && /^\d+$/.test(idParam) && shownIdRef.current === Number(idParam)) return;
+    shownIdRef.current = null;
+    setView(null);
+    const leave = (message: string, to: string) => {
       toast.error(message, { id: QUOTATION_TOAST_ID });
-      navigate(returnTo ?? '/pipeline', { replace: true });
+      navigate(to, { replace: true });
     };
+    let stale = false;
+
+    if (idParam === 'new') {
+      if (!dealParam) {
+        leave(t('errors.deal_not_found'), '/pipeline');
+        return;
+      }
+      quotationsApi
+        .prefill(dealParam)
+        .then((prefill) => {
+          if (!stale) setView({ kind: 'new', prefill });
+        })
+        .catch((err) => {
+          if (stale) return;
+          const status = quotationApiStatus(err);
+          if (status === 404 || status === 422) leave(t('errors.deal_not_found'), '/pipeline');
+          else leave(t('errors.open_failed'), returnTo ?? '/pipeline');
+        });
+      return () => {
+        stale = true;
+      };
+    }
+
     if (!idParam || !/^\d+$/.test(idParam)) {
-      leave(t('errors.quotation_not_found'));
+      leave(t('errors.quotation_not_found'), returnTo ?? '/pipeline');
       return;
     }
-    let stale = false;
+    const id = Number(idParam);
     quotationsApi
-      .get(Number(idParam))
+      .get(id)
       .then((q) => {
-        if (!stale) setQuotation(q);
+        if (stale) return;
+        shownIdRef.current = id;
+        setView({ kind: 'quotation', quotation: q });
       })
       .catch((err) => {
         if (stale) return;
         const status = quotationApiStatus(err);
-        leave(t(status === 404 || status === 422 ? 'errors.quotation_not_found' : 'errors.open_failed'));
+        leave(
+          t(status === 404 || status === 422 ? 'errors.quotation_not_found' : 'errors.open_failed'),
+          returnTo ?? '/pipeline'
+        );
       });
     return () => {
       stale = true;
     };
-  }, [idParam, returnTo, navigate, t]);
+  }, [idParam, dealParam, returnTo, navigate, t]);
+
+  // The first save: the URL becomes the draft's, by replacing this entry and
+  // keeping returnTo.
+  const handleCreated = (q: Quotation) => {
+    shownIdRef.current = q.id;
+    navigate(`/quotations/${q.id}`, { replace: true, state: { returnTo } });
+  };
+
+  const handleIssued = (q: Quotation) => {
+    shownIdRef.current = q.id;
+    setView({ kind: 'quotation', quotation: q });
+  };
+
+  const quotation = view?.kind === 'quotation' ? view.quotation : null;
 
   // Back goes to this deal's list, carrying returnTo (section 6).
   const goBack = () => {
@@ -60,30 +112,71 @@ export default function QuotationDetailPage() {
     navigate(`/quotations?deal=${encodeURIComponent(quotation.deal_id)}`, { state: { returnTo } });
   };
 
-  // Fetched through the API client so the login token goes along, then saved
-  // as "<number>.pdf"; a failure only shows a notice.
-  const download = async () => {
-    if (!quotation || !quotation.number || downloadingRef.current) return;
-    const { id, number } = quotation;
-    downloadingRef.current = true;
-    setDownloading(true);
+  // One request at a time for the read-only page's two buttons.
+  const runPending = async (kind: 'copy' | 'download', task: () => Promise<void>) => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(kind);
     try {
-      const blob = await quotationsApi.downloadPdf(id);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${number}.pdf`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    } catch {
-      toast.error(t('errors.download_failed'));
+      await task();
     } finally {
-      downloadingRef.current = false;
-      setDownloading(false);
+      pendingRef.current = false;
+      setPending(null);
     }
   };
+
+  // Fetched through the API client so the login token goes along, then saved
+  // as "<number>.pdf"; a failure only shows a notice.
+  const download = () => {
+    if (!quotation || !quotation.number) return;
+    const { id, number } = quotation;
+    void runPending('download', async () => {
+      try {
+        saveBlob(await quotationsApi.downloadPdf(id), `${number}.pdf`);
+      } catch {
+        toast.error(t('errors.download_failed'));
+      }
+    });
+  };
+
+  // The copy is a new draft of the same deal; it opens in the form.
+  const copy = () => {
+    if (!quotation) return;
+    const { id } = quotation;
+    void runPending('copy', async () => {
+      try {
+        const created = await quotationsApi.copy(id);
+        shownIdRef.current = created.id;
+        setView({ kind: 'quotation', quotation: created });
+        navigate(`/quotations/${created.id}`, { state: { returnTo } });
+      } catch {
+        toast.error(t('errors.copy_failed'));
+      }
+    });
+  };
+
+  if (view?.kind === 'new') {
+    return (
+      <QuotationForm
+        key="new"
+        source={{ kind: 'new', prefill: view.prefill }}
+        returnTo={returnTo}
+        onCreated={handleCreated}
+        onIssued={handleIssued}
+      />
+    );
+  }
+  if (quotation && quotation.status === 'draft') {
+    return (
+      <QuotationForm
+        key={`draft-${quotation.id}`}
+        source={{ kind: 'draft', quotation }}
+        returnTo={returnTo}
+        onCreated={handleCreated}
+        onIssued={handleIssued}
+      />
+    );
+  }
 
   const backButton = (
     <button
@@ -104,24 +197,40 @@ export default function QuotationDetailPage() {
     );
   }
 
-  const issued = quotation.status === 'issued';
+  const spinner = (light: boolean) => (
+    <span
+      className={`w-4 h-4 rounded-full border-2 animate-spin motion-reduce:animate-none ${
+        light ? 'border-white/40 border-t-white' : 'border-current border-t-transparent'
+      }`}
+    />
+  );
+  const copyButton = (className: string) => (
+    <button
+      type="button"
+      onClick={copy}
+      disabled={pending !== null}
+      aria-busy={pending === 'copy' || undefined}
+      className={`btn-secondary inline-flex items-center justify-center gap-2 ${className}`}
+    >
+      {pending === 'copy' && spinner(false)}
+      {t('copy_to_new')}
+    </button>
+  );
   const downloadButton = (className: string) => (
     <button
       type="button"
       onClick={download}
-      disabled={downloading}
-      aria-busy={downloading || undefined}
+      disabled={pending !== null}
+      aria-busy={pending === 'download' || undefined}
       className={`btn-primary inline-flex items-center justify-center gap-2 ${className}`}
     >
-      {downloading && (
-        <span className="w-4 h-4 rounded-full border-2 border-white/40 border-t-white animate-spin motion-reduce:animate-none" />
-      )}
+      {pending === 'download' && spinner(true)}
       {t('download_pdf')}
     </button>
   );
 
   return (
-    <div className={issued ? 'max-md:pb-20' : undefined}>
+    <div className="max-md:pb-20">
       {backButton}
 
       {/* Header */}
@@ -136,7 +245,10 @@ export default function QuotationDetailPage() {
             {t('dates', { date: quotation.issue_date ?? '—', until: quotation.valid_until ?? '—' })}
           </p>
         </div>
-        {issued && <div className="hidden md:flex gap-2">{downloadButton('')}</div>}
+        <div className="hidden md:flex gap-2">
+          {copyButton('')}
+          {downloadButton('')}
+        </div>
       </div>
 
       {/* Customer */}
@@ -212,12 +324,11 @@ export default function QuotationDetailPage() {
         </section>
       )}
 
-      {/* Phone: the button sits above the bottom tab bar */}
-      {issued && (
-        <div className="md:hidden fixed inset-x-0 bottom-14 z-20 px-4 py-2.5 bg-dark-card border-t border-dark-border flex">
-          {downloadButton('flex-1')}
-        </div>
-      )}
+      {/* Phone: the buttons sit above the bottom tab bar */}
+      <div className="md:hidden fixed inset-x-0 bottom-14 z-20 px-4 py-2.5 bg-dark-card border-t border-dark-border flex gap-2">
+        {copyButton('flex-1 min-h-[44px] px-2')}
+        {downloadButton('flex-1 min-h-[44px] px-2')}
+      </div>
     </div>
   );
 }

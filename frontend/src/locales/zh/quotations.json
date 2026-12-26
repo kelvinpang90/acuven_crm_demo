@@ -3,13 +3,15 @@
   "back": "← 返回",
   "draft": "草稿",
   "not_issued": "未定稿",
+  "new": "＋ 新建报价",
   "status": {
     "draft": "草稿",
     "issued": "已定稿",
     "expired": "已过期"
   },
   "empty": {
-    "title": "这一单还没有报价"
+    "title": "这一单还没有报价",
+    "hint": "点「新建报价」，客户资料会自动带出。"
   },
   "column": {
     "number": "编号",
@@ -27,7 +29,8 @@
     "quantity": "数量",
     "unit": "单位",
     "unit_price": "单价 RM",
-    "amount": "金额 RM"
+    "amount": "金额 RM",
+    "remove": "删除第 {{n}} 行"
   },
   "subtotal": "小计",
   "discount": "折扣",
@@ -35,10 +38,64 @@
   "total": "总计",
   "terms": "条款",
   "download_pdf": "下载 PDF",
+  "copy_to_new": "复制成新的一份",
+  "form": {
+    "title": "报价草稿",
+    "customer_name": "姓名",
+    "customer_company": "公司",
+    "customer_address": "地址",
+    "add_line": "＋ 加一行",
+    "max_lines": "最多 50 行",
+    "discount": "折扣 RM",
+    "tax_rate": "SST 税率 %",
+    "sst": "SST",
+    "other": "其他",
+    "validity_days": "有效天数",
+    "terms": "条款",
+    "preview_pdf": "看草稿 PDF",
+    "save": "保存",
+    "issue": "定稿",
+    "delete": "删除草稿",
+    "reload": "重新载入",
+    "leave_confirm": "有没保存的改动，确定离开？",
+    "delete_confirm": "删除这份草稿？删了不能恢复。"
+  },
+  "issue": {
+    "title": "定稿这份报价？",
+    "body": "定稿后会得到正式编号，内容不能再改。要改的话，可以复制成新的一份。",
+    "total": "总计",
+    "update_amount": "同时把商机金额改成 {{amount}}",
+    "update_amount_note": "未含税金额。现在是 {{current}}。",
+    "cancel": "取消",
+    "confirm": "确认定稿",
+    "close": "关闭",
+    "done": "已定稿，编号 {{number}}",
+    "done_deal_closed": "已定稿。商机已经结束，金额没有改"
+  },
+  "no_company": {
+    "title": "还没有填公司资料",
+    "admin": "报价单上要印公司名称。请先到设置里填好，再回来定稿。",
+    "admin_link": "去填公司资料",
+    "other": "请找管理员在设置里填好公司资料。",
+    "ok": "知道了"
+  },
   "errors": {
     "deal_not_found": "找不到这一单，或你没有权限查看",
     "quotation_not_found": "找不到这份报价，或你没有权限查看",
     "open_failed": "暂时打不开，请再试一次",
-    "download_failed": "暂时生成不了 PDF，请再试一次"
+    "download_failed": "暂时生成不了 PDF，请再试一次",
+    "required": "必填",
+    "number": "请填数字，最多两位小数",
+    "quantity": "要大于 0，最多 999,999.99",
+    "unit_price": "要在 0 到 9,999,999.99 之间",
+    "tax_rate": "要在 0 到 100 之间",
+    "validity_days": "要在 1 到 365 之间",
+    "discount_too_big": "折扣不能大于小计",
+    "subtotal_max": "小计不能超过 9,999,999,999.99",
+    "save_failed": "没有保存成功，请再试一次",
+    "changed": "这份报价已经被改过或定稿了。重新载入会丢掉你没保存的内容。",
+    "issue_failed": "没有定稿成功，请再试一次",
+    "copy_failed": "没有复制成功，请再试一次",
+    "delete_failed": "没有删除成功，请再试一次"
   }
 }
