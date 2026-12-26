@@ -1,6 +1,6 @@
 # 报价单
 
-> 状态：**待批准**。视觉稿在 [design/quotation/](design/quotation/README.md)。
+> 状态：**已批准**（Kelvin 2026-12-26，原话「都按建议，批准」：第十节 Q1 至 Q6 均按建议，连同视觉稿，PR kelvinpang90/acuven_crm_demo#400）。登记的任务，设计闸门引用 kelvinpang90/acuven_crm_demo#400。视觉稿在 [design/quotation/](design/quotation/README.md)。
 > 设计闸门的理由：涉及定价与税额计算；客户的姓名、公司与地址会存进报价单并印在文件上；加表与迁移。设计一变，批准作废。
 > 来由：Kelvin 2026-12-26 从候选功能里选定。现在 CRM 里的报价只能从 AutoCount 同步进来看，销售要另开 Excel 或 AutoCount 做报价，CRM 不知道报了什么、报了多少。
 
@@ -218,7 +218,7 @@
 
 任务 2 的文件要包括 `models/__init__.py` 与 `tests/test_seed_wipe.py`。任务 3 的规则与接口合在一项：只有读和写一个键，拆开反而两项都不成形。入口最后上线，在那之前只有知道网址的人用得到。
 
-## 十、需要 Kelvin 拍板
+## 十、需要 Kelvin 拍板（2026-12-26 已定：Q1 至 Q6 全部按建议）
 
 | # | 问题 | 选项 | 建议 |
 |---|---|---|---|

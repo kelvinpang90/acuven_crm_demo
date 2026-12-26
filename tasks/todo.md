@@ -24,11 +24,11 @@
 
 ---
 
-## 设计：报价单（2026-12-26，人工会话，待 Kelvin 批准）
+## 设计：报价单（2026-12-26，人工会话，同日 Kelvin 批准）
 
 - 来由：登记的 143 个任务（到 CRM-TASK-144）都做完了，已批准的设计里也没有剩下没登记的，Kelvin 2026-12-26 从候选功能里选定「报价单」。
 - 设计 [docs/quotation.md](../docs/quotation.md)，视觉稿 [docs/design/quotation/](../docs/design/quotation/README.md)（24 张画板，桌面与手机，另有 PDF 样张）。planning-v1 与 `.platform/` 在这个 PR 里没动。
-- [ ] Kelvin 批准设计（第十节 Q1 至 Q6）、确认视觉稿
+- [x] Kelvin 批准设计（第十节 Q1 至 Q6 都按建议）、确认视觉稿（2026-12-26，原话「都按建议，批准」）
 - [ ] 批准后另开 PR 登记第九节的任务，按条件跑设计预审
 
 ### 验证到什么程度
