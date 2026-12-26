@@ -4439,7 +4439,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第 4.1、4.2、4.4 节与第十一节，写报价的请求模型、金额计算与草稿的业务规则。
       只写业务函数、请求模型与测试：不加路由，不做定稿与复制。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-146
       - CRM-TASK-147
