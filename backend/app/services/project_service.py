@@ -15,11 +15,9 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.data.project_seed import build_seed_rows, photos_for
-from app.models.contact import Contact
-from app.models.deal import Deal
 from app.models.project import Project, ProjectStepHistory
 from app.models.user import User
-from app.services.access_service import may_access_contact, may_access_deal
+from app.services.access_service import may_access_contact, visible_deal
 from app.utils.text import one_line
 
 MIN_STEP = 1
@@ -88,7 +86,7 @@ async def get_project_deal(db: AsyncSession, user: User, project_id: str) -> Opt
     project = await _get(db, project_id)
     if not project or not project.deal_id:
         return None
-    found = await _visible_deal(db, user, project.deal_id)
+    found = await visible_deal(db, user, project.deal_id)
     if not found:
         return None
     deal, contact = found
@@ -120,7 +118,7 @@ async def get_deal_prefill(db: AsyncSession, user: User, deal_id: str) -> dict:
     With a project that is not deleted its id is returned whatever the deal's
     status; without one the deal must be won.
     """
-    found = await _visible_deal(db, user, deal_id)
+    found = await visible_deal(db, user, deal_id)
     if not found:
         raise ProjectFromDealError("NOT_FOUND")
     deal, contact = found
@@ -175,7 +173,7 @@ async def create_project_from_deal(db: AsyncSession, user: User, deal_id: str, d
     """Create the project of a won deal (4.2). Every check comes before the
     write: the session is committed even when the router answers with an
     error. The deal is not changed and no activity is logged."""
-    found = await _visible_deal(db, user, deal_id)
+    found = await visible_deal(db, user, deal_id)
     if not found:
         raise ProjectFromDealError("NOT_FOUND")
     deal, _contact = found
@@ -333,29 +331,6 @@ async def _get(db: AsyncSession, project_id: str) -> Optional[Project]:
         select(Project).where(Project.id == project_id, Project.deleted_at.is_(None))
     )
     return result.scalar_one_or_none()
-
-
-async def _visible_deal(
-    db: AsyncSession, user: User, deal_id: str
-) -> Optional[tuple[Deal, Contact]]:
-    """The deal and its customer when `user` may see the deal and neither is
-    deleted, else None. `may_access_deal` passes an admin without looking the
-    deal up, so existence is checked here for everyone."""
-    if not await may_access_deal(db, user, deal_id):
-        return None
-    deal = (
-        await db.execute(select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None)))
-    ).scalar_one_or_none()
-    if not deal:
-        return None
-    contact = (
-        await db.execute(
-            select(Contact).where(Contact.id == deal.contact_id, Contact.deleted_at.is_(None))
-        )
-    ).scalar_one_or_none()
-    if not contact:
-        return None
-    return deal, contact
 
 
 async def _live_project_id(db: AsyncSession, deal_id: str) -> Optional[str]:
