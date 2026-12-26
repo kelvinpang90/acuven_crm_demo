@@ -4218,7 +4218,7 @@ tasks:
     purpose: >-
       按 docs/won-deal-to-project.md 第 4.1 至 4.5 节，写预填、从商机建项目、查来源、按商机批量查项目，删除项目时清空关联，商机的返回带上项目 id。
       只写业务函数与测试：不加路由、不改请求模型与前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-140
     acceptance_criteria:
