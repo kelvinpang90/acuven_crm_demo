@@ -9,6 +9,7 @@ from app.dependencies import get_current_user
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.user import User
+from app.services import project_service
 from app.utils.response import ok
 
 router = APIRouter()
@@ -92,5 +93,11 @@ async def get_pipeline(
                 "deals": deals,
             }
         )
+
+    # One lookup for the cards of every stage (docs/won-deal-to-project.md 4.3).
+    cards = [deal for stage in stages for deal in stage["deals"]]
+    project_ids = await project_service.project_ids_by_deal(db, [d["id"] for d in cards])
+    for card in cards:
+        card["project_id"] = project_ids.get(card["id"])
 
     return ok(data={"stages": stages})

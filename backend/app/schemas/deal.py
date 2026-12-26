@@ -79,6 +79,8 @@ class DealResponse(BaseModel):
     lost_reason: Optional[str] = None
     lost_note: Optional[str] = None
     lost_at: Optional[datetime] = None
+    # Its project that is not deleted (docs/won-deal-to-project.md 4.3).
+    project_id: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
