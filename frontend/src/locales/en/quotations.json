@@ -3,13 +3,15 @@
   "back": "← Back",
   "draft": "Draft",
   "not_issued": "Not issued",
+  "new": "+ New quotation",
   "status": {
     "draft": "Draft",
     "issued": "Issued",
     "expired": "Expired"
   },
   "empty": {
-    "title": "No quotations for this deal yet"
+    "title": "No quotations for this deal yet",
+    "hint": "Click \"New quotation\" and the customer details are filled in for you."
   },
   "column": {
     "number": "Number",
@@ -27,7 +29,8 @@
     "quantity": "Qty",
     "unit": "Unit",
     "unit_price": "Unit price RM",
-    "amount": "Amount RM"
+    "amount": "Amount RM",
+    "remove": "Remove line {{n}}"
   },
   "subtotal": "Subtotal",
   "discount": "Discount",
@@ -35,10 +38,64 @@
   "total": "Total",
   "terms": "Terms",
   "download_pdf": "Download PDF",
+  "copy_to_new": "Copy to new",
+  "form": {
+    "title": "Draft quotation",
+    "customer_name": "Name",
+    "customer_company": "Company",
+    "customer_address": "Address",
+    "add_line": "+ Add line",
+    "max_lines": "Up to 50 lines",
+    "discount": "Discount RM",
+    "tax_rate": "SST rate %",
+    "sst": "SST",
+    "other": "Other",
+    "validity_days": "Valid for (days)",
+    "terms": "Terms",
+    "preview_pdf": "Preview PDF",
+    "save": "Save",
+    "issue": "Issue",
+    "delete": "Delete draft",
+    "reload": "Reload",
+    "leave_confirm": "You have unsaved changes. Leave anyway?",
+    "delete_confirm": "Delete this draft? This can't be undone."
+  },
+  "issue": {
+    "title": "Issue this quotation?",
+    "body": "Once issued, the quotation gets its number and can no longer be changed. To revise it, copy it into a new one.",
+    "total": "Total",
+    "update_amount": "Also set the deal value to {{amount}}",
+    "update_amount_note": "Before tax. It is {{current}} now.",
+    "cancel": "Cancel",
+    "confirm": "Issue",
+    "close": "Close",
+    "done": "Issued as {{number}}",
+    "done_deal_closed": "Issued. The deal is already closed, so its value was not changed."
+  },
+  "no_company": {
+    "title": "No company profile yet",
+    "admin": "The quotation needs your company name. Fill it in under Settings, then come back to issue.",
+    "admin_link": "Go to company profile",
+    "other": "Ask an admin to fill in the company profile under Settings.",
+    "ok": "OK"
+  },
   "errors": {
     "deal_not_found": "Deal not found, or you don't have access to it.",
     "quotation_not_found": "Quotation not found, or you don't have access to it.",
     "open_failed": "Couldn't open this right now. Please try again.",
-    "download_failed": "Couldn't create the PDF. Please try again."
+    "download_failed": "Couldn't create the PDF. Please try again.",
+    "required": "Required",
+    "number": "Enter a number with up to 2 decimals",
+    "quantity": "Must be above 0 and at most 999,999.99",
+    "unit_price": "Must be between 0 and 9,999,999.99",
+    "tax_rate": "Must be between 0 and 100",
+    "validity_days": "Must be between 1 and 365",
+    "discount_too_big": "Discount can't exceed the subtotal",
+    "subtotal_max": "Subtotal can't exceed 9,999,999,999.99",
+    "save_failed": "Not saved. Please try again.",
+    "changed": "This quotation was changed or issued by someone else. Reloading discards your unsaved changes.",
+    "issue_failed": "Not issued. Please try again.",
+    "copy_failed": "Not copied. Please try again.",
+    "delete_failed": "Not deleted. Please try again."
   }
 }

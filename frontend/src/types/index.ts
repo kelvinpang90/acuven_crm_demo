@@ -368,6 +368,37 @@ export interface QuotationList {
   quotations: QuotationSummary[];
 }
 
+// GET /quotations/prefill (section 11 item 4): one line, quantity "1.00",
+// unit and unit price "".
+export interface QuotationPrefill {
+  deal: QuotationDeal;
+  customer_name: string;
+  customer_company: string;
+  customer_address: string;
+  items: Pick<QuotationItem, 'description' | 'quantity' | 'unit' | 'unit_price'>[];
+  discount: string;
+  tax_rate: string;
+  terms: string;
+  validity_days: number;
+}
+
+// What the form sends when creating or replacing a draft (section 11 item 6).
+export interface QuotationFieldsInput {
+  customer_name: string;
+  customer_company: string;
+  customer_address: string;
+  items: Pick<QuotationItem, 'description' | 'quantity' | 'unit' | 'unit_price'>[];
+  discount: string;
+  tax_rate: string;
+  validity_days: number;
+  terms: string;
+}
+
+// null when the deal amount was not asked to change.
+export interface IssuedQuotation extends Quotation {
+  deal_amount_updated: boolean | null;
+}
+
 // === API Response ===
 export interface ApiResponse<T = unknown> {
   success: boolean;

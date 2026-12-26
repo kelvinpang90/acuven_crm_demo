@@ -41,9 +41,8 @@ export function StatusBadge({ status, expired }: { status: QuotationStatus; expi
   );
 }
 
-// /quotations?deal=<deal id>: every quotation of one deal, newest first.
-// Drafts cannot be opened yet and there is no "New quotation"; the form comes
-// with the next task.
+// /quotations?deal=<deal id>: every quotation of one deal, newest first. A
+// draft opens the form, an issued one the read-only page.
 export default function QuotationsPage() {
   const { t } = useTranslation('quotations');
   const navigate = useNavigate();
@@ -82,9 +81,10 @@ export default function QuotationsPage() {
     };
   }, [dealId, returnTo, navigate, t]);
 
-  // An issued one opens read-only; returnTo goes along.
+  // returnTo goes along to the form, the read-only page and back.
   const linkTo = (q: QuotationSummary) => `/quotations/${q.id}`;
   const linkState = { returnTo };
+  const newTo = data ? `/quotations/new?deal=${encodeURIComponent(data.deal.id)}` : null;
 
   return (
     <div>
@@ -95,16 +95,33 @@ export default function QuotationsPage() {
       >
         {t('back')}
       </button>
-      <div className="mb-4">
-        <h1 className="text-2xl font-bold text-text-primary">{t('title')}</h1>
-        {data && <p className="text-sm text-text-secondary mt-0.5">{dealSubtitle(data.deal)}</p>}
+      <div className="mb-4 flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-bold text-text-primary">{t('title')}</h1>
+          {data && <p className="text-sm text-text-secondary mt-0.5">{dealSubtitle(data.deal)}</p>}
+        </div>
+        {newTo && (
+          <Link to={newTo} state={linkState} className="hidden md:inline-flex btn-primary items-center">
+            {t('new')}
+          </Link>
+        )}
       </div>
+      {newTo && (
+        <Link
+          to={newTo}
+          state={linkState}
+          className="md:hidden btn-primary flex items-center justify-center w-full min-h-[44px] mb-3"
+        >
+          {t('new')}
+        </Link>
+      )}
 
       {!data ? (
         <Skeleton rows={4} />
       ) : data.quotations.length === 0 ? (
         <div className="card text-center py-12">
           <p className="font-semibold text-text-primary">{t('empty.title')}</p>
+          <p className="mt-1 text-sm text-text-muted">{t('empty.hint')}</p>
         </div>
       ) : (
         <>
@@ -124,13 +141,9 @@ export default function QuotationsPage() {
                 {data.quotations.map((q) => (
                   <tr key={q.id} className="border-b border-dark-border last:border-b-0">
                     <td className="px-4 py-2.5">
-                      {q.status === 'issued' ? (
-                        <Link to={linkTo(q)} state={linkState} className="font-semibold text-primary hover:underline">
-                          {q.number}
-                        </Link>
-                      ) : (
-                        <span className="font-semibold text-text-primary">{t('draft')}</span>
-                      )}
+                      <Link to={linkTo(q)} state={linkState} className="font-semibold text-primary hover:underline">
+                        {q.status === 'issued' ? q.number : t('draft')}
+                      </Link>
                     </td>
                     <td className="px-4 py-2.5 text-text-primary">{q.issue_date ?? '—'}</td>
                     <td className="px-4 py-2.5 text-text-primary">{q.valid_until ?? '—'}</td>
@@ -150,9 +163,7 @@ export default function QuotationsPage() {
               const body = (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <span className={clsx('font-semibold', q.status === 'issued' ? 'text-primary' : 'text-text-primary')}>
-                      {q.status === 'issued' ? q.number : t('draft')}
-                    </span>
+                    <span className="font-semibold text-primary">{q.status === 'issued' ? q.number : t('draft')}</span>
                     <StatusBadge status={q.status} expired={q.expired} />
                   </div>
                   <div className="mt-1 flex items-center justify-between gap-2 text-sm">
@@ -163,15 +174,15 @@ export default function QuotationsPage() {
                   </div>
                 </>
               );
-              const cls = 'block bg-dark-card border border-dark-border rounded-xl px-3.5 py-3';
-              return q.status === 'issued' ? (
-                <Link key={q.id} to={linkTo(q)} state={linkState} className={clsx(cls, 'hover:bg-dark-hover')}>
+              return (
+                <Link
+                  key={q.id}
+                  to={linkTo(q)}
+                  state={linkState}
+                  className="block bg-dark-card border border-dark-border rounded-xl px-3.5 py-3 hover:bg-dark-hover"
+                >
                   {body}
                 </Link>
-              ) : (
-                <div key={q.id} className={cls}>
-                  {body}
-                </div>
               );
             })}
           </div>
