@@ -15,6 +15,8 @@ const InboxPage = lazy(() => import('@/pages/Inbox'));
 const AnalyticsPage = lazy(() => import('@/pages/Analytics'));
 const SettingsPage = lazy(() => import('@/pages/Settings'));
 const AccountPage = lazy(() => import('@/pages/Account'));
+const QuotationsPage = lazy(() => import('@/pages/Quotations'));
+const QuotationDetailPage = lazy(() => import('@/pages/Quotations/QuotationDetail'));
 
 function PageLoader() {
   return (
@@ -64,6 +66,8 @@ function App() {
           <Route path="/analytics" element={<AnalyticsPage />} />
           <Route path="/settings/*" element={<SettingsPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/quotations" element={<QuotationsPage />} />
+          <Route path="/quotations/:id" element={<QuotationDetailPage />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

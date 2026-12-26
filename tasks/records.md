@@ -6,6 +6,31 @@
 
 ---
 
+## CRM-TASK-153 报价列表与已定稿的只读页，可以下载 PDF
+
+设计：docs/quotation.md 第六节与第十一节第 15、17 条，视觉稿 docs/design/quotation/README.md 与画板 list-desktop、list-phone、list-empty、issued-desktop、issued-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] `frontend/src/App.tsx` 登记 `/quotations`（列表）与 `/quotations/:id`（单份），两个页面都按需加载。
+- [x] 新文件 `frontend/src/pages/Quotations/index.tsx`：读 `deal` 参数调 `GET /quotations?deal_id=`；没有参数或 404 时提示条「找不到这一单，或你没有权限查看」并以替换方式回到漏斗页，其他失败提示「暂时打不开，请再试一次」并回到 `returnTo`（没有就是漏斗页）。标题是「报价单」，下面是商机标题与客户。桌面是表格（编号、日期、有效期至、状态、总计靠右），手机每份一张卡片（编号与状态、有效期至或「未定稿」、总计）。状态按接口的 `status` 与 `expired` 显示草稿、已定稿、已过期。定稿的编号（手机上整张卡片）链到只读页并带上 `returnTo`；草稿不能点开，不显示新建报价；列表为空时只显示「这一单还没有报价」。换 `deal` 时先清掉旧列表，晚到的旧应答丢掉。
+- [x] 新文件 `frontend/src/pages/Quotations/QuotationDetail.tsx`：调 `GET /quotations/{id}`，换编号时先清掉旧内容，晚到的旧应答丢掉。编号不是数字、404 或 422 时提示「找不到这份报价，或你没有权限查看」，其他失败提示「暂时打不开，请再试一次」，都以替换方式回到 `returnTo`，没有就回漏斗页。照画板显示编号与状态（已过期也标）、商机与客户、日期与有效期至、客户三项、各行（桌面表格，手机每行一块）、小计、折扣、SST、总计与条款；折扣为 0 不显示折扣一行，税率为 0 不显示 SST 一行，税率去掉末尾多余的 0；草稿在编号位置显示「草稿」，日期与有效期显示「—」，没有任何按钮。不显示「复制成新的一份」。
+- [x] 下载 PDF（只有定稿）：经 `services/api.ts` 的客户端以 `responseType: 'blob'` 取回，请求带登录令牌，成功后存成「编号.pdf」；下载中按钮停用并防重复点击；失败只用提示条「暂时生成不了 PDF，请再试一次」，不存文件。桌面按钮在标题右边，手机固定在底部导航上方。
+- [x] 返回：单份回到 `/quotations?deal=<商机 id>` 并带着 `returnTo`；列表回到 `returnTo`，没有就是 `/pipeline`。`returnTo` 只认以一个斜杠开头、第二个字符不是斜杠或反斜杠的路径。
+- [x] `frontend/src/utils/currency.ts` 新增 `formatAmount`（两位小数加千分位，从字符串直接排版，不经浮点数）、`formatMYRFull`、`isZeroAmount`、`formatRate`；`formatMYR` 没有改。
+- [x] 新文件 `frontend/src/services/quotations.ts`（`list`、`get`、`downloadPdf`、`quotationApiStatus`），`frontend/src/types/index.ts` 新增报价的类型。
+- [x] 新的 `quotations` 命名空间：`frontend/src/locales/{zh,en}/quotations.json`，在 `i18n.ts` 登记；文案照 README 文案表，表里没有的栏目名与「未定稿」照画板。只用项目现有的 Tailwind 类名，没有引入 `quotation.css`。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-152 设置里的公司资料，手机上设置导航移到上方
 
 设计：docs/quotation.md 第六节、3.2 与 4.1，视觉稿 docs/design/quotation/README.md 与画板 settings-desktop、settings-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。
