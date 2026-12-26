@@ -13,8 +13,11 @@ _LongText = Text().with_variant(mysql.LONGTEXT(), "mysql")
 class Project(Base):
     """A roofing project tracked through the 12-step workflow.
 
-    Self-contained module: no foreign keys to the CRM core. The project manager
-    is stored as a plain name string to keep the data independent.
+    No foreign keys to the CRM core. The project manager is stored as a plain
+    name string to keep the data independent. ``deal_id`` is the id of the won
+    deal the project was created from, a plain string without a foreign key;
+    NULL for projects built by hand and for those that existed before it. The
+    unique index ``idx_project_deal_id`` keeps one deal to at most one project.
     """
 
     __tablename__ = "projects"
@@ -25,6 +28,7 @@ class Project(Base):
     service_type: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     project_manager: Mapped[str] = mapped_column(String(100), nullable=False, default="")
     current_step: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    deal_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
     # Warranty confirmation (step 12 gate): captured once when the project first
     # advances into warranty_active, then read-only. Nullable for projects that
     # reached step 12 before this feature existed (no backfill).
@@ -41,6 +45,7 @@ class Project(Base):
     __table_args__ = (
         Index("idx_project_manager", "project_manager"),
         Index("idx_project_deleted_at", "deleted_at"),
+        Index("idx_project_deal_id", "deal_id", unique=True),
     )
 
 

@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-140 项目表加来源商机一列与唯一索引
+
+设计：docs/won-deal-to-project.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#388。
+
+**做了什么**
+
+- [x] 新迁移 `backend/alembic/versions/027_add_project_deal_id.py`（revision 027，down_revision 026）：upgrade 给 `projects` 加 `deal_id`（String(36)，可空，没有默认值），再建唯一索引 `idx_project_deal_id`；不加外键，不更新现有的行。
+- [x] downgrade 先删索引再删列；迁移说明写明降级会丢掉项目与商机的关联，之后再升级也不还原，项目本身还在。
+- [x] `models/project.py` 映射 `deal_id`（`String(36)`，可空）与唯一索引 `idx_project_deal_id`，类型与迁移一致；类说明原来「模块自成一体、不与 CRM 核心关联」的说法改为：不加外键，`deal_id` 记来源商机，手工建的与以前的项目为空，唯一索引保证一单最多一个项目。没有代码读写这一列，项目接口不返回它。
+- [x] 新测试 `backend/tests/test_migration_027_project_deal.py`，写法照 `test_migration_024_deal_lost.py`：迁移号与 down_revision；在内存 SQLite 的最小 `projects` 表（含两行）上 upgrade 再 downgrade，断言列与唯一索引出现又消失、行与其他列的值不变（降级前有一行填了 `deal_id` 也一样）；`deal_id` 为空的可以有多行，同一个值第二行插不进去；MySQL 方言离线生成的语句只有加列与建唯一索引（降级只有删索引与删列）；模型的列、默认值、外键与索引与迁移一致；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-124 删掉 agent_reply 事件的处理，之后按认不出的类型忽略
 
 设计：docs/chatbot-workbench.md 第七节第 3 步与第十八节第 10 条；设计闸门不适用（只删功能），依据 kelvinpang90/acuven_crm_demo#288。
