@@ -6,6 +6,30 @@
 
 ---
 
+## CRM-TASK-141 从已成交商机建项目的业务规则
+
+设计：docs/won-deal-to-project.md 第 4.1 至 4.5 节；设计闸门 kelvinpang90/acuven_crm_demo#388。
+
+**做了什么**
+
+- [x] `project_service.py` 新增 `ProjectFromDealError`（`code` 为 `NOT_FOUND`、`PROJECT_EXISTS`、`DEAL_NOT_WON`，`PROJECT_EXISTS` 的 `fields` 带 `{"project_id": …}`）与内部函数 `_visible_deal`：先过 `may_access_deal`，再对所有人（含管理员）查商机与客户都没删除，否则按找不到处理。
+- [x] `get_deal_prefill`（4.1）：有未删除的项目时不管状态返回它的 id；没有项目且不是已成交为 `DEAL_NOT_WON`；返回 `project_id`、`deal_title`、`contact_name`、`customer_name`、`address`、`service_type`；地址与服务类型把换行与连续空白换成一个空格、去首尾空白，再取前 300、100 字并去掉截断后末尾的空格；本人不过 `may_access_contact` 时地址为空字符串。
+- [x] `create_project_from_deal`（4.2）：按找不到、`PROJECT_EXISTS`、`DEAL_NOT_WON` 的顺序在写入前判断；项目带 `deal_id`，步骤默认第 5 步，历史只写所选那一步一条、照片为空；不改商机、不写跟进记录。写入撞上唯一索引时回滚整个事务，用参数里的 `deal_id` 字符串重新查，查到抛同样的 `PROJECT_EXISTS`，查不到把原来的 `IntegrityError` 照常抛出；不用保存点，不用加锁查询。
+- [x] `delete_project` 软删除时把 `deal_id` 清空；手工新建、修改、推进与示例数据未改；`_project_to_dict` 仍不带 `deal_id`。
+- [x] `get_project_deal`（4.4）：本人看得到这一单时返回 `title`、`status`、`contact_id`、`contact_name`，`contact_id` 只在也打得开客户时有值；没有关联、商机或客户已删除、看不到时为 `None`；不带金额。`project_ids_by_deal` 一次查出多个商机未删除项目的 id。
+- [x] `deal_service._deal_to_dict` 多返回 `project_id`，可传入列表一次查好的对照表；`list_deals` 用 `project_ids_by_deal` 一次取全部；增、改与单条商机的返回自己查一次。
+- [x] 新测试 `backend/tests/test_project_from_deal_service.py`：直接调业务函数，覆盖第六节例 2、4 至 12 的规则部分；例 4 让第一次查询查不到、写入撞唯一索引，断言只有一个项目、错误带它的 id，另有重新查仍没有时抛原错误一例；管理员遇到不存在与已删除的商机；第 3、10 步没有示例照片名；商机列表对 `projects` 只查一次；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 单条商机 `get_deal` 也经过 `_deal_to_dict`，所以它的接口返回同样多了 `project_id`，验收标准只点名了列表与增改。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-140 项目表加来源商机一列与唯一索引
 
 设计：docs/won-deal-to-project.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#388。

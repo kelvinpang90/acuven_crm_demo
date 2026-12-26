@@ -2,20 +2,46 @@
 
 Returns plain dicts shaped to match the frontend `Project` type
 (services/projects.ts): field `last_updated_at` maps to the DB `updated_at`.
+No project dict carries `deal_id`: whoever cannot see the deal must not learn
+that the project has one (docs/won-deal-to-project.md 4.4).
 """
 
+import re
 import uuid
 from datetime import datetime
 from typing import Optional
 
 from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.data.project_seed import build_seed_rows, photos_for
+from app.models.contact import Contact
+from app.models.deal import Deal
 from app.models.project import Project, ProjectStepHistory
+from app.models.user import User
+from app.services.access_service import may_access_contact, may_access_deal
 
 MIN_STEP = 1
 MAX_STEP = 12
+
+# A won deal has been through enquiry to quotation: its project starts at
+# "customer confirmation" unless another step is picked (Q2).
+FROM_DEAL_DEFAULT_STEP = 5
+_ADDRESS_LIMIT = 300
+_SERVICE_TYPE_LIMIT = 100
+_WHITESPACE = re.compile(r"\s+")
+
+
+class ProjectFromDealError(Exception):
+    """A rule of docs/won-deal-to-project.md 4.1 or 4.2 failed; raised before
+    anything is written. `code` is NOT_FOUND, PROJECT_EXISTS or DEAL_NOT_WON;
+    PROJECT_EXISTS carries `fields={"project_id": ...}`."""
+
+    def __init__(self, code: str, fields: Optional[dict] = None) -> None:
+        super().__init__(code)
+        self.code = code
+        self.fields = fields or {}
 
 
 # ---------------------------------------------------------------------------
@@ -52,6 +78,73 @@ async def get_project(db: AsyncSession, project_id: str) -> Optional[dict]:
     return _project_to_dict(project, history)
 
 
+async def get_project_deal(db: AsyncSession, user: User, project_id: str) -> Optional[dict]:
+    """The deal a project was built from, as `user` may see it (4.4).
+
+    None alike when the project has no deal, the deal or its customer is
+    deleted, or `user` cannot see the deal, so the answer tells nothing about
+    whether there is one. No amount. `contact_id` only when `user` may also
+    open the customer, whose owner can differ from the deal's.
+    """
+    project = await _get(db, project_id)
+    if not project or not project.deal_id:
+        return None
+    found = await _visible_deal(db, user, project.deal_id)
+    if not found:
+        return None
+    deal, contact = found
+    may_open_contact = await may_access_contact(db, user, contact.id)
+    return {
+        "title": deal.title,
+        "status": deal.status,
+        "contact_id": contact.id if may_open_contact else None,
+        "contact_name": contact.name,
+    }
+
+
+async def project_ids_by_deal(db: AsyncSession, deal_ids: list[str]) -> dict[str, str]:
+    """deal id -> id of its project that is not deleted, in one query; deals
+    without one are left out."""
+    if not deal_ids:
+        return {}
+    result = await db.execute(
+        select(Project.deal_id, Project.id).where(
+            Project.deal_id.in_(deal_ids), Project.deleted_at.is_(None)
+        )
+    )
+    return {deal_id: project_id for deal_id, project_id in result.all()}
+
+
+async def get_deal_prefill(db: AsyncSession, user: User, deal_id: str) -> dict:
+    """What the new-project form is filled with for a deal (4.1).
+
+    With a project that is not deleted its id is returned whatever the deal's
+    status; without one the deal must be won.
+    """
+    found = await _visible_deal(db, user, deal_id)
+    if not found:
+        raise ProjectFromDealError("NOT_FOUND")
+    deal, contact = found
+
+    project_id = await _live_project_id(db, deal_id)
+    if project_id is None and deal.status != "won":
+        raise ProjectFromDealError("DEAL_NOT_WON")
+
+    # After a reassignment the deal's owner may no longer open the customer and
+    # so does not get the address; the name is on the deal all along.
+    address = ""
+    if await may_access_contact(db, user, contact.id):
+        address = _one_line(contact.address, _ADDRESS_LIMIT)
+    return {
+        "project_id": project_id,
+        "deal_title": deal.title,
+        "contact_name": contact.name,
+        "customer_name": contact.name,
+        "address": address,
+        "service_type": _one_line(deal.title, _SERVICE_TYPE_LIMIT),
+    }
+
+
 # ---------------------------------------------------------------------------
 # Mutations
 # ---------------------------------------------------------------------------
@@ -75,6 +168,56 @@ async def create_project(db: AsyncSession, data: dict) -> dict:
     for step in range(MIN_STEP, current_step + 1):
         db.add(_history_entry(project.id, step, project.project_manager, now))
     await db.flush()
+    history = await _load_history(db, project.id)
+    return _project_to_dict(project, history)
+
+
+async def create_project_from_deal(db: AsyncSession, user: User, deal_id: str, data: dict) -> dict:
+    """Create the project of a won deal (4.2). Every check comes before the
+    write: the session is committed even when the router answers with an
+    error. The deal is not changed and no activity is logged."""
+    found = await _visible_deal(db, user, deal_id)
+    if not found:
+        raise ProjectFromDealError("NOT_FOUND")
+    deal, _contact = found
+
+    existing = await _live_project_id(db, deal_id)
+    if existing is not None:
+        raise ProjectFromDealError("PROJECT_EXISTS", {"project_id": existing})
+    if deal.status != "won":
+        raise ProjectFromDealError("DEAL_NOT_WON")
+
+    now = datetime.utcnow()
+    current_step = data.get("current_step", FROM_DEAL_DEFAULT_STEP)
+    project = Project(
+        id=str(uuid.uuid4()),
+        customer_name=data["customer_name"],
+        address=data.get("address", ""),
+        service_type=data.get("service_type", ""),
+        project_manager=data.get("project_manager", ""),
+        current_step=current_step,
+        deal_id=deal_id,
+        created_at=now,
+        updated_at=now,
+    )
+    db.add(project)
+    # Only the picked step, without sample photos: earlier steps did not happen
+    # today, and the AI report drafts read this history (Q2).
+    entry = _history_entry(project.id, current_step, project.project_manager, now)
+    entry.photos = []
+    db.add(entry)
+    try:
+        await db.flush()
+    except IntegrityError:
+        # Someone else built it after our check. Roll the whole transaction
+        # back -- a savepoint would keep reading the old snapshot under MySQL's
+        # default isolation and miss their row -- then look again. Only the
+        # plain `deal_id` string is used from here on, no loaded object.
+        await db.rollback()
+        existing = await _live_project_id(db, deal_id)
+        if existing is None:
+            raise
+        raise ProjectFromDealError("PROJECT_EXISTS", {"project_id": existing})
     history = await _load_history(db, project.id)
     return _project_to_dict(project, history)
 
@@ -113,6 +256,9 @@ async def delete_project(db: AsyncSession, project_id: str) -> bool:
     if not project:
         return False
     project.deleted_at = datetime.utcnow()
+    # Frees the deal's unique index so it can get a new project (4.5); deleted
+    # projects cannot be restored, so nothing needs the link afterwards.
+    project.deal_id = None
     await db.flush()
     return True
 
@@ -188,6 +334,42 @@ async def _get(db: AsyncSession, project_id: str) -> Optional[Project]:
         select(Project).where(Project.id == project_id, Project.deleted_at.is_(None))
     )
     return result.scalar_one_or_none()
+
+
+async def _visible_deal(
+    db: AsyncSession, user: User, deal_id: str
+) -> Optional[tuple[Deal, Contact]]:
+    """The deal and its customer when `user` may see the deal and neither is
+    deleted, else None. `may_access_deal` passes an admin without looking the
+    deal up, so existence is checked here for everyone."""
+    if not await may_access_deal(db, user, deal_id):
+        return None
+    deal = (
+        await db.execute(select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None)))
+    ).scalar_one_or_none()
+    if not deal:
+        return None
+    contact = (
+        await db.execute(
+            select(Contact).where(Contact.id == deal.contact_id, Contact.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if not contact:
+        return None
+    return deal, contact
+
+
+async def _live_project_id(db: AsyncSession, deal_id: str) -> Optional[str]:
+    result = await db.execute(
+        select(Project.id).where(Project.deal_id == deal_id, Project.deleted_at.is_(None))
+    )
+    return result.scalar_one_or_none()
+
+
+def _one_line(text: Optional[str], limit: int) -> str:
+    """Newlines and runs of whitespace become one space, the ends are trimmed,
+    then the first `limit` characters are kept without a trailing space."""
+    return _WHITESPACE.sub(" ", text or "").strip()[:limit].rstrip()
 
 
 async def _load_history(db: AsyncSession, project_id: str) -> list[ProjectStepHistory]:
