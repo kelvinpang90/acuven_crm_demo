@@ -64,6 +64,26 @@
     "customer_required": "请填写客户名称"
   },
   "no_projects": "暂无项目",
+  "from_deal": {
+    "source": "来自商机：{{title}} · {{customer}}",
+    "source_no_title": "来自商机：{{customer}}",
+    "visibility": "保存后，所有同事都能看到项目里的客户名和地址。"
+  },
+  "deal_source": {
+    "from_deal": "来自商机：{{title}}",
+    "from_deal_no_title": "来自商机：",
+    "customer": "客户："
+  },
+  "errors": {
+    "save_failed": "没有保存成功，请再试一次",
+    "deal_not_won": "这一单已经不是「已成交」，不能建项目",
+    "deal_not_found": "找不到这一单，或你没有权限查看",
+    "open_failed": "暂时打不开，请再试一次",
+    "project_not_found": "这个项目不存在或已删除"
+  },
+  "notices": {
+    "project_exists": "这一单已经有项目了，已为你打开"
+  },
   "warranty_confirm": {
     "title": "保修期确认",
     "intro": "进入保修期前，请顾客确认满意度并签名。",

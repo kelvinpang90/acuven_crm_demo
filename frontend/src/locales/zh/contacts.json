@@ -119,6 +119,8 @@
     "id": "客户编号（只加商机）"
   },
   "phoneConflict": "号码冲突",
+  "openContactNotFound": "找不到这位客户，或你没有权限查看",
+  "openContactFailed": "暂时打不开，请再试一次",
   "workbenchReply": "去回复",
   "workbenchPopupBlocked": "浏览器拦下了新标签页，请允许本站弹出窗口后再试。",
   "workbenchForbidden": "你无权回复这个客户",

@@ -6,6 +6,30 @@
 
 ---
 
+## CRM-TASK-143 项目页能用商机预填新建表单，详情显示来源
+
+设计：docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md；设计闸门 kelvinpang90/acuven_crm_demo#388。
+
+**做了什么**
+
+- [x] `services/projects.ts` 新增 `getDealPrefill`、`createProjectFromDeal` 与 `projectApiError`（只取状态码、错误代码与 `fields`，不用后端的英文信息）；`getProject` 返回 `Project`、id 做 URL 编码。`types/index.ts` 新增 `ProjectDealSource`、`ProjectDealPrefill`，`Project` 多一个可选的 `deal`。
+- [x] `Projects/index.tsx` 认 `?from_deal=`：预填内容与项目列表（`Promise.all` 等当前那一次列表载入，列表失败也照样往下走）都回来后才打开表单；有 `project_id` 时用单个项目的接口打开它并提示已有项目；取预填失败按 `DEAL_NOT_WON`、404、其他三种提示。认 `?project=`：用 `GET /projects/{id}` 打开，404 与其他失败提示不同。两种都是打开或提示之后最后才 `navigate('/projects', { replace: true })`，离开或参数变了由 effect 清理丢掉旧结果，没有只处理一次的标记，提示条用固定 id `projects-url`。
+- [x] 从商机打开的表单记下 `location.state.returnTo`（只认以 `/` 开头的），取消、× 与遮罩用替换的方式回到它，没有就换成 `/projects`；保存成功打开新项目的详情；409 用 `fields.project_id` 单独取已有的项目打开并提示。
+- [x] `ProjectFormModal.tsx`：来自商机时最上面是来源（没有标题只写客户名）与所有同事可见的提醒，步骤默认第 5 步，选项仍是 1 至 11；保存失败的提示写在按钮上方、`role="alert"`，`DEAL_NOT_WON`、404 与其他失败各用文案表的一句，手工新建与编辑只用「没有保存成功」一句，填好的内容留着；保存中 ×、遮罩与取消都不理会且按钮置灰；四个输入框 `maxLength` 200、300、100、100；外框最高 `90vh`，中间滚动，标题与按钮固定。
+- [x] `ProjectDetail.tsx`：按项目 id 单独取一次 `deal`，结果带着项目 id，换了项目就不用旧结果；有来源时标题下一行显示「来自商机：标题」、状态徽章（现有 `Badge`）与客户名，打得开客户时客户名是到 `/contacts?contact=<id>` 的链接；取不到或为空不显示这一行，取回之前不占位。
+- [x] `Contacts/index.tsx` 认 `?contact=`：取那位客户打开详情，404 与其他失败提示不同，最后才换成 `/contacts`，旧结果丢掉，提示条固定 id `contacts-url`。
+- [x] 文案中英两份照 README 文案表，放 `projects` 与 `contacts` 命名空间；样式只用现有 Tailwind 类名，没有引入画板的样式文件。
+
+**偏离了什么**
+
+- 手工新建与编辑时，客户名必填的提示在再次保存且通过检查后会清掉，以前会一直留着。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱，未启动前端与后端）。
+
+---
+
 ## CRM-TASK-142 从商机建项目的接口，漏斗与项目详情返回关联
 
 设计：docs/won-deal-to-project.md 第 4.1 至 4.4 节与第 4.6 节；设计闸门 kelvinpang90/acuven_crm_demo#388。
