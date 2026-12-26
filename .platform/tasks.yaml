@@ -4247,7 +4247,7 @@ tasks:
     purpose: >-
       按 docs/won-deal-to-project.md 第 4.1 至 4.4 节与第 4.6 节，加两个接口，项目详情返回来源，漏斗返回项目 id，项目的文字字段加长度检查。
       只做接口：规则在业务函数里，不改前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-141
     acceptance_criteria:
