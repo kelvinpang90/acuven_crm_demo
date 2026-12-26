@@ -5,6 +5,27 @@
   "targets": "销售目标设置",
   "integrations": "集成配置",
   "industries": "行业配置",
+  "companyProfile": "公司资料",
+  "company": {
+    "title": "公司资料",
+    "note": "印在报价单上。改了之后，已经定稿的报价不受影响。",
+    "name": "公司名称",
+    "sstNo": "SST 登记号",
+    "address": "地址",
+    "phone": "电话",
+    "email": "邮箱",
+    "taxRate": "默认 SST 税率 %",
+    "terms": "默认条款",
+    "save": "保存",
+    "saved": "已保存",
+    "saveFailed": "没有保存成功，请再试一次",
+    "loadFailed": "暂时读不到公司资料，请刷新再试",
+    "errors": {
+      "required": "必填",
+      "number": "请填数字，最多两位小数",
+      "taxRate": "要在 0 到 100 之间"
+    }
+  },
   "userManagement": {
     "title": "用户管理",
     "newUser": "新建用户",

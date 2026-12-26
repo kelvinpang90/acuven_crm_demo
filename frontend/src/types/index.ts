@@ -285,6 +285,23 @@ export interface ProjectInput {
   current_step: number;
 }
 
+// GET/PUT /company-profile (docs/quotation.md 3.2). Never filled in, every text
+// is empty and the tax rate "0.00"; the rate is a two-decimal string.
+export interface CompanyProfile {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  sst_no: string;
+  default_tax_rate: string;
+  default_terms: string;
+}
+
+// PUT body: only `name` is required; a tax rate not sent is 0.
+export type CompanyProfileInput = Omit<CompanyProfile, 'default_tax_rate'> & {
+  default_tax_rate?: string;
+};
+
 // === API Response ===
 export interface ApiResponse<T = unknown> {
   success: boolean;

@@ -5,6 +5,27 @@
   "targets": "Sales Targets",
   "integrations": "Integrations",
   "industries": "Industries",
+  "companyProfile": "Company profile",
+  "company": {
+    "title": "Company profile",
+    "note": "Printed on quotations. Issued quotations are not affected by later changes.",
+    "name": "Company name",
+    "sstNo": "SST registration no.",
+    "address": "Address",
+    "phone": "Phone",
+    "email": "Email",
+    "taxRate": "Default SST rate %",
+    "terms": "Default terms",
+    "save": "Save",
+    "saved": "Saved",
+    "saveFailed": "Not saved. Please try again.",
+    "loadFailed": "Couldn't load the company profile. Refresh to try again.",
+    "errors": {
+      "required": "Required",
+      "number": "Enter a number with up to 2 decimals",
+      "taxRate": "Must be between 0 and 100"
+    }
+  },
   "userManagement": {
     "title": "User Management",
     "newUser": "New User",

@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-152 设置里的公司资料，手机上设置导航移到上方
+
+设计：docs/quotation.md 第六节、3.2 与 4.1，视觉稿 docs/design/quotation/README.md 与画板 settings-desktop、settings-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Settings/index.tsx`：导航最后加「公司资料」，路由 `/settings/company`，沿用设置页现有的 `canManageSettings` 限制。md 以下导航在内容上方横向滑动（`overflow-x-auto`，左右贴到页边），每一项至少 44px 高、不换行，打开或换页时把当前那一项滑到中间；内容占满宽度。md 及以上的类名与原来相同，桌面不变；其他设置页的内容没有改。
+- [x] 新文件 `frontend/src/pages/Settings/Company/index.tsx`：打开时 `GET /company-profile` 读现有内容填进表单；读取失败时在页面里显示「暂时读不到公司资料，请刷新再试」（`role="alert"`），不显示表单。七栏照画板：公司名称（必填）与 SST 登记号、地址占一行、电话与邮箱、默认 SST 税率 %（靠右）、默认条款（多行，保留换行）；桌面两栏，手机一栏，保存按钮在手机上占满宽度。文字框按 3.2 用 `maxLength` 限制长度（100、50、300、50、100、1000）。
+- [x] 保存前检查：公司名称去首尾空白后不能为空（「必填」）；税率要是最多两位小数的数字（「请填数字，最多两位小数」）且在 0 到 100 之间（「要在 0 到 100 之间」），`-0` 算 0；错误写在那一栏下面（`role="alert"`），有错不发请求。税率空着时不传，由后端当作 0（第十一节第 11 条）。保存中整张表单与按钮停用，并防重复提交；成功提示条「已保存」并用应答回填表单，失败提示条「没有保存成功，请再试一次」，填好的内容留着，不显示后端的英文信息。
+- [x] 新文件 `frontend/src/services/companyProfile.ts`（`get`、`replace`），`frontend/src/types/index.ts` 新增 `CompanyProfile` 与 `CompanyProfileInput`。
+- [x] `frontend/src/locales/{zh,en}/settings.json` 新增 `companyProfile` 与 `company` 段，文案照 README 文案表；只用项目现有的 Tailwind 类名与 `card`、`input`、`btn-primary`，没有引入 `quotation.css`。
+
+**偏离了什么**
+
+- 文字框的 `maxLength` 按 UTF-16 计数，基本多文种平面以外的字符（如表情符号）算两个字，比后端按字符计数的上限略严。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-151 报价单的全部接口与 PDF 下载
 
 设计：docs/quotation.md 第 4.3、4.4 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。
