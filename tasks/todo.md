@@ -14,7 +14,6 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
-1. `CRM-TASK-155` 漏斗卡片与客户详情加报价单入口
 
 ### 已阻塞
 
