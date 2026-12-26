@@ -4406,7 +4406,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第 3.2、4.1、4.2、4.3 节与第十一节，公司资料存在 settings 表的 company_profile 键，登录的人能读，管理员能改。
       规则与接口合在一项：只有读和写一个键，拆开都不成形（设计第九节）。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - GET /api/company-profile 要登录，没填过时回 200，文字都是空字符串、default_tax_rate 为 0.00；PUT 只有管理员能用，其他角色是现有的 403，整份替换，成功返回存好的内容；都用统一成功外壳
