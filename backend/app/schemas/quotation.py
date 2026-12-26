@@ -1,5 +1,5 @@
-"""Quotation draft request bodies (docs/quotation.md 4.1 and section 11 items 6
-and 11).
+"""Quotation request bodies: drafts and issuing (docs/quotation.md 4.1, 4.4 and
+section 11 items 6 and 11).
 
 Text is trimmed before its length is checked; the customer address and the
 item descriptions are made one line, the terms keep their newlines. Numbers
@@ -157,3 +157,11 @@ class QuotationCreate(QuotationFields):
 
 class QuotationUpdate(QuotationFields):
     version: int
+
+
+class QuotationIssue(BaseModel):
+    """Issuing (section 11 item 6): the version the page saw, and whether the
+    deal's amount follows; not sent is false."""
+
+    version: int
+    update_deal_amount: bool = False
