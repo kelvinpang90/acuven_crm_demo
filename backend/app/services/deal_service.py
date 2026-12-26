@@ -10,6 +10,7 @@ from app.models.activity import Activity
 from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.user import User
+from app.services import project_service
 
 VALID_STATUSES = {"lead", "following", "negotiating", "won", "lost"}
 VALID_PRIORITIES = {"high", "mid", "low"}
@@ -66,7 +67,9 @@ async def list_deals(
     query = query.order_by(Deal.created_at.desc())
     result = await db.execute(query)
     deals = result.scalars().all()
-    return [await _deal_to_dict(db, d) for d in deals]
+    # One query for every deal's project (docs/won-deal-to-project.md 4.3).
+    project_ids = await project_service.project_ids_by_deal(db, [d.id for d in deals])
+    return [await _deal_to_dict(db, d, project_ids) for d in deals]
 
 
 async def get_deal(db: AsyncSession, deal_id: str) -> Optional[dict]:
@@ -200,7 +203,14 @@ async def _get_contact(db: AsyncSession, contact_id: str) -> Optional[Contact]:
     return result.scalar_one_or_none()
 
 
-async def _deal_to_dict(db: AsyncSession, deal: Deal) -> dict:
+async def _deal_to_dict(
+    db: AsyncSession, deal: Deal, project_ids: Optional[dict[str, str]] = None
+) -> dict:
+    """`project_ids` is the deal id -> project id map a list has fetched for
+    all its deals at once; a single deal looks its own up."""
+    if project_ids is None:
+        project_ids = await project_service.project_ids_by_deal(db, [deal.id])
+
     contact_name = None
     contact_company = None
     contact = await _get_contact(db, deal.contact_id)
@@ -229,6 +239,7 @@ async def _deal_to_dict(db: AsyncSession, deal: Deal) -> dict:
         "lost_reason": deal.lost_reason,
         "lost_note": deal.lost_note,
         "lost_at": deal.lost_at.isoformat() if deal.lost_at else None,
+        "project_id": project_ids.get(deal.id),
         "created_at": deal.created_at.isoformat() if deal.created_at else None,
         "updated_at": deal.updated_at.isoformat() if deal.updated_at else None,
     }
