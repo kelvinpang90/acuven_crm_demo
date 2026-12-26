@@ -64,6 +64,26 @@
     "customer_required": "Customer name is required"
   },
   "no_projects": "No projects yet",
+  "from_deal": {
+    "source": "From deal: {{title}} · {{customer}}",
+    "source_no_title": "From deal: {{customer}}",
+    "visibility": "Once saved, everyone on the team can see the customer name and address."
+  },
+  "deal_source": {
+    "from_deal": "From deal: {{title}}",
+    "from_deal_no_title": "From deal:",
+    "customer": "Customer: "
+  },
+  "errors": {
+    "save_failed": "Not saved. Please try again.",
+    "deal_not_won": "This deal is no longer won, so a project can't be created.",
+    "deal_not_found": "Deal not found, or you don't have access to it.",
+    "open_failed": "Couldn't open it. Please try again.",
+    "project_not_found": "This project doesn't exist or was deleted."
+  },
+  "notices": {
+    "project_exists": "This deal already has a project. Opened it for you."
+  },
   "warranty_confirm": {
     "title": "Warranty confirmation",
     "intro": "Before entering warranty, have the customer confirm satisfaction and sign.",

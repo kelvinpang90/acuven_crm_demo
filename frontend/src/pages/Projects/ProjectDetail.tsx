@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import dayjs from 'dayjs';
 import { projectsApi } from '@/services/projects';
 import { PROJECT_STEPS, TOTAL_STEPS, stepName, getAlertLevel } from './steps';
 import WarrantyConfirmModal from './WarrantyConfirmModal';
 import ProjectAiReport from './ProjectAiReport';
-import type { Project, ProjectAlertLevel, ProjectStepHistory } from '@/types';
+import Badge from '@/components/common/Badge';
+import type { Project, ProjectAlertLevel, ProjectDealSource, ProjectStepHistory } from '@/types';
 
 const BADGE: Record<ProjectAlertLevel, string> = {
   normal: 'bg-status-following-bg text-status-following',
@@ -26,6 +28,26 @@ export default function ProjectDetail({ project, onClose, onChanged, onEdit, onD
   const { t } = useTranslation('projects');
   const [advancing, setAdvancing] = useState(false);
   const [showWarrantyConfirm, setShowWarrantyConfirm] = useState(false);
+  // The source deal, fetched once per project; only the detail call carries it.
+  const [deal, setDeal] = useState<{ projectId: string; source: ProjectDealSource } | null>(null);
+
+  useEffect(() => {
+    let stale = false;
+    projectsApi
+      .getProject(project.id)
+      .then((p) => {
+        if (!stale && p.deal) setDeal({ projectId: project.id, source: p.deal });
+      })
+      .catch(() => {
+        /* no source line */
+      });
+    return () => {
+      stale = true;
+    };
+  }, [project.id]);
+
+  // A result for another project is dropped.
+  const source = deal?.projectId === project.id ? deal.source : null;
 
   const level = getAlertLevel(project);
   const atFinal = project.current_step >= TOTAL_STEPS;
@@ -79,6 +101,29 @@ export default function ProjectDetail({ project, onClose, onChanged, onEdit, onD
               <p className="text-xs text-text-muted mt-0.5 truncate">
                 {[project.address, project.service_type, project.project_manager].filter(Boolean).join(' · ')}
               </p>
+              {source && (
+                <p className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-secondary">
+                  <span>
+                    {source.title
+                      ? t('deal_source.from_deal', { title: source.title })
+                      : t('deal_source.from_deal_no_title')}
+                  </span>
+                  <Badge value={source.status} />
+                  <span>
+                    {t('deal_source.customer')}
+                    {source.contact_id ? (
+                      <Link
+                        to={`/contacts?contact=${encodeURIComponent(source.contact_id)}`}
+                        className="text-primary hover:underline"
+                      >
+                        {source.contact_name}
+                      </Link>
+                    ) : (
+                      source.contact_name
+                    )}
+                  </span>
+                </p>
+              )}
             </div>
             <button
               onClick={onClose}

@@ -119,6 +119,8 @@
     "id": "Customer ID (add deal only)"
   },
   "phoneConflict": "Phone conflict",
+  "openContactNotFound": "Contact not found, or you don't have access to it.",
+  "openContactFailed": "Couldn't open it. Please try again.",
   "workbenchReply": "Reply in workbench",
   "workbenchPopupBlocked": "The browser blocked the new tab. Allow pop-ups for this site and try again.",
   "workbenchForbidden": "You do not have permission to reply to this customer",

@@ -1,18 +1,39 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { projectsApi } from '@/services/projects';
+import toast from 'react-hot-toast';
+import { projectsApi, projectApiError } from '@/services/projects';
 import { getAlertLevel, getStaleDays } from './steps';
 import ProjectRow from './ProjectRow';
 import ProjectDetail from './ProjectDetail';
 import ProjectFormModal from './ProjectFormModal';
-import type { Project, ProjectAlertLevel } from '@/types';
+import type { Project, ProjectAlertLevel, ProjectDealPrefill } from '@/types';
 import Skeleton from '@/components/common/Skeleton';
 import EmptyState from '@/components/common/EmptyState';
 
 type AlertFilter = 'all' | 'urgent' | 'watch' | 'normal';
 
+// One fixed id, so a handler run twice (dev StrictMode) shows one notice.
+const TOAST_ID = 'projects-url';
+
+interface FormState {
+  open: boolean;
+  project: Project | null;
+  // Create from a won deal; `returnTo` is where Cancel goes back to.
+  fromDeal?: { dealId: string; prefill: ProjectDealPrefill; returnTo: string | null } | null;
+}
+
+const CLOSED_FORM: FormState = { open: false, project: null };
+
 export default function ProjectsPage() {
   const { t } = useTranslation('projects');
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [searchParams] = useSearchParams();
+  const fromDealParam = searchParams.get('from_deal');
+  const projectParam = searchParams.get('project');
+  const returnTo = (location.state as { returnTo?: unknown } | null)?.returnTo;
+
   const [projects, setProjects] = useState<Project[]>([]);
   const [loading, setLoading] = useState(true);
   const [pmFilter, setPmFilter] = useState<string>('all');
@@ -20,22 +41,112 @@ export default function ProjectsPage() {
 
   // Modal state
   const [detail, setDetail] = useState<Project | null>(null);
-  const [form, setForm] = useState<{ open: boolean; project: Project | null }>({ open: false, project: null });
+  const [form, setForm] = useState<FormState>(CLOSED_FORM);
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
-    try {
-      setProjects(await projectsApi.getProjects());
-    } catch {
-      /* ignore */
-    }
-    setLoading(false);
+  // The latest list load; the from-deal form waits for it so the manager
+  // picker has its names (docs/won-deal-to-project.md 五). Never rejects.
+  const listLoad = useRef<Promise<void>>(Promise.resolve());
+
+  const load = useCallback(() => {
+    const run = (async () => {
+      try {
+        setProjects(await projectsApi.getProjects());
+      } catch {
+        /* ignore */
+      }
+      setLoading(false);
+    })();
+    listLoad.current = run;
+    return run;
   }, []);
 
   useEffect(() => {
     load();
   }, [load]);
+
+  // Fetch one project on its own and open it; `isStale` drops a result the
+  // page no longer wants. The URL is replaced last, after it is open.
+  const openProject = useCallback(
+    async (id: string, isStale: () => boolean, notice?: string) => {
+      try {
+        const p = await projectsApi.getProject(id);
+        if (isStale()) return;
+        setDetail(p);
+        if (notice) toast(notice, { id: TOAST_ID });
+      } catch (err) {
+        if (isStale()) return;
+        const { status } = projectApiError(err);
+        toast.error(t(status === 404 ? 'errors.project_not_found' : 'errors.open_failed'), { id: TOAST_ID });
+      }
+      navigate('/projects', { replace: true });
+    },
+    [navigate, t]
+  );
+
+  // ?project=<id>
+  useEffect(() => {
+    if (!projectParam) return;
+    let stale = false;
+    openProject(projectParam, () => stale);
+    return () => {
+      stale = true;
+    };
+  }, [projectParam, openProject]);
+
+  // ?from_deal=<deal id>
+  useEffect(() => {
+    if (!fromDealParam) return;
+    let stale = false;
+    const back = typeof returnTo === 'string' && returnTo.startsWith('/') ? returnTo : null;
+    (async () => {
+      let prefill: ProjectDealPrefill | null = null;
+      try {
+        [prefill] = await Promise.all([projectsApi.getDealPrefill(fromDealParam), listLoad.current]);
+      } catch (err) {
+        if (stale) return;
+        const { status, code } = projectApiError(err);
+        const message =
+          code === 'DEAL_NOT_WON'
+            ? t('errors.deal_not_won')
+            : status === 404
+            ? t('errors.deal_not_found')
+            : t('errors.open_failed');
+        toast.error(message, { id: TOAST_ID });
+        navigate('/projects', { replace: true });
+        return;
+      }
+      if (stale || !prefill) return;
+      if (prefill.project_id) {
+        await openProject(prefill.project_id, () => stale, t('notices.project_exists'));
+        return;
+      }
+      setDetail(null);
+      setForm({ open: true, project: null, fromDeal: { dealId: fromDealParam, prefill, returnTo: back } });
+      navigate('/projects', { replace: true });
+    })();
+    return () => {
+      stale = true;
+    };
+  }, [fromDealParam, returnTo, openProject, navigate, t]);
+
+  // Leaving the page drops results still on their way (409 after saving).
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+
+  // Cancel on a from-deal form goes back where "Create project" was clicked,
+  // replacing this entry so Back does not reopen the form.
+  const closeForm = () => {
+    const back = form.fromDeal ? form.fromDeal.returnTo ?? '/projects' : null;
+    setForm(CLOSED_FORM);
+    if (back) navigate(back, { replace: true });
+  };
 
   // Summary reflects the whole portfolio (unaffected by filters).
   const summary = useMemo(() => {
@@ -176,11 +287,20 @@ export default function ProjectsPage() {
       {form.open && (
         <ProjectFormModal
           project={form.project}
+          fromDeal={form.fromDeal}
           managers={managers}
-          onClose={() => setForm({ open: false, project: null })}
-          onSaved={() => {
-            setForm({ open: false, project: null });
+          onClose={closeForm}
+          onSaved={(saved) => {
+            const created = Boolean(form.fromDeal);
+            setForm(CLOSED_FORM);
+            // A project made from a deal opens straight away.
+            if (created) setDetail(saved);
             load();
+          }}
+          onExisting={(id) => {
+            setForm(CLOSED_FORM);
+            load();
+            openProject(id, () => !mounted.current, t('notices.project_exists'));
           }}
         />
       )}

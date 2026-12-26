@@ -249,6 +249,29 @@ export interface Project {
   signature_data: string | null; // base64 PNG data URI
   signed_at: string | null;
   history: ProjectStepHistory[];
+  // Only GET /projects/{id} carries this; null when there is no source the
+  // caller may see (docs/won-deal-to-project.md 4.4).
+  deal?: ProjectDealSource | null;
+}
+
+// The deal a project was built from. `contact_id` is null when the caller
+// may not open the customer.
+export interface ProjectDealSource {
+  title: string | null;
+  status: DealStatus;
+  contact_id: string | null;
+  contact_name: string;
+}
+
+// GET /projects/from-deal/{deal_id}: `project_id` set when the deal already
+// has a project, otherwise the last three fields prefill the form (4.1).
+export interface ProjectDealPrefill {
+  project_id: string | null;
+  deal_title: string | null;
+  contact_name: string;
+  customer_name: string;
+  address: string;
+  service_type: string;
 }
 
 // Editable fields for create/update (matches backend ProjectCreate/Update).

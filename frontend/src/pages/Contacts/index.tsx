@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import axios from 'axios';
+import toast from 'react-hot-toast';
 import { contactsApi, type ContactListParams } from '@/services/contacts';
 import { autocountApi } from '@/services/autocount';
 import { useIsMobile } from '@/hooks/useBreakpoint';
@@ -18,9 +20,14 @@ import type { Contact } from '@/types';
 
 type SortField = 'deal_value' | 'last_contact' | 'created_at';
 
+// One fixed id, so a handler run twice (dev StrictMode) shows one notice.
+const TOAST_ID = 'contacts-url';
+
 export default function ContactsPage() {
   const { t } = useTranslation('contacts');
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const contactParam = searchParams.get('contact');
   const isMobile = useIsMobile();
   const user = useAuthStore((s) => s.user);
   const canArchive = user?.role === 'admin' || user?.role === 'manager';
@@ -68,6 +75,26 @@ export default function ContactsPage() {
   }, [params, loadUnassignedCount]);
 
   useEffect(() => { load(); }, [load]);
+
+  // ?contact=<id> opens that contact's detail (docs/won-deal-to-project.md 五).
+  // The URL is replaced last, after it is open; a stale result is dropped.
+  useEffect(() => {
+    if (!contactParam) return;
+    let stale = false;
+    (async () => {
+      try {
+        const res = await contactsApi.getContact(contactParam);
+        if (stale) return;
+        setSelected(res.data.data);
+      } catch (err) {
+        if (stale) return;
+        const notFound = axios.isAxiosError(err) && err.response?.status === 404;
+        toast.error(t(notFound ? 'openContactNotFound' : 'openContactFailed'), { id: TOAST_ID });
+      }
+      navigate('/contacts', { replace: true });
+    })();
+    return () => { stale = true; };
+  }, [contactParam, navigate, t]);
 
   const handleDelete = async () => {
     if (!deleting) return;
