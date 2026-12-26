@@ -4278,7 +4278,7 @@ tasks:
     purpose: >-
       按 docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md，项目页认 from_deal 与 project 两个网址参数，表单能预填并显示失败提示，详情显示来自哪一单，客户页认 contact 参数。
       外观照 docs/design/won-to-project/boards 里 form 与 detail 开头的画板。不加入口，那是 CRM-TASK-144。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-142
     acceptance_criteria:
