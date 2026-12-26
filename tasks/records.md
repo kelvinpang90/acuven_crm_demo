@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-147 公司资料的读写规则与接口
+
+设计：docs/quotation.md 第 3.2、4.1、4.2、4.3 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] 新路由 `backend/app/routers/company_profile.py`，在 `main.py` 挂到 `/api/company-profile`：`GET` 要登录（`get_current_user`），`PUT` 用 `require_role("admin")`，其他角色是现有的 403 `Permission denied`；没登录沿用现有检查。`PUT` 整份替换，由路由 `await db.commit()`，再读一次返回存好的内容；两个都用 `ok()` 统一成功外壳。
+- [x] 新请求模型 `backend/app/schemas/company_profile.py` 的 `CompanyProfileUpdate`：文字先去首尾空白再查长度（100、300、50、100、50、1000）；`name` 必填，只有空白算空；`address` 用 `one_line` 把换行与连续空白换成一个空格；`default_terms` 只去首尾空白、保留换行；`default_tax_rate` 收字符串或数字，0 至 100，按数值算最多两位小数（`10.500` 算两位、`1e1` 收下），不是有限数也拒绝，通过后统一成两位小数；只有 `name` 必填，其余没传是空字符串与 0，传 null 是 422；多余的键忽略。
+- [x] 新文件 `backend/app/utils/money.py`：`round_money` 按四舍五入（逢五进一）统一成两位小数、负零换成 0.00；`money_str` 转成两位小数的字符串（`format(..., "f")`，不用科学记数法）。
+- [x] 新文件 `backend/app/utils/text.py`：`one_line(text, limit=None)`，由 `project_service._one_line` 移来，不传上限时只换成一行、去首尾空白；`project_service` 改用它，两处调用都传原来的上限，行为不变，删掉了它自己的正则与 `re` 引入。
+- [x] 新服务 `backend/app/services/company_profile_service.py`：`get_company_profile` 读整份（没有那一行时文字为空字符串、税率 `0.00`），`get_seller` 读定稿要抄的 `name`、`address`、`phone`、`email`、`sst_no`；`replace_company_profile` 整份写入 `settings` 的 `company_profile` 键，税率用 `money_str` 存成字符串，只 flush，不提交。
+- [x] 新测试 `backend/tests/test_company_profile_api.py`，用照 `test_deal_lost_api.py` 写的 `committing_client`：没填过、写入后读回、再写整份替换、只传名称、多余的键、管理员与经理与销售三种角色、没带令牌与令牌无效、各种坏税率（含 18.505、负数、超过 100、空值、NaN）、名称缺失或只有空白、null、各栏超长与去空白后刚好、地址换成一行后再算长度、条款保留换行；`1e1` 与 `-0.00`（字符串与 JSON 数字原样）存成 `10.00` 与 `0.00`；JSON 列里税率是字符串；服务的两个读函数；不动其他键；`round_money`、`money_str` 与 `one_line` 各自的边界。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-146 新建报价单表，清库时一并清掉报价与公司资料
 
 设计：docs/quotation.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#400。
