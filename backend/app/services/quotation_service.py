@@ -1,5 +1,5 @@
-"""Quotations: prefill, list, read, create, replace, delete, issue and copy
-(docs/quotation.md 4.1, 4.2, 4.4 and section 11).
+"""Quotations: prefill, list, read, create, replace, delete, issue, copy and
+what the PDF prints (docs/quotation.md 4.1, 4.2, 4.4, sections 5 and 11).
 
 Whoever may see a deal may work on its quotations. Every function first asks
 `visible_deal`, so a deal or quotation that cannot be seen, does not exist, or
@@ -36,7 +36,11 @@ from app.schemas.quotation import (
     QuotationUpdate,
 )
 from app.services.access_service import may_access_contact, visible_deal
-from app.services.company_profile_service import get_company_profile, get_seller
+from app.services.company_profile_service import (
+    SELLER_FIELDS,
+    get_company_profile,
+    get_seller,
+)
 from app.services.quotation_calc import calculate
 from app.utils.money import money_str
 from app.utils.text import one_line
@@ -138,6 +142,43 @@ async def get_quotation(db: AsyncSession, user: User, quotation_id: int) -> dict
     if quotation is None:
         raise QuotationError("NOT_FOUND")
     return quotation_to_dict(quotation, deal, contact)
+
+
+async def get_pdf_content(db: AsyncSession, user: User, quotation_id: int) -> dict:
+    """What `quotation_pdf.build_quotation_pdf` prints (section 5).
+
+    An issued quotation prints only what it copied: its number, dates and
+    seller. A draft has no number; its date is today's Malaysian day, valid
+    until that day plus its validity days, and the seller is the company
+    profile as it is now, empty when never filled in."""
+    await _visible_quotation_deal(db, user, quotation_id)
+    quotation = await _reload(db, quotation_id)
+    if quotation is None:
+        raise QuotationError("NOT_FOUND")
+    if quotation.status == ISSUED:
+        stored = quotation.seller or {}
+        seller = {field: str(stored.get(field) or "") for field in SELLER_FIELDS}
+        issue_date, valid_until = quotation.issue_date, quotation.valid_until
+    else:
+        seller = await get_seller(db)
+        issue_date = malaysia_date(_utcnow())
+        valid_until = issue_date + timedelta(days=quotation.validity_days)
+    return {
+        "number": quotation_number(quotation),
+        "issue_date": _date_str(issue_date),
+        "valid_until": _date_str(valid_until),
+        "seller": seller,
+        "customer_name": quotation.customer_name,
+        "customer_company": quotation.customer_company,
+        "customer_address": quotation.customer_address,
+        "items": [dict(item) for item in quotation.items],
+        "subtotal": money_str(quotation.subtotal),
+        "discount": money_str(quotation.discount),
+        "tax_rate": money_str(quotation.tax_rate),
+        "tax_amount": money_str(quotation.tax_amount),
+        "total": money_str(quotation.total),
+        "terms": quotation.terms,
+    }
 
 
 # ---------------------------------------------------------------------------
