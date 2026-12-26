@@ -6,7 +6,6 @@ No project dict carries `deal_id`: whoever cannot see the deal must not learn
 that the project has one (docs/won-deal-to-project.md 4.4).
 """
 
-import re
 import uuid
 from datetime import datetime
 from typing import Optional
@@ -21,6 +20,7 @@ from app.models.deal import Deal
 from app.models.project import Project, ProjectStepHistory
 from app.models.user import User
 from app.services.access_service import may_access_contact, may_access_deal
+from app.utils.text import one_line
 
 MIN_STEP = 1
 MAX_STEP = 12
@@ -30,7 +30,6 @@ MAX_STEP = 12
 FROM_DEAL_DEFAULT_STEP = 5
 _ADDRESS_LIMIT = 300
 _SERVICE_TYPE_LIMIT = 100
-_WHITESPACE = re.compile(r"\s+")
 
 
 class ProjectFromDealError(Exception):
@@ -134,14 +133,14 @@ async def get_deal_prefill(db: AsyncSession, user: User, deal_id: str) -> dict:
     # so does not get the address; the name is on the deal all along.
     address = ""
     if await may_access_contact(db, user, contact.id):
-        address = _one_line(contact.address, _ADDRESS_LIMIT)
+        address = one_line(contact.address, _ADDRESS_LIMIT)
     return {
         "project_id": project_id,
         "deal_title": deal.title,
         "contact_name": contact.name,
         "customer_name": contact.name,
         "address": address,
-        "service_type": _one_line(deal.title, _SERVICE_TYPE_LIMIT),
+        "service_type": one_line(deal.title, _SERVICE_TYPE_LIMIT),
     }
 
 
@@ -364,12 +363,6 @@ async def _live_project_id(db: AsyncSession, deal_id: str) -> Optional[str]:
         select(Project.id).where(Project.deal_id == deal_id, Project.deleted_at.is_(None))
     )
     return result.scalar_one_or_none()
-
-
-def _one_line(text: Optional[str], limit: int) -> str:
-    """Newlines and runs of whitespace become one space, the ends are trimmed,
-    then the first `limit` characters are kept without a trailing space."""
-    return _WHITESPACE.sub(" ", text or "").strip()[:limit].rstrip()
 
 
 async def _load_history(db: AsyncSession, project_id: str) -> list[ProjectStepHistory]:

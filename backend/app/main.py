@@ -11,6 +11,7 @@ from app.routers import (
     analytics,
     auth,
     autocount,
+    company_profile,
     contacts,
     dashboard,
     deals,
@@ -77,6 +78,7 @@ app.include_router(sales_targets.router, prefix="/api/sales-targets", tags=["sal
 app.include_router(deals.router, prefix="/api/deals", tags=["deals"])
 app.include_router(projects.router, prefix="/api/projects", tags=["projects"])
 app.include_router(autocount.router, prefix="/api/autocount", tags=["autocount"])
+app.include_router(company_profile.router, prefix="/api/company-profile", tags=["company_profile"])
 # No /api prefix: the path ai_chatbot_demo pushes to (docs/chatbot-events.md section 4).
 app.include_router(internal_chatbot.router, prefix="/internal/chatbot", tags=["internal"])
 
