@@ -17,6 +17,7 @@ export interface PipelineStageDeal {
   lost_reason: LostReason | null;
   lost_note: string | null;
   lost_at: string | null;
+  project_id: string | null;
 }
 
 export interface PipelineStage {

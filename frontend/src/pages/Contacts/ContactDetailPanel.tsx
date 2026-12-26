@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import axios from 'axios';
 import { useIsMobile } from '@/hooks/useBreakpoint';
@@ -101,13 +102,17 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
     return () => { current = false; };
   }, [contact.id]);
 
+  // A list for a previous contact that arrives after switching is dropped, so
+  // "Create project" cannot open the wrong deal (docs/won-deal-to-project.md 5).
   const loadDeals = async () => {
+    const requestedContactId = contact.id;
     setDealsLoading(true);
     try {
-      const res = await dealsApi.getDeals(contact.id);
+      const res = await dealsApi.getDeals(requestedContactId);
+      if (activeContactId.current !== requestedContactId) return;
       setDeals(res.data.data ?? []);
     } catch { /* ignore */ }
-    setDealsLoading(false);
+    if (activeContactId.current === requestedContactId) setDealsLoading(false);
   };
 
   const loadAutocountDocs = async () => {
@@ -119,7 +124,7 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
     setAutocountLoading(false);
   };
 
-  useEffect(() => { loadDeals(); loadAutocountDocs(); }, [contact.id]);
+  useEffect(() => { setDeals([]); loadDeals(); loadAutocountDocs(); }, [contact.id]);
 
   const handleAddDeal = async () => {
     setSavingDeal(true);
@@ -301,7 +306,8 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
             ) : (
               <div className="space-y-2">
                 {deals.map((d) => (
-                  <div key={d.id} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-dark-bg border border-dark-border/50">
+                  <div key={d.id} className="p-2 rounded-lg bg-dark-bg border border-dark-border/50">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex-1 min-w-0">
                       {d.title && <p className="text-xs font-medium text-text-primary truncate">{d.title}</p>}
                       <div className="flex items-center gap-1 mt-0.5">
@@ -328,6 +334,16 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
                       </svg>
                     </button>
+                  </div>
+                  {(d.project_id || d.status === 'won') && (
+                    <Link
+                      to={d.project_id ? `/projects?project=${d.project_id}` : `/projects?from_deal=${d.id}`}
+                      state={{ returnTo: `/contacts?contact=${contact.id}` }}
+                      className="flex items-center gap-1.5 -mx-2 -mb-2 mt-2 px-2 min-h-[44px] md:min-h-[36px] border-t border-dark-border/50 rounded-b-lg text-xs font-medium text-primary hover:bg-dark-hover transition-colors"
+                    >
+                      {d.project_id ? t('common:dealProject.view') : t('common:dealProject.create')}
+                    </Link>
+                  )}
                   </div>
                 ))}
               </div>

@@ -102,6 +102,8 @@ export interface Deal {
   lost_reason: LostReason | null;
   lost_note: string | null;
   lost_at: string | null;
+  // The deal's project that is not deleted (docs/won-deal-to-project.md 4.3).
+  project_id: string | null;
   created_at: string;
   updated_at: string;
 }
