@@ -15,7 +15,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 
 from passlib.context import CryptContext
-from sqlalchemy import text
+from sqlalchemy import delete, text
 
 from app.database import AsyncSessionLocal, engine
 from app.models.activity import Activity
@@ -24,6 +24,7 @@ from app.models.deal import Deal
 from app.models.message import Message
 from app.models.routing_rule import RoutingRule
 from app.models.sales_target import SalesTarget
+from app.models.setting import Setting
 from app.models.task import Task
 from app.models.user import User
 
@@ -56,10 +57,14 @@ async def wipe(session):
         "routing_rules",
         "autocount_documents",
         "ai_requests",
+        "quotations",
         "deals",
         "contacts",
     ]:
         await session.execute(text(f"DELETE FROM {table}"))
+    # The company profile goes with the quotations (docs/quotation.md Q6); other
+    # settings stay. `key` is a MySQL reserved word, so let the ORM quote it.
+    await session.execute(delete(Setting).where(Setting.key == "company_profile"))
     # MySQL checks users.manager_id row by row inside one DELETE, so a manager
     # deleted before their reports fails the wipe; unlink them first.
     await session.execute(text("UPDATE users SET manager_id = NULL"))
