@@ -1,0 +1,100 @@
+/* Values copied from frontend/tailwind.config.js and src/index.css. No new colours. */
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #f1f5f9; color: #0f172a;
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1 { margin: 0 0 16px; font-size: 22px; line-height: 30px; }
+h2, h3, h4, p { margin: 0; }
+.muted { color: #94a3b8; } .sec { color: #64748b; } .link { color: #3b82f6; }
+
+/* Page frame, as it is today (sidebar and tab bar are only sketched). */
+.side { position: fixed; inset: 0 auto 0 0; width: 200px; background: #fff; border-right: 1px solid #e2e8f0; }
+.logo { height: 64px; padding: 0 20px; display: flex; align-items: center; border-bottom: 1px solid #e2e8f0;
+  font-size: 20px; font-weight: 700; color: #3b82f6; }
+.side a { display: block; margin: 4px 8px; padding: 9px 12px; border-radius: 8px; color: #64748b; font-weight: 500; }
+.side a.on { background: rgba(59, 130, 246, .1); color: #3b82f6; }
+main.desk { margin-left: 200px; padding: 24px; }
+main.phone { padding: 16px 16px 76px; }
+.tabs { position: fixed; inset: auto 0 0; height: 56px; display: flex; align-items: center; justify-content: space-around;
+  background: #fff; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 10px; }
+
+/* Pipeline */
+.board { display: flex; gap: 12px; }
+.phone .board { overflow: hidden; }
+.col { flex: 1; min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-top: 2px solid #3b82f6; border-radius: 8px; }
+.phone .col { flex: 0 0 260px; }
+.col.following { border-top-color: #06b6d4; } .col.negotiating { border-top-color: #f97316; }
+.col.won { border-top-color: #22c55e; } .col.lost { border-top-color: #ef4444; }
+.col header { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+.col header div { display: flex; justify-content: space-between; font-weight: 600; }
+.count { padding: 1px 8px; border-radius: 99px; background: #e8edf5; color: #94a3b8; font-size: 12px; font-weight: 400; }
+.col header p { margin-top: 4px; font-size: 12px; color: #94a3b8; }
+.cards { padding: 8px; display: grid; gap: 8px; }
+.deal { min-width: 0; padding: 12px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; }
+.deal .name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.deal p { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.face { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 11px;
+  font-weight: 700; background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+.between { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+.badge { padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+.high, .b-lost { color: #f87171; background: rgba(239, 68, 68, .15); }
+.mid, .b-negotiating { color: #fbbf24; background: rgba(245, 158, 11, .15); }
+.low { color: #60a5fa; background: rgba(59, 130, 246, .15); }
+.b-following, .b-ok { color: #4ade80; background: rgba(34, 197, 94, .15); }
+.b-won { color: #a78bfa; background: rgba(139, 92, 246, .15); }
+.why { margin-top: 8px !important; padding-top: 8px; border-top: 1px solid #e2e8f0; }
+
+/* New: the project link under a deal, outside the drag area. */
+.project { display: flex; align-items: center; gap: 6px; margin: 8px -12px -12px; padding: 0 12px; min-height: 36px;
+  border-top: 1px solid #e2e8f0; color: #3b82f6; font-size: 12px; font-weight: 500; }
+.phone .project, .full .project { min-height: 44px; }
+.item .project { margin: 8px -10px -8px; padding: 0 10px; }
+
+/* Project list behind the dialogs */
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+.phone .kpis { grid-template-columns: 1fr 1fr; }
+.kpis div { padding: 14px 16px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; color: #64748b; font-size: 12px; }
+.kpis b { display: block; margin-top: 4px; font-size: 22px; color: #0f172a; }
+.rows { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+.rows div { padding: 14px 16px; border-bottom: 1px solid #e2e8f0; border-left: 4px solid #4ade80; }
+.rows div:last-child { border-bottom: 0; }
+.rows p { font-size: 12px; color: #94a3b8; }
+
+/* The project page's own dialogs: ProjectFormModal and ProjectDetail. */
+.shade { position: fixed; inset: 0; background: rgba(0, 0, 0, .5); }
+.dialog { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 448px; max-width: calc(100vw - 32px);
+  max-height: 90vh; display: flex; flex-direction: column; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+.dialog.wide { width: 672px; }
+.dialog > header { padding: 16px; display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid #e2e8f0; }
+.dialog h2 { font-size: 16px; font-weight: 600; }
+.dialog .body { padding: 16px; overflow: hidden; }
+.dialog > footer { padding: 16px; display: flex; justify-content: flex-end; gap: 8px; border-top: 1px solid #e2e8f0; }
+.from { margin-bottom: 16px; padding: 10px 12px; border-radius: 8px; background: rgba(59, 130, 246, .1); font-size: 13px; }
+.from p { margin-top: 2px; color: #64748b; font-size: 12px; }
+.field { margin-top: 14px; } .field:first-child { margin-top: 0; }
+.label { display: block; margin-bottom: 4px; font-size: 12px; color: #94a3b8; }
+.label i { color: #f87171; font-style: normal; }
+.input { min-height: 38px; padding: 8px 12px; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; }
+.bad { margin: 0 16px 16px; padding: 10px 12px; border: 1px solid rgba(239, 68, 68, .3); border-radius: 8px;
+  background: rgba(239, 68, 68, .1); color: #b91c1c; }
+.btn { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: none; color: #94a3b8; }
+.btn.go { color: #fff; background: #3b82f6; }
+.btn.line { border: 1px solid #e2e8f0; color: #64748b; } .btn.del { border: 1px solid #e2e8f0; color: #f87171; }
+.bar { padding: 12px; display: flex; gap: 8px; border-bottom: 1px solid #e2e8f0; }
+.bar .gap { flex: 1; }
+.source { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: #64748b; }
+.step { display: flex; gap: 12px; min-height: 40px; }
+.dot { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 50%; border: 1px solid #e2e8f0;
+  font-size: 11px; color: #94a3b8; background: #fff; }
+.dot.done { color: #fff; background: #4ade80; border-color: #4ade80; } .dot.now { color: #fff; background: #3b82f6; border-color: #3b82f6; }
+.step p { font-size: 12px; color: #94a3b8; }
+.toast { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 32px); padding: 10px 16px;
+  background: #fff; border-radius: 8px; box-shadow: 0 3px 10px rgba(0, 0, 0, .15); white-space: nowrap; }
+
+/* Contact panel */
+.panel { position: fixed; inset: 0 0 0 auto; width: 420px; background: #fff; border-left: 1px solid #e2e8f0; }
+.panel.full { width: auto; left: 0; border: 0; }
+.panel > header { padding: 16px; display: flex; justify-content: space-between; border-bottom: 1px solid #e2e8f0; font-weight: 600; }
+.panel > section { padding: 16px; }
+.item { margin-top: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f1f5f9; font-size: 12px; }
+.item .line { margin-top: 4px; display: flex; gap: 6px; align-items: center; }
