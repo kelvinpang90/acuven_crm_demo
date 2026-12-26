@@ -4626,7 +4626,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第六节与 docs/design/quotation/README.md，做报价的填写页与定稿，打开列表上的新建与草稿，只读页加复制。
       外观照 docs/design/quotation/boards 里 edit 与 issue 开头的画板。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-152
       - CRM-TASK-153
