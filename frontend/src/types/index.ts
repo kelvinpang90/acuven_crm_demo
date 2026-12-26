@@ -302,6 +302,72 @@ export type CompanyProfileInput = Omit<CompanyProfile, 'default_tax_rate'> & {
   default_tax_rate?: string;
 };
 
+// === Quotations (docs/quotation.md section 11 items 1 to 3) ===
+// Amounts, quantities and the tax rate are two-decimal strings; dates are
+// YYYY-MM-DD. `number` is null for a draft.
+export type QuotationStatus = 'draft' | 'issued';
+
+export interface QuotationDeal {
+  id: string;
+  title: string | null;
+  status: DealStatus;
+  contact_name: string;
+  amount: string;
+}
+
+export interface QuotationItem {
+  description: string;
+  quantity: string;
+  unit: string;
+  unit_price: string;
+  amount: string;
+}
+
+export interface QuotationSeller {
+  name: string;
+  address: string;
+  phone: string;
+  email: string;
+  sst_no: string;
+}
+
+export interface Quotation {
+  id: number;
+  number: string | null;
+  deal_id: string;
+  status: QuotationStatus;
+  expired: boolean;
+  version: number;
+  customer_name: string;
+  customer_company: string;
+  customer_address: string;
+  items: QuotationItem[];
+  subtotal: string;
+  discount: string;
+  tax_rate: string;
+  tax_amount: string;
+  total: string;
+  terms: string;
+  validity_days: number;
+  issue_date: string | null;
+  valid_until: string | null;
+  seller: QuotationSeller | null;
+  issued_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+  deal: QuotationDeal;
+}
+
+export type QuotationSummary = Pick<
+  Quotation,
+  'id' | 'number' | 'status' | 'expired' | 'issue_date' | 'valid_until' | 'total'
+>;
+
+export interface QuotationList {
+  deal: QuotationDeal;
+  quotations: QuotationSummary[];
+}
+
 // === API Response ===
 export interface ApiResponse<T = unknown> {
   success: boolean;

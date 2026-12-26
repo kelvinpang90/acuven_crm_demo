@@ -1,0 +1,44 @@
+{
+  "title": "报价单",
+  "back": "← 返回",
+  "draft": "草稿",
+  "not_issued": "未定稿",
+  "status": {
+    "draft": "草稿",
+    "issued": "已定稿",
+    "expired": "已过期"
+  },
+  "empty": {
+    "title": "这一单还没有报价"
+  },
+  "column": {
+    "number": "编号",
+    "date": "日期",
+    "valid_until": "有效期至",
+    "status": "状态",
+    "total": "总计"
+  },
+  "valid_until": "有效期至 {{date}}",
+  "dates": "日期 {{date}} · 有效期至 {{until}}",
+  "customer": "客户",
+  "items": "项目",
+  "item": {
+    "description": "说明",
+    "quantity": "数量",
+    "unit": "单位",
+    "unit_price": "单价 RM",
+    "amount": "金额 RM"
+  },
+  "subtotal": "小计",
+  "discount": "折扣",
+  "sst": "SST {{rate}}%",
+  "total": "总计",
+  "terms": "条款",
+  "download_pdf": "下载 PDF",
+  "errors": {
+    "deal_not_found": "找不到这一单，或你没有权限查看",
+    "quotation_not_found": "找不到这份报价，或你没有权限查看",
+    "open_failed": "暂时打不开，请再试一次",
+    "download_failed": "暂时生成不了 PDF，请再试一次"
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "title": "Quotations",
+  "back": "← Back",
+  "draft": "Draft",
+  "not_issued": "Not issued",
+  "status": {
+    "draft": "Draft",
+    "issued": "Issued",
+    "expired": "Expired"
+  },
+  "empty": {
+    "title": "No quotations for this deal yet"
+  },
+  "column": {
+    "number": "Number",
+    "date": "Date",
+    "valid_until": "Valid until",
+    "status": "Status",
+    "total": "Total"
+  },
+  "valid_until": "Valid until {{date}}",
+  "dates": "Date {{date}} · Valid until {{until}}",
+  "customer": "Customer",
+  "items": "Items",
+  "item": {
+    "description": "Description",
+    "quantity": "Qty",
+    "unit": "Unit",
+    "unit_price": "Unit price RM",
+    "amount": "Amount RM"
+  },
+  "subtotal": "Subtotal",
+  "discount": "Discount",
+  "sst": "SST {{rate}}%",
+  "total": "Total",
+  "terms": "Terms",
+  "download_pdf": "Download PDF",
+  "errors": {
+    "deal_not_found": "Deal not found, or you don't have access to it.",
+    "quotation_not_found": "Quotation not found, or you don't have access to it.",
+    "open_failed": "Couldn't open this right now. Please try again.",
+    "download_failed": "Couldn't create the PDF. Please try again."
+  }
+}
