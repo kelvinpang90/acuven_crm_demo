@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-149 报价定稿、更新商机金额与复制的规则
+
+设计：docs/quotation.md 第 4.4 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] 请求模型 `backend/app/schemas/quotation.py` 新增 `QuotationIssue`：必填 `version`，`update_deal_amount` 不传当作假，多余的键忽略。
+- [x] `backend/app/services/quotation_service.py` 新增 `issue_quotation`：先用 `visible_deal` 查（看不到为 `NOT_FOUND`），再用 `get_seller` 查公司名称（没有为 `COMPANY_PROFILE_MISSING`），然后只读这份的 `version` 与 `validity_days`（行不在或版本不同为 `QUOTATION_CHANGED`），最后一条 `id`、`status = draft`、`version` 相同的条件更新写入状态、`issued_at`、`issued_by`、`issue_date`（UTC 加 8 小时的当天）、`valid_until`（加有效天数）、只有五项的 `seller`、`version` 加 1 与 `updated_at`，没命中抛 `QUOTATION_CHANGED`；金额与各行不改；用 `populate_existing` 重新查一次再返回，另加 `deal_amount_updated`。选了更新商机金额时，再用一条商机没删除、状态不是 `won` 或 `lost` 的条件更新把金额改成小计减折扣并更新 `updated_at`，结果为真或假，没有选为空；两条语句在调用方的同一个会话与事务里，只 flush。
+- [x] 新增 `copy_quotation`：草稿与定稿都能复制，同一单新建一份草稿，抄客户三项、各行、折扣、税率、条款、有效天数与合计，不抄编号、日期与公司资料，`version` 为 1，`created_by` 为本人，原来那份不动。
+- [x] 新增 `malaysia_date`（naive UTC 时间换成马来西亚当天）与 `_utcnow`（定稿与复制取当前时间，测试替换它来跨过马来西亚午夜）；`QuotationError` 多一个 `COMPANY_PROFILE_MISSING`。定稿与复制都不写跟进记录。
+- [x] 新测试 `backend/tests/test_quotation_issue_service.py`：直接调业务函数，例 4 至 9 与例 11；只改定稿的几列、金额与各行不变；`seller` 只有五项；UTC 15:59:59 与 16:00 的定稿日期与有效期；有效天数；没选更新时商机不变、已成交与已流失、检查后商机被删除时金额不改而报价照样定稿；回滚后两边都没写；定稿后再改、删、定稿都被拒；别人先改过时用旧 version 定稿被拒而且商机金额没动；检查后被删或被改为 `QUOTATION_CHANGED`；没有公司资料或名称为空被拒、什么都没写；先 `NOT_FOUND` 再 `COMPANY_PROFILE_MISSING` 的顺序；看不到、已删除的商机或客户、不存在的编号对定稿与复制都是 `NOT_FOUND`；定稿后改公司资料与客户资料，报价里抄下的不变；复制草稿与定稿、复制后改价再定稿得到新编号、两份互不影响；不写跟进记录。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-148 报价草稿的计算、预填、新建、修改与删除规则
 
 设计：docs/quotation.md 第 4.1、4.2、4.4 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。

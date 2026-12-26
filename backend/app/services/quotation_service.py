@@ -1,14 +1,16 @@
-"""Quotation drafts: prefill, list, read, create, replace and delete
+"""Quotations: prefill, list, read, create, replace, delete, issue and copy
 (docs/quotation.md 4.1, 4.2, 4.4 and section 11).
 
 Whoever may see a deal may work on its quotations. Every function first asks
 `visible_deal`, so a deal or quotation that cannot be seen, does not exist, or
 whose deal or customer is deleted is the same NOT_FOUND, for an admin too.
-Replacing and deleting are each one conditional statement; when it hits no
-row nothing is written and QUOTATION_CHANGED is raised. Every check comes
-before the write: the session is committed even when the router answers with
-an error. Writing only flushes; the router commits. No activity is logged, the
-deal is not changed and customer details are not written to the log.
+Replacing, deleting and issuing are each one conditional statement; when it
+hits no row nothing is written and QUOTATION_CHANGED is raised. Every check
+comes before the write: the session is committed even when the router answers
+with an error. Writing only flushes; the router commits, so issuing and the
+deal amount it may set are one transaction. No activity is logged, only
+issuing with `update_deal_amount` changes the deal, and customer details are
+not written to the log.
 
 Amounts, quantities and rates are returned and kept in `items` as two-decimal
 strings (`money_str`).
@@ -30,10 +32,11 @@ from app.schemas.quotation import (
     DESCRIPTION_MAX_LENGTH,
     QuotationCreate,
     QuotationFields,
+    QuotationIssue,
     QuotationUpdate,
 )
 from app.services.access_service import may_access_contact, visible_deal
-from app.services.company_profile_service import get_company_profile
+from app.services.company_profile_service import get_company_profile, get_seller
 from app.services.quotation_calc import calculate
 from app.utils.money import money_str
 from app.utils.text import one_line
@@ -42,11 +45,27 @@ DRAFT = "draft"
 ISSUED = "issued"
 # Malaysia keeps UTC+8 all year.
 _MALAYSIA = timezone(timedelta(hours=8))
+# A deal in these states keeps its amount when a quotation is issued (4.4).
+_CLOSED_DEAL_STATUSES = ("won", "lost")
+# What a copy takes over besides the items (4.4); never the number, the dates
+# or the seller.
+_COPIED_COLUMNS = (
+    "customer_name",
+    "customer_company",
+    "customer_address",
+    "subtotal",
+    "discount",
+    "tax_rate",
+    "tax_amount",
+    "total",
+    "terms",
+    "validity_days",
+)
 
 
 class QuotationError(Exception):
-    """`code` is NOT_FOUND or QUOTATION_CHANGED; raised before anything is
-    written."""
+    """`code` is NOT_FOUND, COMPANY_PROFILE_MISSING or QUOTATION_CHANGED;
+    raised before anything is written."""
 
     def __init__(self, code: str) -> None:
         super().__init__(code)
@@ -180,9 +199,108 @@ async def delete_quotation(db: AsyncSession, user: User, quotation_id: int) -> N
         raise QuotationError("QUOTATION_CHANGED")
 
 
+async def issue_quotation(
+    db: AsyncSession, user: User, quotation_id: int, body: QuotationIssue
+) -> dict:
+    """Issue a draft whose version is `body.version` (4.4): NOT_FOUND, then
+    COMPANY_PROFILE_MISSING, then one conditional update, else
+    QUOTATION_CHANGED. The amounts and items are left as stored (section 11
+    item 8); the company's five seller fields are copied in.
+
+    With `update_deal_amount`, the deal's amount becomes the subtotal less the
+    discount by a second conditional update that skips a won, lost or deleted
+    deal; the quotation is issued either way. `deal_amount_updated` is whether
+    it changed, None when not asked."""
+    deal, contact = await _visible_quotation_deal(db, user, quotation_id)
+    seller = await get_seller(db)
+    if not seller["name"]:
+        raise QuotationError("COMPANY_PROFILE_MISSING")
+    # Read with the version so valid_until comes from the content being issued.
+    row = (
+        await db.execute(
+            select(Quotation.version, Quotation.validity_days).where(Quotation.id == quotation_id)
+        )
+    ).one_or_none()
+    if row is None or row.version != body.version:
+        raise QuotationError("QUOTATION_CHANGED")
+    now = _utcnow()
+    issue_date = malaysia_date(now)
+    result = await db.execute(
+        update(Quotation)
+        .where(
+            Quotation.id == quotation_id,
+            Quotation.status == DRAFT,
+            Quotation.version == body.version,
+        )
+        .values(
+            status=ISSUED,
+            issued_at=now,
+            issued_by=user.id,
+            issue_date=issue_date,
+            valid_until=issue_date + timedelta(days=row.validity_days),
+            seller=seller,
+            version=Quotation.version + 1,
+            updated_at=now,
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:
+        raise QuotationError("QUOTATION_CHANGED")
+    quotation = await _reload(db, quotation_id)
+
+    deal_amount_updated = None
+    if body.update_deal_amount:
+        result = await db.execute(
+            update(Deal)
+            .where(
+                Deal.id == deal.id,
+                Deal.deleted_at.is_(None),
+                Deal.status.notin_(_CLOSED_DEAL_STATUSES),
+            )
+            .values(amount=quotation.subtotal - quotation.discount, updated_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        deal_amount_updated = result.rowcount == 1
+        await db.refresh(deal)
+    return {
+        **quotation_to_dict(quotation, deal, contact),
+        "deal_amount_updated": deal_amount_updated,
+    }
+
+
+async def copy_quotation(db: AsyncSession, user: User, quotation_id: int) -> dict:
+    """A new draft of the same deal from a draft or an issued quotation (4.4):
+    the customer, items, amounts, rate, terms and validity; no number, dates or
+    seller, version 1, made by `user`. The original is not touched."""
+    deal, contact = await _visible_quotation_deal(db, user, quotation_id)
+    source = await _reload(db, quotation_id)
+    if source is None:
+        raise QuotationError("NOT_FOUND")
+    now = _utcnow()
+    copy = Quotation(
+        deal_id=source.deal_id,
+        status=DRAFT,
+        version=1,
+        items=[dict(item) for item in source.items],
+        created_by=user.id,
+        created_at=now,
+        updated_at=now,
+        **{column: getattr(source, column) for column in _COPIED_COLUMNS},
+    )
+    db.add(copy)
+    await db.flush()
+    copy_id = copy.id
+    return quotation_to_dict(await _reload(db, copy_id), deal, contact)
+
+
 # ---------------------------------------------------------------------------
 # Shapes
 # ---------------------------------------------------------------------------
+
+
+def malaysia_date(utc: datetime) -> date:
+    """The Malaysian day of a naive UTC time."""
+    return (utc + timedelta(hours=8)).date()
 
 
 def malaysia_today() -> date:
@@ -229,6 +347,12 @@ def quotation_to_dict(quotation: Quotation, deal: Deal, contact: Contact) -> dic
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
+
+
+def _utcnow() -> datetime:
+    """Naive UTC now for issuing and copying; tests replace it to cross the
+    Malaysian midnight."""
+    return datetime.utcnow()
 
 
 async def _visible(db: AsyncSession, user: User, deal_id: str) -> tuple[Deal, Contact]:
