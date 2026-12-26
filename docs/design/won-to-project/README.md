@@ -1,6 +1,6 @@
 # 赢单转项目的视觉稿
 
-> 状态：**待确认**。流程、接口与规则以 [won-deal-to-project.md](../../won-deal-to-project.md) 为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2026-12-26，原话「都按建议，批准」，PR kelvinpang90/acuven_crm_demo#388）。流程、接口与规则以 [won-deal-to-project.md](../../won-deal-to-project.md) 为准，这里只管外观与文案。
 
 ![手机](reference/phone.png)
 

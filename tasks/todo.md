@@ -24,11 +24,11 @@
 
 ---
 
-## 设计：赢单转项目（2026-12-26，人工会话，待 Kelvin 批准）
+## 设计：赢单转项目（2026-12-26，人工会话，同日 Kelvin 批准）
 
 - 来由：登记的 138 个任务（到 CRM-TASK-139）都做完了，Kelvin 2026-12-26 从候选功能里选定「赢单转项目」。
 - 设计 [docs/won-deal-to-project.md](../docs/won-deal-to-project.md)，视觉稿 [docs/design/won-to-project/](../docs/design/won-to-project/README.md)（17 张画板，桌面与手机）。planning-v1 与 `.platform/` 在这个 PR 里没动。
-- [ ] Kelvin 批准设计（第九节 Q1 至 Q4）、确认视觉稿
+- [x] Kelvin 批准设计（第九节 Q1 至 Q4 都按建议）、确认视觉稿（2026-12-26，原话「都按建议，批准」）
 - [ ] 批准后另开 PR 登记第八节的五个任务，按条件跑设计预审
 
 ### 验证到什么程度
