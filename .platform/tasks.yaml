@@ -4591,7 +4591,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第六节与 docs/design/quotation/README.md，做一单的报价列表与只读页。
       外观照 docs/design/quotation/boards 里 list 与 issued 开头的画板。不做填写页，也不加入口，那是后面两项。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-151
     acceptance_criteria:
