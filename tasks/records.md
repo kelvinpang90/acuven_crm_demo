@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-142 从商机建项目的接口，漏斗与项目详情返回关联
+
+设计：docs/won-deal-to-project.md 第 4.1 至 4.4 节与第 4.6 节；设计闸门 kelvinpang90/acuven_crm_demo#388。
+
+**做了什么**
+
+- [x] `routers/projects.py` 新增 `GET` 与 `POST /api/projects/from-deal/{deal_id}`，都要登录，调 `get_deal_prefill` 与 `create_project_from_deal`；`ProjectFromDealError` 按代码换成项目的失败外壳：`NOT_FOUND` 404、`DEAL_NOT_WON` 400、`PROJECT_EXISTS` 409（`fields` 带 `project_id`）；建成回 201 与项目。两个路由写在 `/{project_id}/advance` 之前，商机 id 为 `advance` 时也走到这里。
+- [x] `GET /api/projects/{id}` 多返回 `deal`，由 `get_project_deal` 按本人的权限取；列表、新建、修改与推进不变，任何项目接口都不返回 `deal_id`。
+- [x] `schemas/project.py` 新增 `ProjectFromDealCreate`：四个文字字段先去首尾空白，客户名必填且不能为空，长度上限 200、300、100、100，步骤默认 5、只收 1 至 11；不符是框架默认的 422。`ProjectCreate`、`ProjectUpdate` 的四个文字字段加同样的上限，不去空白。
+- [x] `routers/pipeline.py` 在五栏都查完后，用 `project_ids_by_deal` 一次取全部卡片的项目，每张卡片多一个 `project_id`；其余查询与字段不变。`schemas/deal.py` 的 `DealResponse` 加 `project_id`（可空）。
+- [x] 新测试 `backend/tests/test_project_from_deal_api.py`，用会提交的 `committing_client`：设计例 2 至 9、12 走接口（例 4 含重复提交与撞唯一索引两种）；被拒时没有项目、历史与跟进记录；请求体的缺失、空白、非字符串、超长与步骤越界；销售、经理、管理员与看不到这一单的人；未登录 401；详情的 `deal` 与各接口没有 `deal_id`；漏斗卡片的 `project_id`、字段集合与对 `projects` 只查一次；商机列表与 `DealResponse` 的 `project_id`；现有新建与修改的超长 422、刚好到上限能存、不去空白；每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-141 从已成交商机建项目的业务规则
 
 设计：docs/won-deal-to-project.md 第 4.1 至 4.5 节；设计闸门 kelvinpang90/acuven_crm_demo#388。
