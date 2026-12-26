@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-148 报价草稿的计算、预填、新建、修改与删除规则
+
+设计：docs/quotation.md 第 4.1、4.2、4.4 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] 新文件 `backend/app/services/quotation_calc.py`：唯一的计算函数 `calculate(lines, discount, tax_rate)`，只用 `Decimal`，按 4.1 的四步、每步用 `round_money` 四舍五入（逢五进一），返回各行金额、小计、折扣、税额与总计。
+- [x] 新请求模型 `backend/app/schemas/quotation.py`：`QuotationItemIn`、共用的 `QuotationFields`，以及带 `deal_id` 的 `QuotationCreate` 与带 `version` 的 `QuotationUpdate`。各项范围照 4.1 的表与 3.1 的长度；文字先去首尾空白再查长度，客户地址与项目说明用 `one_line` 换成一行，条款保留换行；数字收字符串也收数字，先查是有限数、按数值最多两位小数、在范围内（范围在取整之前查），再统一成两位小数、负零为 0.00；行数 1 至 50；整份检查用 `calculate` 算出的小计查上限与折扣不超过小计；没传的照第十一节第 6 项取默认，传 null 是 422；多余的键（含传来的合计与行金额）忽略。
+- [x] `project_service._visible_deal` 移到 `access_service`，改名 `visible_deal`，内容不变；`project_service` 的三处调用改用它，删掉不再用到的 `Contact`、`Deal` 与 `may_access_deal` 引入。
+- [x] 新服务 `backend/app/services/quotation_service.py`：`get_prefill`、`list_quotations`、`get_quotation`、`create_quotation`、`update_quotation`、`delete_quotation` 与 `QuotationError`（`NOT_FOUND`、`QUOTATION_CHANGED`）。每个函数先用 `visible_deal` 判断（按编号的先只查这份报价的 `deal_id`），看不到、不存在、商机或客户已删除都是 `NOT_FOUND`，管理员也一样。预填与列表、单份的返回字段照第十一节第 1、2、4 项，`deal` 是 `{id, title, status, contact_name, amount}`；本人不过 `may_access_contact` 时地址为空字符串，地址与第一行说明换成一行后取前 300 字。金额、数量与税率以 `money_str` 存进 JSON、返回为两位小数的字符串；`expired` 为已定稿且 `valid_until` 早于马来西亚当天（固定 UTC+8）；定稿的编号 `CQ-` 加至少五位。修改是一条 `id`、`status = draft`、`version` 相同的条件更新（`version` 加 1），删除是一条 `id`、`status = draft` 的条件删除，没命中抛 `QUOTATION_CHANGED`；所有检查与计算在写入之前，修改后用 `populate_existing` 重新查一次再返回。只 flush，不提交；不写跟进记录，不改商机，不写日志。
+- [x] 新测试 `backend/tests/test_quotation_calc.py`：例 2、例 3 的数字逐一对上，逢五进一、税按取整后的小计减折扣算、负零与类型；请求模型的默认值、字符串与 JSON 数字、负零、去空白与换成一行、条款保留换行、各项长度与范围的边界与坏值、行数、例 12 的折扣超过小计、小计上限、传来的合计被忽略、`deal_id` 与 `version`。
+- [x] 新测试 `backend/tests/test_quotation_service.py`：直接调业务函数，例 1、2、3、5、7、10、12、13 的草稿部分；返回字段集合；存进去的列与算出的一致；直接读表确认 JSON 列里的数字是字符串；列表倒序与只列这一单；`expired` 当天与前一天；修改后版本加 1、重新查得到新 `updated_at`；旧版本与定稿的行（测试里直接造）改不了也删不掉、内容不变；检查后行被删掉时为 `QUOTATION_CHANGED`；本人、经理与管理员三种角色能做全部操作，别人与已删除的商机或客户、不存在的编号对六个函数都是 `NOT_FOUND`、什么都没写；不改商机、不写跟进记录、应用日志里没有客户资料；`visible_deal` 在 `access_service`。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-147 公司资料的读写规则与接口
 
 设计：docs/quotation.md 第 3.2、4.1、4.2、4.3 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。

@@ -71,6 +71,29 @@ async def may_access_deal(db: AsyncSession, user: User, deal_id: str) -> bool:
     return await may_access_owner(db, user, owner)
 
 
+async def visible_deal(
+    db: AsyncSession, user: User, deal_id: str
+) -> Optional[tuple[Deal, Contact]]:
+    """The deal and its customer when `user` may see the deal and neither is
+    deleted, else None. `may_access_deal` passes an admin without looking the
+    deal up, so existence is checked here for everyone."""
+    if not await may_access_deal(db, user, deal_id):
+        return None
+    deal = (
+        await db.execute(select(Deal).where(Deal.id == deal_id, Deal.deleted_at.is_(None)))
+    ).scalar_one_or_none()
+    if not deal:
+        return None
+    contact = (
+        await db.execute(
+            select(Contact).where(Contact.id == deal.contact_id, Contact.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if not contact:
+        return None
+    return deal, contact
+
+
 async def may_access_task(db: AsyncSession, user: User, task_id: str) -> bool:
     if user.role == "admin":
         return True
