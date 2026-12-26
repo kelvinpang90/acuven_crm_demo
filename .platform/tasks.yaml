@@ -4560,7 +4560,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第六节与 docs/design/quotation/README.md，设置里加公司资料一页，手机上把设置导航改到上方横向滑动。
       外观照 docs/design/quotation/boards 里 settings 开头的两张画板。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-147
     acceptance_criteria:
