@@ -73,4 +73,10 @@
 | 删除确认 | 删除这份草稿？删了不能恢复。 | Delete this draft? This can't be undone. |
 | 设置页说明 | 印在报价单上。改了之后，已经定稿的报价不受影响。 | Printed on quotations. Issued quotations are not affected by later changes. |
 | 设置页各栏 | 公司资料、公司名称、SST 登记号、地址、电话、邮箱、默认 SST 税率 %、默认条款 | Company profile, Company name, SST registration no., Address, Phone, Email, Default SST rate %, Default terms |
+| 公司资料读取失败（写在页面里，不显示表单） | 暂时读不到公司资料，请刷新再试 | Couldn't load the company profile. Refresh to try again. |
+| 列表打不开（提示条，回到漏斗页）：没有 deal 参数，或找不到商机 | 找不到这一单，或你没有权限查看 | Deal not found, or you don't have access to it. |
+| 列表、单份或预填读取失败（提示条），不是找不到 | 暂时打不开，请再试一次 | Couldn't open this right now. Please try again. |
+| 定稿失败（确认框里，按钮上方） | 没有定稿成功，请再试一次 | Not issued. Please try again. |
+| 复制失败（提示条） | 没有复制成功，请再试一次 | Not copied. Please try again. |
+| 删除草稿失败（提示条） | 没有删除成功，请再试一次 | Not deleted. Please try again. |
 | 设置页保存成功、失败（提示条） | 已保存 / 没有保存成功，请再试一次 | Saved / Not saved. Please try again. |
