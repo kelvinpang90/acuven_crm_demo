@@ -4473,7 +4473,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第 4.4 节与第十一节，写定稿与复制两个业务函数。
       只写业务函数、请求模型与测试：不加路由。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-148
     acceptance_criteria:
