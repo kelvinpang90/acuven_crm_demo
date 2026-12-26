@@ -4192,7 +4192,7 @@ tasks:
     purpose: >-
       按 docs/won-deal-to-project.md 第三节，projects 加 deal_id 与唯一索引，用迁移 027。
       只加列、索引与模型映射：没有代码读写这一列，不动数据。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - 新迁移 backend/alembic/versions/027_add_project_deal_id.py，revision 为 027、down_revision 为 026：upgrade 给 projects 加 deal_id（字符串 36，可空，没有默认值），再加唯一索引 idx_project_deal_id；不加外键，不动现有的行
