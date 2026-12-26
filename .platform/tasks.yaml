@@ -4532,7 +4532,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第 4.3、4.4 节与第十一节，加报价单的九个接口。
       只做接口：规则在业务函数里，不改前端。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-150
     acceptance_criteria:
