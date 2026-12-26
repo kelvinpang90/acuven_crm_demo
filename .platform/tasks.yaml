@@ -4340,3 +4340,351 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  # 以下十一个是「报价单」，设计见 docs/quotation.md（Kelvin 2026-12-26 批准，kelvinpang90/acuven_crm_demo#400，第十节 Q1 至 Q6 全部按建议，连同视觉稿）。
+  # 145 由人工会话实现（改依赖、镜像与 CI），放「已阻塞」，150 起等它。155 是入口，最后上线。
+  # 设计闸门：十一个都引用 kelvinpang90/acuven_crm_demo#400。设计预审的结果在登记 PR 与 tasks/todo.md「登记 CRM-TASK-145 至 155」。
+  - id: CRM-TASK-145
+    title: 加生成 PDF 的依赖与中文字体，镜像和 CI 都装
+    purpose: >-
+      按 docs/quotation.md 第五节与第九节任务 1，加 fpdf2 与文泉驿微米黑，让后端镜像与 CI 都能生成中文 PDF。
+      由人工会话实现，不经 Worker 开启：要改依赖、镜像与 CI。只做准备，不写报价单的代码。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - backend/requirements.txt 加 fpdf2，固定版本；backend/requirements-dev.txt 加 pypdf，固定版本，只给测试读 PDF 文字用；backend/Dockerfile 在现有的 apt 安装里加 fonts-wqy-microhei
+      - ci.yml 的 backend job 在跑测试之前装同一个字体包；lint.check 与 format.check 两步逐字不变，job 名不变
+      - config.py 加 pdf_font_path，默认是这个软件包安装的字体文件位置，可用环境变量覆盖
+      - 新测试 backend/tests/test_pdf_font.py：用配置里的字体在内存生成一页含中文、英文与 m² 的 PDF，读回来的文字一致；字体文件不存在时测试失败而不是跳过
+      - 核对字体软件包里的许可文件，结论写进 PR；PR 写明镜像前后的大小；合并后看部署，健康检查报出该提交
+      - 人工会话的记录写在 tasks/todo.md；改动只落在 allowed_change_paths 与这份记录；不改业务代码、表结构与前端；PR 正文写明设计闸门为 kelvinpang90/acuven_crm_demo#400，CI 全绿后由 Claude 验证合并
+    allowed_change_paths:
+      - backend/requirements.txt
+      - backend/requirements-dev.txt
+      - backend/Dockerfile
+      - .github/workflows/ci.yml
+      - backend/app/config.py
+      - backend/tests/test_pdf_font.py
+    allowed_commands:
+      - lint.check
+      - format.check
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-146
+    title: 新建报价单表，清库时一并清掉报价与公司资料
+    purpose: >-
+      按 docs/quotation.md 第三节，用迁移 028 建 quotations 表，加模型；清库脚本一并清掉这张表与公司资料。
+      没有业务代码读写这张表，不动现有数据。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/028_add_quotations.py，revision 为 028、down_revision 为 027：upgrade 只建 quotations 表与 deal_id 的索引 idx_quotation_deal_id；各列的名字、类型、可空照设计 3.1，除 seller、issue_date、valid_until、issued_by、issued_at 外都不可空；id 是整数自增主键；不加外键
+      - downgrade 删索引与表，报价全部丢失，写在迁移说明里
+      - 新模型 backend/app/models/quotation.py 与迁移一致，在 models/__init__.py 登记；status 是普通字符串列，不用数据库枚举
+      - seed.py 的 wipe 清掉 quotations 的全部行，与 settings 表里键为 company_profile 的那一行，其他键不动；删 settings 用 ORM 的删除语句，不手写列名 key（MySQL 的保留字）
+      - 新测试 backend/tests/test_migration_028_quotations.py，写法照现有的迁移测试：迁移号与 down_revision；内存 SQLite 上 upgrade 再 downgrade，表与索引出现又消失；用 MySQL 方言离线生成的语句只含这张表与索引，id 带 AUTO_INCREMENT；模型与迁移一致。test_seed_wipe.py 加报价清掉、公司资料清掉而另一个键还在。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-146 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改服务、接口与前端；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/028_add_quotations.py
+      - backend/app/models/quotation.py
+      - backend/app/models/__init__.py
+      - backend/seed.py
+      - backend/tests/test_migration_028_quotations.py
+      - backend/tests/test_seed_wipe.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-147
+    title: 公司资料的读写规则与接口
+    purpose: >-
+      按 docs/quotation.md 第 3.2、4.1、4.2、4.3 节与第十一节，公司资料存在 settings 表的 company_profile 键，登录的人能读，管理员能改。
+      规则与接口合在一项：只有读和写一个键，拆开都不成形（设计第九节）。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - GET /api/company-profile 要登录，没填过时回 200，文字都是空字符串、default_tax_rate 为 0.00；PUT 只有管理员能用，其他角色是现有的 403，整份替换，成功返回存好的内容；都用统一成功外壳
+      - 请求模型按设计 3.2 的规则与 4.1 的说明：先去首尾空白再检查；name 必填；address 的换行与连续空白换成一个空格，default_terms 保留换行；default_tax_rate 0 至 100、最多两位小数，收字符串也收数字；不符是框架默认的 422
+      - 新文件 backend/app/utils/money.py：把 Decimal 按四舍五入统一成两位小数并去掉负零，以及转成两位小数的字符串（不用科学记数法）；default_tax_rate 存进 JSON 与返回都用它转成的字符串
+      - 把 project_service 的 _one_line 移到新文件 backend/app/utils/text.py，改名 one_line，长度上限可以不传；project_service 改用它，行为不变
+      - company_profile_service 提供读整份与读定稿要抄的五项（名称、地址、电话、邮箱、登记号）两个函数；写入由路由提交
+      - 新测试 backend/tests/test_company_profile_api.py，用会提交的客户端（写法照 test_deal_lost_api.py 的 committing_client）：没填过、写入后读回、再写整份替换、三种角色与没登录、各种坏值（含 1e3、-0.00、18.500、超长、只有空白的名称）、JSON 列里存的是字符串；money 与 one_line 各自的边界。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-147 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改表结构、其他接口与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/company_profile_service.py
+      - backend/app/schemas/company_profile.py
+      - backend/app/routers/company_profile.py
+      - backend/app/main.py
+      - backend/app/utils/money.py
+      - backend/app/utils/text.py
+      - backend/app/services/project_service.py
+      - backend/tests/test_company_profile_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-148
+    title: 报价草稿的计算、预填、新建、修改与删除规则
+    purpose: >-
+      按 docs/quotation.md 第 4.1、4.2、4.4 节与第十一节，写报价的请求模型、金额计算与草稿的业务规则。
+      只写业务函数、请求模型与测试：不加路由，不做定稿与复制。
+    status: ready
+    depends_on:
+      - CRM-TASK-146
+      - CRM-TASK-147
+    acceptance_criteria:
+      - 新文件 quotation_calc.py 是唯一的计算函数，只用 Decimal，按设计 4.1 的四步与逢五进一；请求模型用它查小计上限与折扣，业务函数用它算要存的结果；例 2、例 3 的数字逐一对上
+      - 新文件 schemas/quotation.py：新建（带 deal_id）与修改（带 version）的请求模型，各项范围照设计 4.1 的表；文字先去首尾空白，客户地址与项目说明换成一行，条款保留换行；数字收字符串也收数字，检查后先统一成两位小数再算；传来的合计一概不看
+      - 把 project_service 的 _visible_deal 移到 access_service，改名 visible_deal，行为不变；报价的每个业务函数都先用它判断，看不到、不存在、商机或客户已删除都是同一个找不到的错误，管理员也一样
+      - 预填、列表、取单份、新建、修改、删除按设计 4.2 至 4.4 与第十一节的返回字段；本人不过 may_access_contact 时预填的地址为空字符串；预填的地址取前 300 字
+      - 修改与删除各用一条带条件的语句完成，没命中抛 QUOTATION_CHANGED，什么都没写；修改后 version 加 1，重新查一次再返回；所有检查在写入之前；不写跟进记录，不改商机，不把客户资料写进日志
+      - 新测试 test_quotation_calc.py 与 test_quotation_service.py，直接调函数：例 1 至 3、5、7、10、12、13 里属于草稿的部分；请求模型的各种坏值与边界；三种角色；定稿的行改不了也删不掉（测试里直接造一行）；JSON 列里的数字都是字符串；存进去的列与算出的一致。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-148 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/quotation_calc.py
+      - backend/app/services/quotation_service.py
+      - backend/app/schemas/quotation.py
+      - backend/app/services/access_service.py
+      - backend/app/services/project_service.py
+      - backend/tests/test_quotation_calc.py
+      - backend/tests/test_quotation_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-149
+    title: 报价定稿、更新商机金额与复制的规则
+    purpose: >-
+      按 docs/quotation.md 第 4.4 节与第十一节，写定稿与复制两个业务函数。
+      只写业务函数、请求模型与测试：不加路由。
+    status: ready
+    depends_on:
+      - CRM-TASK-148
+    acceptance_criteria:
+      - 定稿按设计 4.4 的顺序：找不到、COMPANY_PROFILE_MISSING、条件更新；条件是 id、状态为草稿、version 相同，没命中抛 QUOTATION_CHANGED；前面任何一步失败都什么都没写
+      - 定稿写入状态、issued_at、issued_by、issue_date（马来西亚当天，UTC 加 8 小时）、valid_until、seller（只有五项），version 加 1；金额与各行一个字都不改；重新查一次再返回
+      - 选了更新商机金额时，用另一条带条件的更新把商机金额改成小计减折扣，同时更新商机的 updated_at；商机已成交、已流失或已删除就不改，报价照样定稿；结果里 deal_amount_updated 为真、假，没有选则为空；两步在同一个事务里
+      - 复制：草稿与定稿都能复制，同一单新建一份草稿，抄客户三项、各行、折扣、税率、条款、有效天数与合计；不抄编号、日期、公司资料，version 从 1 起，created_by 是本人；原来那份不变
+      - 定稿与复制都不写跟进记录
+      - 新测试 test_quotation_issue_service.py，直接调函数：例 4 至 9、11；马来西亚时间跨天（UTC 16 点前后）；定稿后公司资料与客户资料再改，报价里抄下的不变；别人先改过时用旧 version 定稿被拒而且商机金额没动；复制后两份互不影响。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-149 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/quotation_service.py
+      - backend/app/schemas/quotation.py
+      - backend/tests/test_quotation_issue_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-150
+    title: 由一份报价生成中英双语的 PDF
+    purpose: >-
+      按 docs/quotation.md 第五节与第十一节，把一份报价画成 A4 的 PDF。版面照 docs/design/quotation/reference 里 pdf 开头的两张图。
+      只写生成函数与测试：不加路由。
+    status: ready
+    depends_on:
+      - CRM-TASK-145
+      - CRM-TASK-149
+    acceptance_criteria:
+      - 新文件 quotation_pdf.py 的函数收一份报价的内容，返回 PDF 的字节，不碰数据库、不写文件；字体用配置里的路径，表头关掉粗体，不用任何粗体
+      - 版面与标签照设计第五节与样张，固定中英双语；依次是公司资料、编号与日期、客户、各行、合计、条款；空着的公司与客户栏目不留空行；折扣为 0 不印折扣，税率为 0 不印 SST；税率去掉末尾多余的 0（8.00 印成 8%）；金额加千分位
+      - 跨页时每页重复表头，合计几行不拆到两页；页脚是编号与页码，下面一行固定印演示系统生成的中英小字；员工填的文字原样印，不当成标记或页数占位符
+      - 草稿在编号的位置印草稿 DRAFT，页脚也不出现编号，日期用马来西亚当天，有效期由它算出，公司资料用现在的，没填就空着；quotation_service 加一个函数准备好这些内容，定稿的只用自己抄下的
+      - 字体里没有的字印成空框而不报错，fpdf 的日志级别调高，缺的字不进日志
+      - 新测试 test_quotation_pdf.py，用 pypdf 读回文字：定稿与草稿的编号、日期与页脚；折扣与税为 0 时没有那两行；50 行、每行 300 字能生成，每页有表头，合计在同一页；含表情符号与泰米尔文的客户名不报错、日志里没有它；公司资料后来改了，定稿印的还是旧的。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-150 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、请求模型、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/quotation_pdf.py
+      - backend/app/services/quotation_service.py
+      - backend/tests/test_quotation_pdf.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-151
+    title: 报价单的全部接口与 PDF 下载
+    purpose: >-
+      按 docs/quotation.md 第 4.3、4.4 节与第十一节，加报价单的九个接口。
+      只做接口：规则在业务函数里，不改前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-150
+    acceptance_criteria:
+      - 新路由 routers/quotations.py，前缀 /api/quotations，在 main.py 登记；全部要登录；接口、字段与状态码照设计 4.3 与第十一节，prefill 写在取单份之前
+      - 失败用统一的失败外壳：找不到 404 NOT_FOUND，QUOTATION_CHANGED 409，COMPANY_PROFILE_MISSING 400，请求体不符是框架默认的 422；写入成功的路由自己提交
+      - 返回里的金额、数量、税率都是两位小数的字符串，包括 deal 的金额
+      - 下载 PDF 时生成放到线程里跑，不占住事件循环；应答是 application/pdf，附件文件名定稿是编号、草稿是 quotation-draft，带 Cache-Control 的 no-store
+      - 新测试 test_quotations_api.py，用会提交的客户端：例 1 至 14 走接口；被拒时什么都没存；三种角色、没登录、看不到这一单的人对每个接口都是同一个 404；prefill 不会被当成编号；PDF 的应答头与内容开头。每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-151 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、请求模型、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/quotations.py
+      - backend/app/main.py
+      - backend/tests/test_quotations_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-152
+    title: 设置里加公司资料，手机上设置导航移到上方
+    purpose: >-
+      按 docs/quotation.md 第六节与 docs/design/quotation/README.md，设置里加公司资料一页，手机上把设置导航改到上方横向滑动。
+      外观照 docs/design/quotation/boards 里 settings 开头的两张画板。
+    status: ready
+    depends_on:
+      - CRM-TASK-147
+    acceptance_criteria:
+      - 设置导航最后加公司资料，路由是 /settings/company，只有管理员进得去（沿用设置页现在的限制）
+      - 表单七栏照画板，打开时读现有内容；读取失败时显示提示、不显示可保存的空表单，免得把已有资料盖掉
+      - 保存前先按设计 3.2 与 4.1 检查，有错写在那一栏下面、不发请求；保存中按钮不能再点；成功与失败用提示条，失败时填好的内容留着
+      - 手机上（md 以下）设置导航在内容上方横向滑动，打开时滑到当前那一项，每一项至少 44 像素高；内容占满宽度；桌面的样子不变，其他设置页的内容不改
+      - 文案中英两份照 README 的文案表，放 settings 命名空间，不写硬编码文字，不显示后端的英文信息；用现有的 Tailwind 类名，不引入画板的样式文件；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-152 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Settings/index.tsx
+      - frontend/src/pages/Settings/Company/index.tsx
+      - frontend/src/services/companyProfile.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/settings.json
+      - frontend/src/locales/zh/settings.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-153
+    title: 报价列表与已定稿的只读页，可以下载 PDF
+    purpose: >-
+      按 docs/quotation.md 第六节与 docs/design/quotation/README.md，做一单的报价列表与只读页。
+      外观照 docs/design/quotation/boards 里 list 与 issued 开头的画板。不做填写页，也不加入口，那是后面两项。
+    status: ready
+    depends_on:
+      - CRM-TASK-151
+    acceptance_criteria:
+      - 路由 /quotations 带 deal 参数是列表，/quotations 后接编号是单份；没有 deal 参数或找不到时提示并回到漏斗页
+      - 列表照画板：桌面是表格，手机是卡片；状态按接口给的显示草稿、已定稿、已过期；点定稿的打开只读页；这时草稿不能点开，不显示新建报价与复制
+      - 只读页照画板显示客户、各行、合计、条款与日期；直接输网址打开草稿时同样只读显示，没有按钮；切换编号时丢掉旧的结果
+      - 下载 PDF 经带登录令牌的请求取回再存成文件，文件名是编号；下载中按钮不能再点，失败用提示条，不把错误内容存成文件
+      - 返回按设计第六节：单份回到这一单的列表，列表回到 location.state 的 returnTo，没有就是漏斗页；returnTo 只认以一个斜杠开头的站内路径，一路带着
+      - 金额用新的完整写法（两位小数加千分位），从字符串直接排版，不经浮点数；现有的 formatMYR 不改；新文案放新的 quotations 命名空间，在 i18n.ts 登记，中英两份照 README 的文案表；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-153 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/App.tsx
+      - frontend/src/i18n.ts
+      - frontend/src/pages/Quotations/index.tsx
+      - frontend/src/pages/Quotations/QuotationDetail.tsx
+      - frontend/src/services/quotations.ts
+      - frontend/src/types/index.ts
+      - frontend/src/utils/currency.ts
+      - frontend/src/locales/en/quotations.json
+      - frontend/src/locales/zh/quotations.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-154
+    title: 报价填写页、定稿确认与复制
+    purpose: >-
+      按 docs/quotation.md 第六节与 docs/design/quotation/README.md，做报价的填写页与定稿，打开列表上的新建与草稿，只读页加复制。
+      外观照 docs/design/quotation/boards 里 edit 与 issue 开头的画板。
+    status: ready
+    depends_on:
+      - CRM-TASK-152
+      - CRM-TASK-153
+    acceptance_criteria:
+      - 路由 /quotations/new 带 deal 参数用预填内容打开表单；草稿的编号打开同一个表单，定稿的仍是只读页；列表显示新建报价、草稿可以点开
+      - 合计边填边算，用 BigInt 按分计算，四步与进位同设计 4.1；先按 4.1 的规则检查，有错写在那一栏下面、不发请求，算不出来显示横线；保存后改用接口返回的内容
+      - 第一次保存后网址用替换的方式换成那份草稿的，returnTo 照样带着；看草稿 PDF 与定稿在有没保存的改动时先保存，成功才继续；请求进行中所有写入的按钮都不能再点
+      - 定稿确认框照画板：勾选框默认勾上，写明新旧金额，商机已成交或已流失时不显示、也不要求更新；成功后变成只读页并提示编号，deal_amount_updated 为假时提示金额没有改；没有公司资料时按是不是管理员给两种提示
+      - 保存失败与 409 的提示按画板放，桌面在按钮上方，手机在底部固定栏里，用 alert 角色，填好的内容留着；409 点重新载入才丢掉没保存的
+      - 有没保存的改动时，按返回要确认，关闭或刷新由浏览器提示；删除草稿要确认，成功回到列表；复制成功后打开新的草稿
+      - 手机上每行一张卡片，最少一行、最多 50 行；文案中英两份照 README 的文案表，不写硬编码文字，不显示后端的英文信息；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）。tasks/records.md 新增 CRM-TASK-154 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/App.tsx
+      - frontend/src/pages/Quotations/index.tsx
+      - frontend/src/pages/Quotations/QuotationDetail.tsx
+      - frontend/src/pages/Quotations/QuotationForm.tsx
+      - frontend/src/pages/Quotations/LineItems.tsx
+      - frontend/src/pages/Quotations/IssueDialog.tsx
+      - frontend/src/pages/Quotations/calc.ts
+      - frontend/src/services/quotations.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/quotations.json
+      - frontend/src/locales/zh/quotations.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-155
+    title: 漏斗卡片与客户详情加报价单入口
+    purpose: >-
+      按 docs/quotation.md 第六节与 docs/design/quotation/README.md，两处商机上加报价单入口；商机编辑弹窗只在改过金额时才发送金额。
+      外观照 docs/design/quotation/boards 里 pipeline 与 contact 开头的画板。入口最后上线。
+    status: ready
+    depends_on:
+      - CRM-TASK-154
+    acceptance_criteria:
+      - 漏斗每张卡片与客户详情每一单商机都有报价单，跳到带 deal 参数的 /quotations；与建项目或查看项目同一行，左边是报价单、右边是项目，没有项目链接时报价单占满整行；两个链接各自可点，互不重叠
+      - 漏斗里这一行在拖动区外面，点它不会拖动卡片，也不会打开商机弹窗；已流失的原因一行在它上面；项目链接的去处与显示条件不变
+      - 跳转时 location.state 带 returnTo：漏斗是漏斗页，客户详情是带 contact 参数的客户页
+      - 商机编辑弹窗保存时，金额与打开时相同就不发送；改过才发送，清空照旧当作 0；其他栏目的行为不变
+      - 手机上至少 44 像素高；文案中英两份照 README 的文案表，放 common 命名空间，不写硬编码文字；用现有的 Tailwind 类名；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-155 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、报价页与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#400），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/pages/Pipeline/DealEditModal.tsx
+      - frontend/src/pages/Contacts/ContactDetailPanel.tsx
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true

@@ -228,3 +228,18 @@
 | Q4 | 公司抬头从哪来 | A 管理员在设置里填；B 写死在代码里 | A：给不同客户演示时，可以当场换成他们公司的名字 |
 | Q5 | PDF 用什么语言 | A 固定中英双语标签；B 跟着员工当时的界面语言 | A：一份谁都看得懂，也不会因为界面切到英文就发错 |
 | Q6 | 演示管理员的密码是公开的，谁都能换公司抬头出报价 | A 每份 PDF 页脚印一行「演示系统生成」小字，清库时连同清掉抬头；B 不印，接受这个风险；C 演示管理员不能改抬头 | A：你现场演示仍可以换抬头，但印出来的不会被当成真公司的报价。C 会让 Q4 的好处没了 |
+
+## 十一、登记时写死的细节
+
+登记任务时补的，不改变前面已批准的规则。
+
+1. **单份报价的返回字段**：`id`、`number`（草稿为空，定稿是 `CQ-00012` 这样的编号）、`deal_id`、`status`、`expired`、`version`、客户三项、`items`、`subtotal`、`discount`、`tax_rate`、`tax_amount`、`total`、`terms`、`validity_days`、`issue_date`、`valid_until`、`seller`、`issued_at`、`created_at`、`updated_at`、`deal`。不返回 `created_by` 与 `issued_by`。
+2. **列表**返回 `{deal, quotations}`，每一行只有 `id`、`number`、`status`、`expired`、`issue_date`、`valid_until`、`total`。
+3. **`expired`** 由后端算：已定稿，而且 `valid_until` 早于马来西亚当天。有效期当天还没过期。
+4. **预填**返回 `{deal, customer_name, customer_company, customer_address, items, discount, tax_rate, terms, validity_days}`。`items` 是一行：`quantity` 为 `1.00`、`unit` 与 `unit_price` 为空字符串，说明取商机标题换成一行后的前 300 字；`discount` 为 `0.00`，`validity_days` 为 30。没有公司或地址时是空字符串，不是空值。
+5. **状态码**：新建与复制回 201，修改、定稿回 200，都返回单份的全部内容；定稿另加 `deal_amount_updated`。删除回 200，没有内容。
+6. **请求体**：新建是 `deal_id` 加上可改的各项；修改是可改的各项加 `version`；定稿是 `version` 与 `update_deal_amount`（不传当作假）。多余的键忽略。`discount`、`tax_rate` 不传当作 0，`validity_days` 不传当作 30，`terms`、`unit`、客户公司与地址不传当作空字符串。
+7. **找不到与已改过的先后**：先查这份报价与它的商机能不能看，不能就是 404；能看才执行带条件的语句，没命中一律 409，不再区分是被改过、已定稿还是刚被删除。
+8. **定稿之后的合计**不重新算，直接用存着的列。
+9. **公司资料第一次写入**时两个管理员同时保存，后到的可能报错，再存一次即可，不另作处理。
+10. **`seller` 与公司资料的键名**相同：`name`、`address`、`phone`、`email`、`sst_no`。
