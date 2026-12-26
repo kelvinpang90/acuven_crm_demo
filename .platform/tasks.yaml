@@ -4664,7 +4664,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第六节与 docs/design/quotation/README.md，两处商机上加报价单入口；商机编辑弹窗只在改过金额时才发送金额。
       外观照 docs/design/quotation/boards 里 pipeline 与 contact 开头的画板。入口最后上线。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-154
     acceptance_criteria:
