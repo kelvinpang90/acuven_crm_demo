@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-146 新建报价单表，清库时一并清掉报价与公司资料
+
+设计：docs/quotation.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] 新迁移 `backend/alembic/versions/028_add_quotations.py`（revision 028，down_revision 027）：upgrade 只建 `quotations` 表与 `deal_id` 上的普通索引 `idx_quotation_deal_id`；各列名字、类型照设计 3.1，`id` 是整数自增主键，只有 `seller`、`issue_date`、`valid_until`、`issued_by`、`issued_at` 可空；没有外键、没有数据库默认值，不动其他表与现有的行。
+- [x] downgrade 先删索引再删表；迁移说明写明降级会丢掉全部报价，之后再升级也不还原。
+- [x] 新模型 `backend/app/models/quotation.py` 与迁移一致，`status` 是普通 `String(10)`；只在 Python 一侧给了默认值（`status` 为 `draft`、`version` 为 1、`validity_days` 为 30、客户公司与地址和条款为空字符串、两个时间为当前 UTC）；在 `models/__init__.py` 登记。没有业务代码读写这张表。
+- [x] `seed.py` 的 `wipe` 在删商机之前清掉 `quotations` 的全部行，再用 ORM 的 `delete(Setting).where(Setting.key == "company_profile")` 只删公司资料那一行，其他键不动。
+- [x] 新测试 `backend/tests/test_migration_028_quotations.py`，写法照 `test_migration_027_project_deal.py`：迁移号与 down_revision；内存 SQLite 上 upgrade 再 downgrade，表、列、可空、主键、无外键与索引出现又消失，新行自动编号；MySQL 方言离线生成的语句只有建表（`id INTEGER NOT NULL AUTO_INCREMENT`，各列类型与可空，无外键、枚举与默认值）与建索引，降级只有删索引与删表；模型与迁移一致；模型存取一份草稿。`test_seed_wipe.py` 加一条：报价清掉、公司资料清掉、另一个键还在。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-144 漏斗卡片与客户详情加建项目和查看项目
 
 设计：docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md；设计闸门 kelvinpang90/acuven_crm_demo#388。

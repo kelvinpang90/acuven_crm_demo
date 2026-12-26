@@ -4,8 +4,11 @@
 `users.manager_id` (MySQL checks that foreign key row by row inside a single
 DELETE), and must clear the AutoCount documents and AI audit rows that would
 otherwise be left pointing at deleted contacts and users. Projects are not tied
-to contacts and stay.
+to contacts and stay. Quotations and the company profile setting are cleared;
+other settings stay.
 """
+
+from decimal import Decimal
 
 import seed
 from sqlalchemy import func, select
@@ -13,6 +16,8 @@ from sqlalchemy import func, select
 from app.models.ai_request import AiRequest
 from app.models.autocount_document import AutocountDocument
 from app.models.project import Project
+from app.models.quotation import Quotation
+from app.models.setting import Setting
 from app.models.user import User
 
 
@@ -50,3 +55,37 @@ async def test_wipe_clears_users_and_leftovers_but_keeps_projects(async_session_
         assert await _count(session, AiRequest) == 0
         assert await _count(session, AutocountDocument) == 0
         assert await _count(session, Project) == 1
+
+
+def _quotation(deal_id, status):
+    return Quotation(
+        deal_id=deal_id,
+        status=status,
+        customer_name="Jason Lee",
+        items=[{"description": "Roof", "quantity": "1.00", "unit": "", "unit_price": "10.00"}],
+        subtotal=Decimal("10.00"),
+        discount=Decimal("0.00"),
+        tax_rate=Decimal("0.00"),
+        tax_amount=Decimal("0.00"),
+        total=Decimal("10.00"),
+        created_by="u-1",
+    )
+
+
+async def test_wipe_clears_quotations_and_company_profile_but_keeps_other_settings(
+    async_session_maker,
+):
+    """AC4: wipe deletes every quotation and the settings row with key company_profile,
+    and leaves the settings row with any other key as it was."""
+    async with async_session_maker() as session:
+        session.add(_quotation("d-1", "draft"))
+        session.add(_quotation("d-2", "issued"))
+        session.add(Setting(key="company_profile", value={"name": "Acuven Roofing"}))
+        session.add(Setting(key="other_setting", value={"kept": True}))
+        await session.commit()
+
+        await seed.wipe(session)
+
+        assert await _count(session, Quotation) == 0
+        keys = (await session.execute(select(Setting.key, Setting.value))).all()
+        assert keys == [("other_setting", {"kept": True})]
