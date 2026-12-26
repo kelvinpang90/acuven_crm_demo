@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-151 报价单的全部接口与 PDF 下载
+
+设计：docs/quotation.md 第 4.3、4.4 节与第十一节；设计闸门 kelvinpang90/acuven_crm_demo#400。
+
+**做了什么**
+
+- [x] 新文件 `backend/app/routers/quotations.py`，九个接口全部要登录（`get_current_user`），规则都在 `quotation_service`：`GET ?deal_id=` 列表、`GET /prefill?deal_id=` 预填（写在 `/{id}` 前面）、`POST` 建草稿（201）、`GET /{id}`、`PUT /{id}` 整份替换（200）、`DELETE /{id}`（200，没有 data）、`POST /{id}/issue` 定稿（200，带 `deal_amount_updated`）、`POST /{id}/copy` 复制（201）、`GET /{id}/pdf`。
+- [x] `QuotationError` 统一换成失败外壳：`NOT_FOUND` 404（所有接口同一个消息「Quotation not found」）、`QUOTATION_CHANGED` 409、`COMPANY_PROFILE_MISSING` 400；请求体不符由框架回 422。写入成功的路由自己 `await db.commit()`，失败时不提交。
+- [x] PDF 用 `asyncio.to_thread` 调 `build_quotation_pdf`；应答 `application/pdf`，`Content-Disposition: attachment; filename="CQ-00012.pdf"`，草稿为 `quotation-draft.pdf`，带 `Cache-Control: no-store`。
+- [x] `backend/app/main.py` 以前缀 `/api/quotations` 登记新路由。
+- [x] 新测试 `backend/tests/test_quotations_api.py`，用会提交的客户端：例 1 至 14 逐条走接口（例 4 先放一份编号 11 的报价，得到 `CQ-00012`；例 14 用 `DELETE /api/contacts/{id}` 删客户）；每次被拒（404、409、400、422）前后比对报价、商机与设置三张表，什么都没存；看不到这一单的业务员、不存在的报价与商机、已删除的商机，对九个接口都是同一个 404 应答体，经理能看；没带令牌 403、令牌无效 401；`/prefill` 回预填，不带 `deal_id` 的 422 指向查询参数；应答里没有浮点数，金额、数量、税率与 deal 的金额都是两位小数的字符串；PDF 的应答头、`%PDF-` 开头、草稿与定稿的文件名，以及生成不在事件循环的线程上。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+- 无
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-150 由一份报价生成中英双语的 PDF
 
 设计：docs/quotation.md 第五节与第十一节，样张 docs/design/quotation/reference/pdf.png 与 pdf-draft.png；设计闸门 kelvinpang90/acuven_crm_demo#400。
