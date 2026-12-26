@@ -4314,7 +4314,7 @@ tasks:
     purpose: >-
       按 docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md，两处商机上加建项目或查看项目，顺手修好客户详情里旧的商机结果盖掉新的。
       外观照 docs/design/won-to-project/boards 里 pipeline 与 contact 开头的画板。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-143
     acceptance_criteria:

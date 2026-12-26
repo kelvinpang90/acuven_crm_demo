@@ -13,7 +13,6 @@
 
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
-1. `CRM-TASK-144` 漏斗卡片与客户详情加建项目和查看项目
 
 
 ### 已阻塞
