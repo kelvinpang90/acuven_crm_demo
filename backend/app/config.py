@@ -104,6 +104,11 @@ class Settings(BaseSettings):
     workbench_tenant: str = ""
     chatbot_login_secret: str = ""
 
+    # Chinese and Latin font embedded in quotation PDFs (docs/quotation.md section 5).
+    # The default is where the Debian package fonts-wqy-microhei puts it; the image
+    # and CI install that package. Elsewhere, point PDF_FONT_PATH at any CJK font.
+    pdf_font_path: str = "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"
+
     @field_validator("workbench_url")
     @classmethod
     def _check_workbench_url(cls, value: str) -> str:

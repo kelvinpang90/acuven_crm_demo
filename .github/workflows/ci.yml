@@ -45,6 +45,12 @@ jobs:
       - name: Format (format.check)
         run: python -I -m ruff format --check .
 
+      # 与 backend/Dockerfile 装的同一个字体包：测试要真的生成中文 PDF。
+      - name: Install the PDF font
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends fonts-wqy-microhei
+
       # 测试用 httpx AsyncClient（asyncio），Worker 沙箱里跑不了，只在这里跑。
       # 在 backend/ 下运行：pytest.ini 与 app 包都在那里。
       - name: Tests
