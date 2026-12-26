@@ -2,8 +2,9 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
+# fonts-wqy-microhei: the Chinese font embedded in quotation PDFs (PDF_FONT_PATH).
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    gcc default-libmysqlclient-dev pkg-config \
+    gcc default-libmysqlclient-dev pkg-config fonts-wqy-microhei \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
