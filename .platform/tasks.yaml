@@ -4222,7 +4222,7 @@ tasks:
     depends_on:
       - CRM-TASK-140
     acceptance_criteria:
-      - 取预填内容按第 4.1 节：看不到、不存在、已删除、客户已删除都是同一个找不到的错误，管理员也一样（may_access_deal 对管理员不查是否存在，要另查）；有未删除的项目时不管商机状态都返回它的 id；没有项目且不是已成交是 DEAL_NOT_WON；地址与服务类型合并空白后各取前 300、100 字；本人不过 may_access_contact 时地址为空字符串
+      - 取预填内容按第 4.1 节：看不到、不存在、已删除、客户已删除都是同一个找不到的错误，管理员也一样（may_access_deal 对管理员不查是否存在，要另查）；有未删除的项目时不管商机状态都返回它的 id；没有项目且不是已成交是 DEAL_NOT_WON；地址与服务类型先把换行与连续空白换成一个空格、去掉首尾空白，再各取前 300、100 字，截断后末尾的空格也去掉；本人不过 may_access_contact 时地址为空字符串
       - 从商机建项目按第 4.2 节的顺序：找不到、PROJECT_EXISTS（错误带已有项目的 id）、DEAL_NOT_WON，全部在写入之前判断；建出的项目带 deal_id，历史只有所选那一步一条、照片为空；不改商机，不写跟进记录
       - 写入撞上 deal_id 的唯一索引时回滚整个事务、重新查出已有的项目，抛同样的 PROJECT_EXISTS；要用的 id 在回滚之前取成普通变量；重新查仍没有就把原来的错误照常抛出；不用保存点，不用加锁查询
       - delete_project 软删除时把 deal_id 清空；手工新建、修改、推进与示例数据的行为不变；所有项目返回都不带 deal_id
@@ -4251,7 +4251,7 @@ tasks:
     depends_on:
       - CRM-TASK-141
     acceptance_criteria:
-      - GET 与 POST /api/projects/from-deal/{deal_id}：都要登录；找不到是 404 NOT_FOUND，不是已成交是 400 DEAL_NOT_WON，已有项目是 409 PROJECT_EXISTS 且 fields 里带 project_id，沿用项目的失败外壳；建成回 201 与项目
+      - GET 与 POST /api/projects/from-deal/{deal_id}：都要登录；两个都是找不到回 404 NOT_FOUND，没有项目且不是已成交回 400 DEAL_NOT_WON；已有项目时（不管商机现在是什么状态）GET 回 200、project_id 有值、其余字段照样返回，POST 回 409 PROJECT_EXISTS、fields 里带 project_id；沿用项目的失败外壳；建成回 201 与项目
       - POST 的请求体单独一个模型：四个文字字段先去首尾空白，客户名必填且不能为空，长度上限 200、300、100、100，步骤默认 5、只收 1 至 11；不符是框架默认的 422
       - ProjectCreate 与 ProjectUpdate 的四个文字字段加同样的长度上限，超过是 422；不去空白，其他行为不变
       - GET /api/projects/{id} 多返回 deal，按本人的权限取；列表、新建、修改与推进都不返回 deal，任何项目接口都不返回 deal_id
