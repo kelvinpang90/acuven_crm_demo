@@ -4502,7 +4502,7 @@ tasks:
     purpose: >-
       按 docs/quotation.md 第五节与第十一节，把一份报价画成 A4 的 PDF。版面照 docs/design/quotation/reference 里 pdf 开头的两张图。
       只写生成函数与测试：不加路由。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-145
       - CRM-TASK-149
