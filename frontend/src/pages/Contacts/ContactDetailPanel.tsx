@@ -335,15 +335,25 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                       </svg>
                     </button>
                   </div>
-                  {(d.project_id || d.status === 'won') && (
+                  {/* Quotations and project links (docs/quotation.md 6) */}
+                  <div className="flex -mx-2 -mb-2 mt-2 border-t border-dark-border/50 rounded-b-lg overflow-hidden text-xs font-medium text-primary">
                     <Link
-                      to={d.project_id ? `/projects?project=${d.project_id}` : `/projects?from_deal=${d.id}`}
+                      to={`/quotations?deal=${encodeURIComponent(d.id)}`}
                       state={{ returnTo: `/contacts?contact=${contact.id}` }}
-                      className="flex items-center gap-1.5 -mx-2 -mb-2 mt-2 px-2 min-h-[44px] md:min-h-[36px] border-t border-dark-border/50 rounded-b-lg text-xs font-medium text-primary hover:bg-dark-hover transition-colors"
+                      className="flex-1 min-w-0 flex items-center px-2 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
                     >
-                      {d.project_id ? t('common:dealProject.view') : t('common:dealProject.create')}
+                      {t('common:dealQuotations')}
                     </Link>
-                  )}
+                    {(d.project_id || d.status === 'won') && (
+                      <Link
+                        to={d.project_id ? `/projects?project=${d.project_id}` : `/projects?from_deal=${d.id}`}
+                        state={{ returnTo: `/contacts?contact=${contact.id}` }}
+                        className="flex-1 min-w-0 flex items-center justify-end text-right px-2 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
+                      >
+                        {d.project_id ? t('common:dealProject.view') : t('common:dealProject.create')}
+                      </Link>
+                    )}
+                  </div>
                   </div>
                 ))}
               </div>

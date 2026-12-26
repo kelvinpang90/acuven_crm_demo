@@ -79,16 +79,25 @@ export default function PipelineCard({ deal, showLostReason, pending, onEdit }: 
         )}
       </div>
 
-      {/* Project link, outside the drag area (docs/won-deal-to-project.md 5) */}
-      {(deal.project_id || deal.status === 'won') && (
+      {/* Quotations and project links, outside the drag area (docs/quotation.md 6, docs/won-deal-to-project.md 5) */}
+      <div className="flex -mx-3 -mb-3 mt-2 border-t border-dark-border rounded-b-lg overflow-hidden text-xs font-medium text-primary">
         <Link
-          to={deal.project_id ? `/projects?project=${deal.project_id}` : `/projects?from_deal=${deal.id}`}
+          to={`/quotations?deal=${encodeURIComponent(deal.id)}`}
           state={{ returnTo: '/pipeline' }}
-          className="flex items-center gap-1.5 -mx-3 -mb-3 mt-2 px-3 min-h-[44px] md:min-h-[36px] border-t border-dark-border rounded-b-lg text-xs font-medium text-primary hover:bg-dark-hover transition-colors"
+          className="flex-1 min-w-0 flex items-center px-3 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
         >
-          {deal.project_id ? t('dealProject.view') : t('dealProject.create')}
+          {t('dealQuotations')}
         </Link>
-      )}
+        {(deal.project_id || deal.status === 'won') && (
+          <Link
+            to={deal.project_id ? `/projects?project=${deal.project_id}` : `/projects?from_deal=${deal.id}`}
+            state={{ returnTo: '/pipeline' }}
+            className="flex-1 min-w-0 flex items-center justify-end text-right px-3 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
+          >
+            {deal.project_id ? t('dealProject.view') : t('dealProject.create')}
+          </Link>
+        )}
+      </div>
 
       {/* Edit button */}
       <button

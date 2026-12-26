@@ -28,9 +28,10 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
 
   const initialStatus = deal.status as DealStatus;
   const initialNote = deal.lost_note ?? '';
+  const initialAmount = String(deal.amount);
   const [form, setForm] = useState({
     title: deal.title ?? '',
-    amount: String(deal.amount),
+    amount: initialAmount,
     priority: deal.priority,
     status: initialStatus,
     assigned_to: deal.assigned_to ?? '',
@@ -57,13 +58,14 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
       if (errors.reason || errors.note) return;
     }
 
-    // Status, reason and note go out only when changed, so a stale dialog cannot undo someone else's edit.
+    // Amount, status, reason and note go out only when changed, so a stale dialog cannot undo someone
+    // else's edit, such as a quotation issued while it was open (docs/quotation.md 6).
     const params: DealUpdateParams = {
       title: form.title || undefined,
-      amount: parseFloat(form.amount) || 0,
       priority: form.priority,
       assigned_to: canAssign ? (form.assigned_to || undefined) : undefined,
     };
+    if (form.amount !== initialAmount) params.amount = parseFloat(form.amount) || 0;
     if (form.status !== initialStatus) params.status = form.status;
     if (isLost) {
       if (form.lost_reason && (params.status || form.lost_reason !== deal.lost_reason)) {
