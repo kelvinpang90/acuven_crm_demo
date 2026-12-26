@@ -4183,3 +4183,160 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  # 以下五个是「赢单转项目」，设计见 docs/won-deal-to-project.md（Kelvin 2026-12-26 批准，kelvinpang90/acuven_crm_demo#388，第九节 Q1 至 Q4 全部按建议，连同视觉稿）。
+  # 顺序不能换：144 是入口，要等 143 的项目页认得网址参数。
+  # 设计闸门：五个都引用 kelvinpang90/acuven_crm_demo#388。设计预审的结果在登记 PR 与 tasks/todo.md「设计：赢单转项目」。
+  - id: CRM-TASK-140
+    title: 项目表加来源商机一列与唯一索引
+    purpose: >-
+      按 docs/won-deal-to-project.md 第三节，projects 加 deal_id 与唯一索引，用迁移 027。
+      只加列、索引与模型映射：没有代码读写这一列，不动数据。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/027_add_project_deal_id.py，revision 为 027、down_revision 为 026：upgrade 给 projects 加 deal_id（字符串 36，可空，没有默认值），再加唯一索引 idx_project_deal_id；不加外键，不动现有的行
+      - downgrade 先删索引再删列；已有的关联不还原，写在迁移说明里
+      - models/project.py 映射这一列与唯一索引，类型与迁移一致；类说明里不与商机关联的那句照实改写
+      - 新测试 backend/tests/test_migration_027_project_deal.py，写法照 test_migration_024_deal_lost.py：迁移号与 down_revision；在内存 SQLite 的最小 projects 表（含两行数据）上 upgrade 再 downgrade，断言列与唯一索引出现又消失、行与其他列的值不变；deal_id 为空的可以有多行，同一个值第二行插不进去；用 MySQL 方言离线生成的语句只含这一列与索引；模型与迁移一致；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-140 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改服务、接口、前端与种子数据；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#388），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/027_add_project_deal_id.py
+      - backend/app/models/project.py
+      - backend/tests/test_migration_027_project_deal.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-141
+    title: 从已成交商机建项目的业务规则
+    purpose: >-
+      按 docs/won-deal-to-project.md 第 4.1 至 4.5 节，写预填、从商机建项目、查来源、按商机批量查项目，删除项目时清空关联，商机的返回带上项目 id。
+      只写业务函数与测试：不加路由、不改请求模型与前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-140
+    acceptance_criteria:
+      - 取预填内容按第 4.1 节：看不到、不存在、已删除、客户已删除都是同一个找不到的错误，管理员也一样（may_access_deal 对管理员不查是否存在，要另查）；有未删除的项目时不管商机状态都返回它的 id；没有项目且不是已成交是 DEAL_NOT_WON；地址与服务类型合并空白后各取前 300、100 字；本人不过 may_access_contact 时地址为空字符串
+      - 从商机建项目按第 4.2 节的顺序：找不到、PROJECT_EXISTS（错误带已有项目的 id）、DEAL_NOT_WON，全部在写入之前判断；建出的项目带 deal_id，历史只有所选那一步一条、照片为空；不改商机，不写跟进记录
+      - 写入撞上 deal_id 的唯一索引时回滚整个事务、重新查出已有的项目，抛同样的 PROJECT_EXISTS；要用的 id 在回滚之前取成普通变量；重新查仍没有就把原来的错误照常抛出；不用保存点，不用加锁查询
+      - delete_project 软删除时把 deal_id 清空；手工新建、修改、推进与示例数据的行为不变；所有项目返回都不带 deal_id
+      - 查来源按第 4.4 节：看得到这一单才返回 title、status、contact_id、contact_name，contact_id 只在也打得开客户时有值；没有关联、商机或客户已删除、看不到时都是空，不带金额；另有按多个商机 id 一次查出未删除项目 id 的函数
+      - _deal_to_dict 多返回 project_id，商机列表用一次查询取全部，不逐条查；增改商机的返回同样有
+      - 新测试 backend/tests/test_project_from_deal_service.py：直接调业务函数，覆盖设计第六节例 2、4 至 12 的规则部分；例 4 用先查不到、写入时撞唯一索引的办法重现，断言只有一个项目、错误带它的 id；管理员遇到不存在与已删除的商机；第 3、10 步没有示例照片名；商机列表的 project_id 只查一次；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-141 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]。改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、请求模型、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#388），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/project_service.py
+      - backend/app/services/deal_service.py
+      - backend/tests/test_project_from_deal_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-142
+    title: 从商机建项目的接口，漏斗与项目详情返回关联
+    purpose: >-
+      按 docs/won-deal-to-project.md 第 4.1 至 4.4 节与第 4.6 节，加两个接口，项目详情返回来源，漏斗返回项目 id，项目的文字字段加长度检查。
+      只做接口：规则在业务函数里，不改前端。
+    status: ready
+    depends_on:
+      - CRM-TASK-141
+    acceptance_criteria:
+      - GET 与 POST /api/projects/from-deal/{deal_id}：都要登录；找不到是 404 NOT_FOUND，不是已成交是 400 DEAL_NOT_WON，已有项目是 409 PROJECT_EXISTS 且 fields 里带 project_id，沿用项目的失败外壳；建成回 201 与项目
+      - POST 的请求体单独一个模型：四个文字字段先去首尾空白，客户名必填且不能为空，长度上限 200、300、100、100，步骤默认 5、只收 1 至 11；不符是框架默认的 422
+      - ProjectCreate 与 ProjectUpdate 的四个文字字段加同样的长度上限，超过是 422；不去空白，其他行为不变
+      - GET /api/projects/{id} 多返回 deal，按本人的权限取；列表、新建、修改与推进都不返回 deal，任何项目接口都不返回 deal_id
+      - GET /api/pipeline 每张卡片多返回 project_id，全部栏合起来只多一次查询；阶段、排序、数量、范围与其他字段不变；schemas/deal.py 的 DealResponse 同步加 project_id
+      - 新测试 backend/tests/test_project_from_deal_api.py，用会提交的客户端（写法照 test_deal_lost_api.py 的 committing_client）：设计例 2 至 9、12 走接口；被拒时什么都没建；请求体的各种坏值；三种角色与看不到这一单的人；详情的 deal 与各接口都没有 deal_id；漏斗与商机列表的 project_id；现有新建与修改的超长 422；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-142 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、前端与表结构；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#388），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/projects.py
+      - backend/app/routers/pipeline.py
+      - backend/app/schemas/project.py
+      - backend/app/schemas/deal.py
+      - backend/tests/test_project_from_deal_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-143
+    title: 项目页能用商机预填新建表单，详情显示来源
+    purpose: >-
+      按 docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md，项目页认 from_deal 与 project 两个网址参数，表单能预填并显示失败提示，详情显示来自哪一单，客户页认 contact 参数。
+      外观照 docs/design/won-to-project/boards 里 form 与 detail 开头的画板。不加入口，那是 CRM-TASK-144。
+    status: ready
+    depends_on:
+      - CRM-TASK-142
+    acceptance_criteria:
+      - 带 from_deal 打开项目页：预填内容与项目列表都返回后才打开表单，步骤默认第 5 步且只能选 1 至 11，最上面是来源与所有同事可见的提醒；已有项目时不出表单，直接打开它并提示；取预填内容失败按原因提示
+      - 保存成功打开新项目的详情；409 用 fields 里的 project_id 打开已有的项目并提示；DEAL_NOT_WON、404 与其他失败各用文案表里的提示，写在按钮上方、用 alert 角色，填好的内容留着；手工新建与编辑失败也显示提示
+      - 取消、关闭与点遮罩回到 location.state 的 returnTo，用替换的方式，没有就换成项目页；保存中三种关闭都不理会，手工新建与编辑也一样；四个输入框限制长度；表单最高占屏幕九成，中间滚动，标题与按钮固定
+      - 带 project 打开项目页：用单个项目的接口取来打开，不从列表里找；404 与其他失败的提示不同；详情里的来源一行按画板，打得开客户时客户名是链接，取不到就不显示这一行；换了项目丢掉旧结果
+      - 客户页带 contact 打开那位客户的详情，404 与其他失败的提示不同；三个参数都按设计第五节的顺序处理：结果回来并打开之后最后才换网址，离开或参数变了丢掉旧结果，不用只处理一次的标记，提示条用固定的 id
+      - 文案中英两份照 README 的文案表，放 projects 与 contacts 命名空间，不写硬编码文字，不显示后端的英文信息；用现有的 Tailwind 类名，不引入画板的样式文件；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-143 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、公共组件与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#388），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Projects/index.tsx
+      - frontend/src/pages/Projects/ProjectFormModal.tsx
+      - frontend/src/pages/Projects/ProjectDetail.tsx
+      - frontend/src/pages/Contacts/index.tsx
+      - frontend/src/services/projects.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/projects.json
+      - frontend/src/locales/zh/projects.json
+      - frontend/src/locales/en/contacts.json
+      - frontend/src/locales/zh/contacts.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-144
+    title: 漏斗卡片与客户详情加建项目和查看项目
+    purpose: >-
+      按 docs/won-deal-to-project.md 第五节与 docs/design/won-to-project/README.md，两处商机上加建项目或查看项目，顺手修好客户详情里旧的商机结果盖掉新的。
+      外观照 docs/design/won-to-project/boards 里 pipeline 与 contact 开头的画板。
+    status: ready
+    depends_on:
+      - CRM-TASK-143
+    acceptance_criteria:
+      - 有项目的商机在哪一栏都显示查看项目，跳到带 project 参数的项目页；没有项目的只在已成交时显示建项目，跳到带 from_deal 参数的项目页；其他商机不显示这一行，也不留空行
+      - 漏斗里这一行在拖动区外面，点它不会拖动卡片，也不会打开商机弹窗；拖到已成交后卡片上随即出现建项目，不自动弹表单；已流失的原因一行在它上面
+      - 跳去建项目时 location.state 带 returnTo：漏斗是漏斗页，客户详情是带 contact 参数的客户页
+      - 客户详情切换客户时，前一位客户的商机列表后返回也不会显示出来
+      - 整行可点，手机上至少 44 像素高；文案中英两份照 README 的文案表，放 common 命名空间，不写硬编码文字；用现有的 Tailwind 类名；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-144 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、项目页与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#388），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/pages/Pipeline/PipelineColumn.tsx
+      - frontend/src/pages/Contacts/ContactDetailPanel.tsx
+      - frontend/src/services/pipeline.ts
+      - frontend/src/types/index.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
