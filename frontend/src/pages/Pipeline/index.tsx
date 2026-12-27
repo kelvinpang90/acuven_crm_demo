@@ -20,6 +20,7 @@ import { useAuthStore } from '@/store/authStore';
 import type { Deal, DealStatus } from '@/types';
 import PipelineColumn from './PipelineColumn';
 import PipelineFilters, {
+  CLOSE_BUCKETS,
   OWNER_MAX,
   PRIORITIES,
   SEARCH_MAX,
@@ -47,11 +48,13 @@ function readFilters(search: string, role: Role): PipelineFilterValues {
   const owner = params.get('owner') ?? '';
   const source = params.get('source') ?? '';
   const priority = params.get('priority') ?? '';
+  const close = params.get('close') ?? '';
   return {
     q: (params.get('q') ?? '').slice(0, SEARCH_MAX),
     owner: (role === 'manager' || role === 'admin') && owner.length <= OWNER_MAX ? owner : '',
     source: SOURCES.includes(source) || source === 'none' ? source : '',
     priority: PRIORITIES.includes(priority) ? priority : '',
+    close: CLOSE_BUCKETS.includes(close) ? close : '',
   };
 }
 
@@ -62,6 +65,7 @@ function toQuery(f: PipelineFilterValues): PipelineQuery {
     owner: f.owner || undefined,
     source: f.source || undefined,
     priority: f.priority || undefined,
+    close: f.close || undefined,
   };
 }
 
@@ -72,6 +76,7 @@ function toSearch(f: PipelineFilterValues): string {
   if (f.owner) params.set('owner', f.owner);
   if (f.source) params.set('source', f.source);
   if (f.priority) params.set('priority', f.priority);
+  if (f.close) params.set('close', f.close);
   const s = params.toString();
   return s ? `?${s}` : '';
 }
@@ -114,7 +119,7 @@ export default function PipelinePage() {
   const [stages, setStages] = useState<PipelineStage[]>([]);
   const [owners, setOwners] = useState<PipelineOwner[] | null>(null);
   // The filters and limit the board on screen was loaded with.
-  const [shownWith, setShownWith] = useState({ filtered: false, limit: FIRST_LIMIT });
+  const [shownWith, setShownWith] = useState({ filtered: false, close: false, limit: FIRST_LIMIT });
   const [refresh, setRefresh] = useState(0);
   const [editingDeal, setEditingDeal] = useState<PipelineStageDeal | null>(null);
   const [pendingLost, setPendingLost] = useState<PipelineStageDeal | null>(null);
@@ -123,6 +128,7 @@ export default function PipelinePage() {
   const loadStarts = useRef(0);
   const loadPending = useRef(false);
   const lostMark = useRef<LoadMark | null>(null);
+  const lostReloaded = useRef(false);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } })
@@ -139,6 +145,7 @@ export default function PipelinePage() {
     loadPending.current = true;
     const query = JSON.parse(filterKey) as PipelineQuery;
     const filtered = Object.keys(query).length > 0;
+    const close = !!query.close;
     setBusy(true);
     setView((v) => (v === 'failed' ? 'skeleton' : v));
     pipelineApi.getPipeline({ ...query, limit }).then(
@@ -148,7 +155,7 @@ export default function PipelinePage() {
         loadPending.current = false;
         setStages(res.data.data.stages);
         setOwners(res.data.data.owners ?? []);
-        setShownWith({ filtered, limit });
+        setShownWith({ filtered, close, limit });
         setView('board');
         setBusy(false);
       },
@@ -163,8 +170,9 @@ export default function PipelinePage() {
 
   // A load running or started between the drop and the save's return may hold the old position (5.3).
   const markLoads = (): LoadMark => ({ starts: loadStarts.current, pending: loadPending.current });
+  const overlapped = (mark: LoadMark) => mark.pending || loadStarts.current !== mark.starts;
   const reloadIfOverlapped = (mark: LoadMark) => {
-    if (mark.pending || loadStarts.current !== mark.starts) reload();
+    if (overlapped(mark)) reload();
   };
 
   const writeFilters = (next: PipelineFilterValues) => {
@@ -229,7 +237,10 @@ export default function PipelinePage() {
 
     try {
       await pipelineApi.updateDealStatus(dealId, targetStatus as DealStatus);
-      reloadIfOverlapped(mark);
+      // A won deal no longer matches a board loaded with close, so load once either way
+      // (docs/sales-forecast.md 5.4 and 10.5).
+      if (targetStatus === 'won' && shownWith.close) reload();
+      else reloadIfOverlapped(mark);
     } catch {
       reload();
     }
@@ -264,12 +275,14 @@ export default function PipelinePage() {
 
   const handleLostSaveStart = () => {
     lostMark.current = markLoads();
+    lostReloaded.current = false;
   };
 
   const handleLostSaveEnd = () => {
     const mark = lostMark.current;
     lostMark.current = null;
-    if (mark) reloadIfOverlapped(mark);
+    lostReloaded.current = !!mark && overlapped(mark);
+    if (lostReloaded.current) reload();
   };
 
   const handleLostSaved = (saved: Deal) => {
@@ -283,6 +296,8 @@ export default function PipelinePage() {
       lost_note: saved.lost_note,
       lost_at: saved.lost_at,
     });
+    // Same as won; skipped when the save's end has already reloaded (docs/sales-forecast.md 10.5).
+    if (shownWith.close && !lostReloaded.current) reload();
   };
 
   const handleLostCancel = (failedBefore: boolean) => {

@@ -47,6 +47,8 @@ export interface PipelineQuery {
   owner?: string;
   source?: string;
   priority?: string;
+  // One of the close-date groups (docs/sales-forecast.md 4.2, 4.4).
+  close?: string;
   limit?: number;
 }
 
