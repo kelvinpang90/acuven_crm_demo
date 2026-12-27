@@ -27,13 +27,30 @@ export interface PipelineStage {
   deals: PipelineStageDeal[];
 }
 
+// Owners of the deals the caller can see, unaffected by the filters (docs/pipeline-filter.md 4.2).
+export interface PipelineOwner {
+  id: string;
+  name: string;
+  is_active: boolean;
+}
+
 export interface PipelineData {
   stages: PipelineStage[];
+  owners: PipelineOwner[];
+}
+
+// Leave out what is not chosen: the API rejects empty strings (docs/pipeline-filter.md 4.1).
+export interface PipelineQuery {
+  search?: string;
+  owner?: string;
+  source?: string;
+  priority?: string;
+  limit?: number;
 }
 
 export const pipelineApi = {
-  getPipeline: () =>
-    api.get<ApiResponse<PipelineData>>('/pipeline'),
+  getPipeline: (params: PipelineQuery = {}) =>
+    api.get<ApiResponse<PipelineData>>('/pipeline', { params }),
 
   updateDealStatus: (dealId: string, status: DealStatus) =>
     api.put<ApiResponse<unknown>>(`/deals/${dealId}`, { status }),

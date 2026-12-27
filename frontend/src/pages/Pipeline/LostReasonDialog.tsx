@@ -15,9 +15,13 @@ interface Props {
   // failedBefore: a save failed earlier, so the server may have stored it after all.
   onCancel: (failedBefore: boolean) => void;
   onSaved: (saved: Deal) => void;
+  // The request is sent, and it has come back either way, so the page can reload if a load overlapped it
+  // (docs/pipeline-filter.md 5.3 and 10.1).
+  onSaveStart: () => void;
+  onSaveEnd: () => void;
 }
 
-export default function LostReasonDialog({ deal, onCancel, onSaved }: Props) {
+export default function LostReasonDialog({ deal, onCancel, onSaved, onSaveStart, onSaveEnd }: Props) {
   const { t } = useTranslation('common');
   const [reason, setReason] = useState<LostReason | null>(null);
   const [note, setNote] = useState('');
@@ -39,10 +43,13 @@ export default function LostReasonDialog({ deal, onCancel, onSaved }: Props) {
 
     setSaving(true);
     setFailed(false);
+    onSaveStart();
     try {
       const res = await pipelineApi.markDealLost(deal.id, reason, note);
+      onSaveEnd();
       onSaved(res.data.data);
     } catch {
+      onSaveEnd();
       setFailed(true);
       setFailedBefore(true);
       setSaving(false);

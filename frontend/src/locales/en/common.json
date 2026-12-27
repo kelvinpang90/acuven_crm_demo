@@ -114,6 +114,26 @@
     "view": "View project →"
   },
   "dealQuotations": "Quotations",
+  "pipelineFilter": {
+    "searchPlaceholder": "Search deals, contacts or companies",
+    "owner": "Owner",
+    "allOwners": "All owners",
+    "unassigned": "Unassigned",
+    "inactiveOwner": "{{name}} (inactive)",
+    "otherOwner": "Another owner",
+    "allSources": "All sources",
+    "noSource": "No source",
+    "allPriorities": "All priorities",
+    "found_one": "{{count}} deal found",
+    "found_other": "{{count}} deals found",
+    "clear": "Clear filters",
+    "noMatch": "No deals match",
+    "loadFailed": "Couldn't load. Please try again.",
+    "retry": "Retry",
+    "shown": "Showing {{shown}} of {{total}} deals",
+    "showMore": "Show 100 more",
+    "capped": "Showing the 500 largest of {{total}} deals. Use search or filters to find the rest."
+  },
   "nav": {
     "dashboard": "Dashboard",
     "contacts": "Contacts",

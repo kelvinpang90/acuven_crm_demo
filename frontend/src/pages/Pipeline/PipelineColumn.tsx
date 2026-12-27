@@ -8,7 +8,11 @@ import type { PipelineStage, PipelineStageDeal } from '@/services/pipeline';
 interface Props {
   stage: PipelineStage;
   pendingDealId: string | null;
+  returnTo: string;
+  // At the highest limit there is no more to load; only a hint is shown (docs/pipeline-filter.md 5.4).
+  capped: boolean;
   onEditDeal: (deal: PipelineStageDeal) => void;
+  onShowMore: () => void;
 }
 
 const STATUS_COLORS: Record<string, string> = {
@@ -19,11 +23,19 @@ const STATUS_COLORS: Record<string, string> = {
   lost: 'border-t-red-500',
 };
 
-export default function PipelineColumn({ stage, pendingDealId, onEditDeal }: Props) {
+export default function PipelineColumn({
+  stage,
+  pendingDealId,
+  returnTo,
+  capped,
+  onEditDeal,
+  onShowMore,
+}: Props) {
   const { t } = useTranslation('common');
   const { setNodeRef, isOver } = useDroppable({ id: stage.status });
   const colorClass = STATUS_COLORS[stage.status] || 'border-t-gray-500';
   const ids = stage.deals.map((d) => d.id);
+  const shown = stage.deals.length;
 
   return (
     <div
@@ -48,7 +60,7 @@ export default function PipelineColumn({ stage, pendingDealId, onEditDeal }: Pro
       </div>
 
       {/* Cards */}
-      <div className="flex-1 p-2 space-y-2 overflow-y-auto max-h-[calc(100vh-260px)]">
+      <div className="flex-1 p-2 space-y-2 overflow-y-auto max-h-[calc(100vh-380px)]">
         <SortableContext items={ids} strategy={verticalListSortingStrategy}>
           {stage.deals.map((d) => (
             <PipelineCard
@@ -56,6 +68,7 @@ export default function PipelineColumn({ stage, pendingDealId, onEditDeal }: Pro
               deal={d}
               showLostReason={stage.status === 'lost'}
               pending={d.id === pendingDealId}
+              returnTo={returnTo}
               onEdit={onEditDeal}
             />
           ))}
@@ -64,6 +77,27 @@ export default function PipelineColumn({ stage, pendingDealId, onEditDeal }: Pro
           <p className="text-xs text-text-muted text-center py-4">--</p>
         )}
       </div>
+
+      {/* More than shown: stays at the bottom of the column, outside the scrolling cards */}
+      {shown < stage.count && (
+        <div className="relative shrink-0 mt-auto px-2 pt-1 pb-2 text-center text-xs text-text-secondary">
+          <div className="pointer-events-none absolute inset-x-0 bottom-full h-8 bg-gradient-to-b from-transparent to-dark-card" />
+          {capped ? (
+            <p className="pt-1">{t('pipelineFilter.capped', { total: stage.count })}</p>
+          ) : (
+            <>
+              <p className="pt-1">{t('pipelineFilter.shown', { total: stage.count, shown })}</p>
+              <button
+                type="button"
+                className="btn-secondary w-full mt-2 text-xs min-h-[44px] md:min-h-[36px]"
+                onClick={onShowMore}
+              >
+                {t('pipelineFilter.showMore')}
+              </button>
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }
