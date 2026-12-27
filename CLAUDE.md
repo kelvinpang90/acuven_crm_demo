@@ -41,6 +41,25 @@ OpenClaw 的 Worker 直接在本仓库的主检出上 fetch、建 worktree；主
 - 不写真实主机名、IP、域名、服务器上的绝对路径、本机路径。部署连接信息放 GitHub secrets，健康检查地址放 repository variables。
 - 发现已经提交的密钥：立即告诉 Kelvin 去轮换，不要只删文件——历史里还在。
 
+## 调用 AI：只经 Billing Hub 的标准接口
+
+依据：`ai_billing_hub` 仓库的 `docs/adr/ADR-0023-standard-ai-interface.md`（Kelvin 2026-12-27 接受）与
+`docs/design/AI-STANDARD-INTERFACE.md`（v7）。细节以那两份为准，动手前先看它们的最新版。
+
+- **现状**：标准接口还没上线，[ai_api_client.py](backend/app/services/ai_api_client.py) 仍在用旧接口 `POST /v1/messages`。
+  旧接口不再加功能；CRM 与网店都迁走、连续 30 天无调用后删除。标准接口上线、Chatbot 的 Demo 稳定之后，CRM 才切换。
+- **唯一出口**：所有 AI 调用都经 `ai_api_client.py`。不直连模型供应商，仓库与环境里不放供应商密钥。
+- **目标接口**：`POST /anthropic/v1/messages`，请求与应答沿用 Anthropic 官方格式。
+  - 请求头：`X-Api-Key`、`X-Acuven-Client-Id`、`X-Acuven-Feature`、`anthropic-version: 2023-06-01`。`feature` 不放请求体，放了会被拒。
+  - 对账编号取响应头 `X-Acuven-Request-Id`。应答正文的 `id` 是 Anthropic 的编号，不能当对账编号存。
+- **用量由 Hub 记录**：CRM 不上报用量，也不持有签名凭据。
+- **不许超时后重发**：CRM 的等待时间短于 100 秒，所以客户端与外层代码都不自动重试；重发会重复扣费。
+- **停用与不可用分开处理**：403 `AI_SERVICE_BLOCKED` 是余额用完或被停用，要给用户合理的提示；
+  424 `AI_GATEWAY_UNAVAILABLE` 是 Hub 暂时不可用，按「AI 暂时不可用」处理。两者都不自动重试。
+- **用新能力先问 Hub**：标准接口只放行核对过计费口径的字段。要用工具、图片等目前没用到的能力，先确认 Hub 已放行；不放行的先在 Hub 过设计。
+- **卖给客户的每一套安装**单独建 Hub 项目，用 `PREPAID` 租户；内部租户的密钥不放到客户机器上。
+- 迁移要先出设计、Kelvin 批准后才登记任务；迁移后的头两周保留切回旧接口的办法。
+
 ## 登记任务（.platform/tasks.yaml 与 planning-v1）
 
 - 每个 `ready` 任务都要出现在 [tasks/todo.md](tasks/todo.md) 的 planning-v1 块里；「当前计划」里的每一项都要在 `tasks.yaml` 登记为 `ready`。
