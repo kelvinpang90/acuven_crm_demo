@@ -132,6 +132,16 @@
     "allSources": "All sources",
     "noSource": "No source",
     "allPriorities": "All priorities",
+    "close": "Expected close date",
+    "allCloseDates": "All dates",
+    "closeOptions": {
+      "overdue": "Overdue",
+      "this_month": "This month",
+      "next_month": "Next month",
+      "third_month": "Month after next",
+      "later": "Later",
+      "none": "No date"
+    },
     "found_one": "{{count}} deal found",
     "found_other": "{{count}} deals found",
     "clear": "Clear filters",

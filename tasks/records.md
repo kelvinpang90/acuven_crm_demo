@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-164 漏斗页加预计成交日的筛选
+
+设计：docs/sales-forecast.md 第 5.4 节与第十节，视觉稿 docs/design/sales-forecast/README.md 与 boards 里的 pipeline 三张画板；其余照 CRM-TASK-157 的做法；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Pipeline/PipelineFilters.tsx`：新增并导出 `CLOSE_BUCKETS`（`overdue`、`this_month`、`next_month`、`third_month`、`later`、`none`）；筛选行最后多一个原生下拉，三种角色都有，读屏名称「预计成交日」，选项「全部日期」加六组，有值时与其他下拉同样用主色边框、文字与一成底色；桌面照旧 168px、放不下时换行。
+- [x] 同一文件：手机上的网格固定两列，搜索框独占一行、下拉每行两个；销售没有负责人下拉，预计成交日占满第三行；都至少 44px 高。
+- [x] `frontend/src/pages/Pipeline/index.tsx`：从网址读 `close`，不在六组里的当没选、留在网址里不动；有值时写进网址、作为 `close` 发给接口，与其他条件一样算进「找到几单」「清除筛选」「没有符合条件的商机」、`limit` 回到 100、卡片的返回地址与浏览器后退；从别的页面带着 `close` 进来时照它筛选。
+- [x] 同一文件：记下画面上这批数据取的时候带不带 `close`；带的时候，拖到「已成交」保存成功、或拖到「已流失」在弹窗里保存成功后，把刷新计数加一重新取一次；原有的「期间有取数就再取一次」与它合成一次，一次保存最多多取一次；失败与取消照旧；不带 `close` 时拖动的行为不变。
+- [x] `frontend/src/services/pipeline.ts`：`PipelineQuery` 加可选的 `close`，没选的不发；取数仍只经由页面里唯一的 effect。
+- [x] `frontend/src/locales/{zh,en}/common.json`：`pipelineFilter` 加 `close`、`allCloseDates` 与 `closeOptions`，文案照 README 的文案表；只用项目现有的 Tailwind 类名。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-163 商机弹窗与客户详情能填预计成交日，过期的标红
 
 设计：docs/sales-forecast.md 第 5.1、5.2 节与第十节，视觉稿 docs/design/sales-forecast/README.md 与 boards 里的 edit、contact、pipeline-desktop 画板；设计闸门 kelvinpang90/acuven_crm_demo#426。

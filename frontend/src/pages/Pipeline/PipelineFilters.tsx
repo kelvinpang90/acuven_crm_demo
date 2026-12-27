@@ -6,6 +6,8 @@ export const SEARCH_MAX = 100;
 export const OWNER_MAX = 36;
 export const SOURCES = ['banking', 'food', 'hotel', 'realestate', 'retail', 'saas'];
 export const PRIORITIES = ['high', 'mid', 'low'];
+// Close-date groups (docs/sales-forecast.md 4.2).
+export const CLOSE_BUCKETS = ['overdue', 'this_month', 'next_month', 'third_month', 'later', 'none'];
 
 // What the page filters on, read from the URL; '' is not chosen (docs/pipeline-filter.md 5.2).
 export interface PipelineFilterValues {
@@ -13,9 +15,10 @@ export interface PipelineFilterValues {
   owner: string;
   source: string;
   priority: string;
+  close: string;
 }
 
-export type PipelineSelectField = 'owner' | 'source' | 'priority';
+export type PipelineSelectField = 'owner' | 'source' | 'priority' | 'close';
 
 interface Props {
   values: PipelineFilterValues;
@@ -51,8 +54,9 @@ export default function PipelineFilters({
 
   const selectClass = (on: boolean) => `${SELECT_BASE} ${on ? SELECT_ON : ''}`;
 
+  // Phone: two selects a row; for sales the third takes a row of its own (docs/design/sales-forecast/README.md).
   return (
-    <div className={`grid ${showOwner ? 'grid-cols-3' : 'grid-cols-2'} gap-2 mb-4 md:flex md:flex-wrap`}>
+    <div className="grid grid-cols-2 gap-2 mb-4 md:flex md:flex-wrap">
       <div className="col-span-full md:flex-1 md:min-w-[200px] [&_input]:min-h-[44px] md:[&_input]:min-h-[38px]">
         <SearchInput
           key={searchKey}
@@ -111,6 +115,20 @@ export default function PipelineFilters({
         {PRIORITIES.map((p) => (
           <option key={p} value={p}>
             {t(`priorityLabels.${p}`)}
+          </option>
+        ))}
+      </select>
+
+      <select
+        aria-label={t('pipelineFilter.close')}
+        className={`${selectClass(values.close !== '')} ${showOwner ? '' : 'col-span-2'}`}
+        value={values.close}
+        onChange={(e) => onSelect('close', e.target.value)}
+      >
+        <option value="">{t('pipelineFilter.allCloseDates')}</option>
+        {CLOSE_BUCKETS.map((c) => (
+          <option key={c} value={c}>
+            {t(`pipelineFilter.closeOptions.${c}`)}
           </option>
         ))}
       </select>
