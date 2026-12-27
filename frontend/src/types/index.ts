@@ -102,6 +102,8 @@ export interface Deal {
   lost_reason: LostReason | null;
   lost_note: string | null;
   lost_at: string | null;
+  // YYYY-MM-DD or null (docs/sales-forecast.md 4.1).
+  expected_close_date: string | null;
   // The deal's project that is not deleted (docs/won-deal-to-project.md 4.3).
   project_id: string | null;
   created_at: string;

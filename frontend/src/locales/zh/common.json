@@ -114,6 +114,14 @@
     "view": "查看项目 →"
   },
   "dealQuotations": "报价单",
+  "dealCloseDate": {
+    "label": "预计成交日",
+    "labelOptional": "预计成交日（可以不填）",
+    "incomplete": "日期没有填完整",
+    "yearRange": "年份要在 2000 到 2099 之间",
+    "expected": "预计成交 {{date}}",
+    "overdue": "已过预计成交日 {{date}}"
+  },
   "pipelineFilter": {
     "searchPlaceholder": "搜索商机、客户或公司",
     "owner": "负责人",

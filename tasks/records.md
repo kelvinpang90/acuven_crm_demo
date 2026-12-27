@@ -6,6 +6,29 @@
 
 ---
 
+## CRM-TASK-163 商机弹窗与客户详情能填预计成交日，过期的标红
+
+设计：docs/sales-forecast.md 第 5.1、5.2 节与第十节，视觉稿 docs/design/sales-forecast/README.md 与 boards 里的 edit、contact、pipeline-desktop 画板；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Pipeline/DealEditModal.tsx`：新增并导出 `CLOSE_DATE_MIN`（2000-01-01）、`CLOSE_DATE_MAX`（2099-12-31）、`checkCloseDate`（`badInput` 为「日期没有填完整」，`rangeUnderflow` 或 `rangeOverflow` 为「年份要在 2000 到 2099 之间」，日期框不在就不查）与 `CloseDateField`（浏览器自带的 `type="date"`，有错时边框变红、下面写提示，手机上至少 44px 高）。
+- [x] 同一文件：金额下面多一项「预计成交日」，状态是已成交或已流失时不显示、不检查、不发；只在与打开时不同才发，清空发空字符串；保存前检查不过就不保存；改了日期或状态后提示消失；切换状态让日期框消失时，填了一半或超出范围的还原成打开时的日期，填好的新日期留着。
+- [x] `frontend/src/pages/Contacts/ContactDetailPanel.tsx`：新建商机多一项「预计成交日（可以不填）」，检查相同；没填或状态是已成交时不发；选已成交让日期框消失时不合格的清空；保存成功后整个表单连同日期清空；新建失败时用现有的 toast 写 `lostReason.saveFailed`，表单与填好的内容留着；收起表单时日期的提示一并清掉；状态选项不变。
+- [x] `frontend/src/pages/Pipeline/PipelineCard.tsx`：新增并导出 `DealCloseDateLine`，进行中的单有日期才写「预计成交 日期」，早于浏览器的今天（按本地年月日拼成字符串比较）用红字写「已过预计成交日 日期」；漏斗卡片在负责人下面、客户详情的商机列表在金额下面都用它。
+- [x] `frontend/src/types/index.ts` 的 `Deal` 与 `frontend/src/services/pipeline.ts` 的 `PipelineStageDeal` 加 `expected_close_date`；`frontend/src/services/deals.ts` 的新建与修改参数加可选的 `expected_close_date`。
+- [x] `frontend/src/locales/{zh,en}/common.json`：新对象 `dealCloseDate`（`label`、`labelOptional`、`incomplete`、`yearRange`、`expected`、`overdue`），文案照 README 的文案表；只用项目现有的 Tailwind 类名。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-162 成交预测接口与漏斗的预计成交日筛选
 
 设计：docs/sales-forecast.md 第 4.3、4.4 节；设计闸门 kelvinpang90/acuven_crm_demo#426。

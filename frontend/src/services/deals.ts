@@ -8,6 +8,8 @@ export interface DealCreateParams {
   priority?: string;
   amount?: number;
   assigned_to?: string;
+  // YYYY-MM-DD; leave it out when not filled, the API rejects an empty string (docs/sales-forecast.md 4.1).
+  expected_close_date?: string;
 }
 
 export interface DealUpdateParams {
@@ -19,6 +21,8 @@ export interface DealUpdateParams {
   lost_reason?: LostReason;
   // An empty string clears the note; leaving it out keeps the current one.
   lost_note?: string;
+  // YYYY-MM-DD; an empty string clears the date, leaving it out keeps the current one.
+  expected_close_date?: string;
 }
 
 export const dealsApi = {

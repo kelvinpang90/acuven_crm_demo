@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useId, useRef, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { dealsApi, type DealUpdateParams } from '@/services/deals';
 import { usersApi } from '@/services/users';
@@ -15,6 +15,65 @@ import LostReasonFields, {
 const STATUSES: DealStatus[] = ['lead', 'following', 'negotiating', 'won', 'lost'];
 const PRIORITIES = ['high', 'mid', 'low'];
 
+// The expected close date, shared with the new deal form in the contact detail (docs/sales-forecast.md 5.1).
+export const CLOSE_DATE_MIN = '2000-01-01';
+export const CLOSE_DATE_MAX = '2099-12-31';
+
+export type CloseDateError = 'incomplete' | 'yearRange' | null;
+
+// A half-typed date reads as an empty value and a two-digit year as year 27, so the browser's own
+// validity is checked before saving; a hidden box (no input) is not checked.
+export function checkCloseDate(input: HTMLInputElement | null): CloseDateError {
+  if (!input) return null;
+  if (input.validity.badInput) return 'incomplete';
+  if (input.validity.rangeUnderflow || input.validity.rangeOverflow) return 'yearRange';
+  return null;
+}
+
+interface CloseDateFieldProps {
+  label: string;
+  value: string;
+  error: CloseDateError;
+  inputRef: RefObject<HTMLInputElement>;
+  disabled?: boolean;
+  // Layout and colours of the surrounding form, without the border colour.
+  inputClassName: string;
+  onChange: (value: string) => void;
+}
+
+export function CloseDateField({ label, value, error, inputRef, disabled = false, inputClassName, onChange }: CloseDateFieldProps) {
+  const { t } = useTranslation('common');
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs text-text-muted mb-1">{label}</label>
+      <input
+        ref={inputRef}
+        id={id}
+        type="date"
+        min={CLOSE_DATE_MIN}
+        max={CLOSE_DATE_MAX}
+        value={value}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.value)}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className={`${inputClassName} min-h-[44px] md:min-h-0 ${
+          error ? 'border-red-500 focus:border-red-500' : 'border-dark-border'
+        }`}
+      />
+      {error && (
+        <p id={errorId} role="alert" className="mt-1.5 text-xs text-red-700">
+          {t(`dealCloseDate.${error}`)}
+        </p>
+      )}
+    </div>
+  );
+}
+
+const showsCloseDate = (status: DealStatus) => status !== 'won' && status !== 'lost';
+
 interface Props {
   deal: PipelineStageDeal;
   onClose: () => void;
@@ -29,9 +88,11 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
   const initialStatus = deal.status as DealStatus;
   const initialNote = deal.lost_note ?? '';
   const initialAmount = String(deal.amount);
+  const initialCloseDate = deal.expected_close_date ?? '';
   const [form, setForm] = useState({
     title: deal.title ?? '',
     amount: initialAmount,
+    expected_close_date: initialCloseDate,
     priority: deal.priority,
     status: initialStatus,
     assigned_to: deal.assigned_to ?? '',
@@ -42,6 +103,8 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
   const [saving, setSaving] = useState(false);
   const [lostErrors, setLostErrors] = useState<LostReasonErrors>(NO_LOST_REASON_ERRORS);
   const [failed, setFailed] = useState(false);
+  const [closeDateError, setCloseDateError] = useState<CloseDateError>(null);
+  const closeDateRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (canAssign) {
@@ -50,6 +113,13 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
   }, [canAssign]);
 
   const handleSave = async () => {
+    const showsDate = showsCloseDate(form.status);
+    if (showsDate) {
+      const dateError = checkCloseDate(closeDateRef.current);
+      setCloseDateError(dateError);
+      if (dateError) return;
+    }
+
     const isLost = form.status === 'lost';
     if (isLost) {
       // A deal already lost without a reason (old data) can be saved without adding one.
@@ -67,6 +137,10 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
     };
     if (form.amount !== initialAmount) params.amount = parseFloat(form.amount) || 0;
     if (form.status !== initialStatus) params.status = form.status;
+    // The date goes out the same way; an empty string clears it (docs/sales-forecast.md 5.1).
+    if (showsDate && form.expected_close_date !== initialCloseDate) {
+      params.expected_close_date = form.expected_close_date;
+    }
     if (isLost) {
       if (form.lost_reason && (params.status || form.lost_reason !== deal.lost_reason)) {
         params.lost_reason = form.lost_reason;
@@ -133,6 +207,22 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
               />
             </div>
 
+            {/* Expected close date */}
+            {showsCloseDate(form.status) && (
+              <CloseDateField
+                label={t('dealCloseDate.label')}
+                value={form.expected_close_date}
+                error={closeDateError}
+                inputRef={closeDateRef}
+                disabled={saving}
+                inputClassName="w-full bg-dark-bg border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary/60"
+                onChange={(value) => {
+                  setForm((f) => ({ ...f, expected_close_date: value }));
+                  setCloseDateError(null);
+                }}
+              />
+            )}
+
             {/* Priority */}
             <div>
               <label className="block text-xs text-text-muted mb-1">{t('dealFields.priority', 'Priority')}</label>
@@ -159,8 +249,17 @@ export default function DealEditModal({ deal, onClose, onSave }: Props) {
               <select
                 value={form.status}
                 onChange={(e) => {
-                  setForm((f) => ({ ...f, status: e.target.value as DealStatus }));
+                  const status = e.target.value as DealStatus;
+                  // When the date box goes away, a half-typed or out-of-range date goes back to the one it
+                  // opened with; otherwise it would come back empty and clear the date on save (5.1).
+                  const restoreDate = !showsCloseDate(status) && checkCloseDate(closeDateRef.current) !== null;
+                  setForm((f) => ({
+                    ...f,
+                    status,
+                    expected_close_date: restoreDate ? initialCloseDate : f.expected_close_date,
+                  }));
                   setLostErrors(NO_LOST_REASON_ERRORS);
+                  setCloseDateError(null);
                 }}
                 className="w-full bg-dark-bg border border-dark-border rounded-lg px-3 py-2 text-sm text-text-primary focus:outline-none focus:border-primary/60"
               >
