@@ -6,6 +6,30 @@
 
 ---
 
+## CRM-TASK-161 成交预测的分组规则与三个月的统计
+
+设计：docs/sales-forecast.md 第 4.2、4.3 节与第十节第 2 条；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] 新文件 `backend/app/services/forecast_service.py`，只有业务函数，没有加路由。
+- [x] `close_conditions(bucket, today)`：六组的唯一定义，返回进行中三种状态加日期条件；边界都是今天或 UTC 月初，左闭右开，每单恰好落在一组；不认识的代码抛 `ValueError`；不含角色范围与客户归档的条件。
+- [x] `build_forecast(db, *, user, now)`：`now` 必须带时区（否则 `ValueError`），换成 UTC 后只取一次日期，三个月与各组都由它推算；进行中的单排除已删除的商机、客户已删除或已归档的，各组都用 `close_conditions` 取；负责人范围用 `owner_scope`，管理员含没有负责人的单。
+- [x] 比例写在常量 `STAGE_PERCENTS`（谈判中 60、跟进中 30、潜在客户 10），进行中的三种状态也由它得出；每月每阶段先加总再乘比例，`Decimal` 计算、`ROUND_HALF_UP` 到分，预计合计是三个取整后的数之和，最后才转成小数。
+- [x] 已成交按 `won_at` 落在该月 UTC 起止之间（左闭右开）、状态已成交、没有删除，不看客户是否归档；目标是 `owner_scope` 范围内用户该月目标之和，没有记录或合计为 0 时 `target_amount` 与 `gap` 是 null；`gap` 是目标减合计，可以是负数。
+- [x] 返回的键、顺序与形状照 4.3：`as_of`、三个月（`open` 固定三项、谈判中在前）、`overdue`、`later`、`undated`，没有单的写 0。
+- [x] 新测试 `backend/tests/test_forecast_service.py`：六组边界（昨天、今天、本月最后一天、下个月第一天与最后一天、再下个月第一天与最后一天、之后一天、没有日期）；1 月、11 月与 12 月的跨年；UTC 换算与不带时区的 `now`；0.05 乘 10% 得 0.01、先加总再乘、预计是取整后之和、设计例子的数；已归档与已删除的客户、已删除的商机；三种角色与无团队销售的范围与目标；没设目标、目标为 0、超出目标；`won_at` 在月初零点与前一秒；日期还在但已成交或已流失的单不进任何一组；返回形状与全为 0。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-160 演示数据配上预计成交日与后两个月的目标
 
 设计：docs/sales-forecast.md 第三节与第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#426。
