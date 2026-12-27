@@ -1,8 +1,8 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
-from sqlalchemy import DECIMAL, DateTime, Enum, Index, String
+from sqlalchemy import DECIMAL, Date, DateTime, Enum, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database import Base
@@ -35,6 +35,9 @@ class Deal(Base):
     lost_reason: Mapped[str | None] = mapped_column(String(20), nullable=True)
     lost_note: Mapped[str | None] = mapped_column(String(300), nullable=True)
     lost_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # The close date the salesperson expects (docs/sales-forecast.md section 3);
+    # NULL when not filled, and kept as it is once the deal is won or lost.
+    expected_close_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
