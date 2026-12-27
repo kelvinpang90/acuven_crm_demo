@@ -1,16 +1,20 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.dependencies import require_role
+from app.dependencies import get_current_user, require_role
 from app.models.user import User
-from app.services import dashboard_service
+from app.services import dashboard_service, forecast_service
 from app.utils.response import ok
 
 router = APIRouter()
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 @router.get("/admin")
@@ -79,4 +83,15 @@ async def gmv_trend(
     period: str = Query(default="month", description="month or year"),
 ):
     data = await dashboard_service.get_gmv_trend(db, period)
+    return ok(data=data)
+
+
+@router.get("/forecast")
+async def forecast(
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    # docs/sales-forecast.md 4.3: every role, scoped like its dashboard; the
+    # time is read once here and every bucket is derived from it.
+    data = await forecast_service.build_forecast(db, user=user, now=_now())
     return ok(data=data)

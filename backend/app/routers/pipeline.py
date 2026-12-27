@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Annotated, Literal, Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -10,12 +11,19 @@ from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.user import User
 from app.schemas.deal import DealSource
-from app.services import project_service
+from app.services import forecast_service, project_service
 from app.utils.response import ok
 
 router = APIRouter()
 
 STAGES = ["lead", "following", "negotiating", "won", "lost"]
+
+# The six bucket codes of docs/sales-forecast.md 4.2.
+CloseBucket = Literal["overdue", "this_month", "next_month", "third_month", "later", "none"]
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
 
 
 @router.get("")
@@ -27,6 +35,7 @@ async def get_pipeline(
     owner: Optional[str] = Query(None, min_length=1, max_length=36),
     source: Optional[Literal[DealSource, "none"]] = Query(None),
     priority: Optional[Literal["high", "mid", "low"]] = Query(None),
+    close: Optional[CloseBucket] = Query(None),
     limit: int = Query(100, ge=100, le=500),
 ):
     # Scope by role via Deal.assigned_to
@@ -88,6 +97,11 @@ async def get_pipeline(
         filter_where.append(Deal.source.is_(None) if source == "none" else Deal.source == source)
     if priority is not None:
         filter_where.append(Deal.priority == priority)
+    if close is not None:
+        # Open deals of one bucket only (docs/sales-forecast.md 4.4), so the won
+        # and lost columns come back empty; today is the UTC date, read once.
+        today = _now().astimezone(timezone.utc).date()
+        filter_where.extend(forecast_service.close_conditions(close, today))
 
     stages = []
     for status in STAGES:
