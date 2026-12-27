@@ -6,6 +6,32 @@
 
 ---
 
+## CRM-TASK-165 三种看板加成交预测
+
+设计：docs/sales-forecast.md 第 5.3 节与第十节，视觉稿 docs/design/sales-forecast/README.md 与 boards 里的 dashboard 画板；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Dashboard/SalesForecast.tsx`：新组件，自己取 `GET /api/dashboard/forecast`；载入时只在这张卡片里显示现有的占位条，失败时写「没有载入成功，请再试一次」与「重试」（`role="alert"`），重试再取一次；组件消失或重试后，之前那次请求返回的结果不再使用。
+- [x] 同一文件：每个月一块，依次是月份与月份名（`Intl.DateTimeFormat` 按界面语言、从接口的年月按 UTC 写）、合计与它是什么（本月有已成交的写「已成交加预计」，其余写「预计」）、横条、目标与差多少、按阶段的明细、「看这 N 单」；没设目标时写「没设目标」，不画竖线、不写差多少；明细只列有单的行，顺序是已成交、谈判中、跟进中、潜在客户，一行都没有时写「还没有预计在这个月成交的单」。
+- [x] 同一文件：三条横条用同一个刻度，整宽是三个月里合计与目标的最大值，全是 0 时只画灰底；用普通的 `div`，已成交 `emerald-600`、预计主色，两段之间留 2px，目标是上下各超出 4px 的 2px 竖线，整条对读屏隐藏。
+- [x] 同一文件：金额在组件里写成 RM 加带千分位的整数，不缩写；差额先取整，再按大于、小于、等于 0 写还差、超出、刚好到目标；说明里的三个比例取自接口第一个月 `open` 的 `percent`。
+- [x] 同一文件：「看这 N 单」去 `/pipeline?close=<该月的组>`，N 是进行中的单数，0 单时不显示；下面一行写已过期（红字）、没填日期、更晚的单数与没打折的金额，分别去 `close=overdue`、`none`、`later`，0 单的不写，三组都是 0 时整行不显示；都用站内的 `Link`，手机上至少 44px 高。
+- [x] 同一文件：1280px（`xl`）以上三个月并排，更窄时上下排、中间用分隔线隔开。
+- [x] `frontend/src/pages/Dashboard/AdminDashboard.tsx`、`ManagerDashboard.tsx`、`SalesDashboard.tsx`：在最上面那排数字下面放这个组件，看板其他部分不变。
+- [x] `frontend/src/services/dashboard.ts`：加预测的类型与 `getForecast`。
+- [x] `frontend/src/locales/{zh,en}/dashboard.json`：新对象 `forecast`，文案照 README 的文案表，英文分单复数用 `_one`、`_other`；阶段名用现有的 `statusLabels`；只用项目现有的 Tailwind 类名。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-164 漏斗页加预计成交日的筛选
 
 设计：docs/sales-forecast.md 第 5.4 节与第十节，视觉稿 docs/design/sales-forecast/README.md 与 boards 里的 pipeline 三张画板；其余照 CRM-TASK-157 的做法；设计闸门 kelvinpang90/acuven_crm_demo#426。

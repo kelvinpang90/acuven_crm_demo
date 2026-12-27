@@ -35,6 +35,42 @@ export interface GmvTrendPoint {
   value: number;
 }
 
+export interface ForecastTotal {
+  count: number;
+  amount: number;
+}
+
+export type ForecastOpenStatus = 'negotiating' | 'following' | 'lead';
+
+export interface ForecastOpenRow {
+  status: ForecastOpenStatus;
+  count: number;
+  amount: number;
+  percent: number;
+  weighted: number;
+}
+
+export type ForecastMonthBucket = 'this_month' | 'next_month' | 'third_month';
+
+export interface ForecastMonth {
+  month: string;
+  bucket: ForecastMonthBucket;
+  won: ForecastTotal;
+  open: ForecastOpenRow[];
+  expected_amount: number;
+  projected_amount: number;
+  target_amount: number | null;
+  gap: number | null;
+}
+
+export interface SalesForecastData {
+  as_of: string;
+  months: ForecastMonth[];
+  overdue: ForecastTotal;
+  later: ForecastTotal;
+  undated: ForecastTotal;
+}
+
 export const dashboardApi = {
   getAdmin: () =>
     api.get<ApiResponse<{ kpis: KpiItem[]; funnel: FunnelStage[] }>>('/dashboard/admin'),
@@ -53,4 +89,7 @@ export const dashboardApi = {
 
   getGmvTrend: (period: 'month' | 'year') =>
     api.get<ApiResponse<{ period: string; data: GmvTrendPoint[] }>>('/dashboard/gmv-trend', { params: { period } }),
+
+  getForecast: () =>
+    api.get<ApiResponse<SalesForecastData>>('/dashboard/forecast'),
 };
