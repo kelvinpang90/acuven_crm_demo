@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-156 漏斗接口加搜索、筛选与每栏张数，并返回负责人名单
+
+设计：docs/pipeline-filter.md 第四节；设计闸门不适用（不改表、不碰钱、不改状态规则，也不多收集或多展示个人数据），设计见 kelvinpang90/acuven_crm_demo#424。
+
+**做了什么**
+
+- [x] `backend/app/routers/pipeline.py`：`GET /api/pipeline` 收五个可选参数，由框架校验、不合规则回 422：`search` 最多 100 字，去首尾空白后为空就当没传；`owner` 1 到 36 字，`none` 是没有负责人；`source` 是 `DealSource` 六种之一或 `none`（没有来源）；`priority` 是 `high`、`mid`、`low`；`limit` 100 到 500，默认 100。除 `search` 外传空字符串都不合规则。
+- [x] 条件加在原来按角色限定的范围之后，几个条件同时给要全部符合；`owner` 传范围之外的人与不存在的 id 一样，都是空的。`search` 在商机标题、客户姓名与客户公司里不分大小写地找包含的，用 SQLAlchemy 的 `icontains(..., autoescape=True)`，`%`、`_` 与 `/` 按字面找；不找电话、邮箱或其他内容。
+- [x] 每栏的 `count` 与 `total_value` 用同样的条件算、不受 `limit` 影响；卡片按金额从高到低、相同按 `id` 排，每栏最多 `limit` 张。已归档或已删除客户的单、已删除的单照旧不出现；卡片字段与 `project_id` 不变。
+- [x] 多返回 `owners`：同一范围内（不加任何条件）的单的负责人，内连 `users`，所以没有负责人的单与查不到用户记录的人不在里面；每人一条 `{id, name, is_active}`，含已停用的人，按姓名再按 `id` 排序。
+- [x] 新测试 `backend/tests/test_pipeline_filters.py`：不传参数时五栏、单数、金额、排序与卡片字段同前；三种角色的范围；搜索标题、姓名、公司与不分大小写，`%`、`_`、`/` 按字面找，电话与邮箱搜不到，空白搜索等于没传，搜索不扩大范围；负责人、`none`、来源、优先级各自与一起用，单数与金额跟着条件；销售与经理传范围外的 `owner` 与不存在的 id 回一样的空结果；`limit` 99、501、非数字，101 字的搜索，不认识的来源与优先级，超过 36 字的 `owner` 与除搜索外的空字符串都是 422，边界值能用；一栏 120 单时单数与金额是整栏、默认 100 张、`limit` 能多取、金额相同按 id 先后固定，加条件后单数不被 `limit` 截断；`owners` 按角色的范围、含已停用的人、不含没有负责人与查不到用户的、同名按 id、只在被隐藏的单里出现的人不在、不受任何条件影响。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-155 漏斗卡片与客户详情加报价单入口
 
 设计：docs/quotation.md 第六节，视觉稿 docs/design/quotation/README.md 与画板 pipeline-desktop、contact-desktop、contact-phone；设计闸门 kelvinpang90/acuven_crm_demo#400。
