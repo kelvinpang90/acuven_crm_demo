@@ -6,6 +6,27 @@
 
 ---
 
+## CRM-TASK-158 商机表加预计成交日一列
+
+设计：docs/sales-forecast.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] 新迁移 `backend/alembic/versions/029_add_deal_expected_close_date.py`（revision 029，down_revision 028）：upgrade 只给 `deals` 加 `expected_close_date`（`Date`，可空，没有默认值）；不加索引，不动现有的行，旧商机一律为空。
+- [x] downgrade 只删这一列；迁移说明写明降级会丢掉填过的日期，之后再升级也不还原。
+- [x] `backend/app/models/deal.py` 映射 `expected_close_date: Mapped[date | None]`（`Date`，可空，没有 Python 或数据库默认值），注释写明是销售估计的成交日、成交或流失后保留不动。没有业务代码读写这一列。
+- [x] 新测试 `backend/tests/test_migration_029_expected_close.py`，写法照 `test_migration_024_deal_lost.py`：迁移号与 down_revision；内存 SQLite 最小 `deals` 表（一行）上 upgrade 再 downgrade，列出现又消失、索引不变、行与其他列的值不变、旧行的新列为空；MySQL 方言离线生成的语句只有加这一列（`DATE`）与删这一列；迁移说明写明降级丢失；模型与迁移一致、编译成 MySQL 的 `DATE`。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-157 漏斗页加搜索框与三个筛选，超过一百单可以再显示
 
 设计：docs/pipeline-filter.md 第五节与第十节，视觉稿 docs/design/pipeline-filter/README.md 与 boards 里的画板；设计闸门不适用（纯前端），设计与视觉稿见 kelvinpang90/acuven_crm_demo#424。
