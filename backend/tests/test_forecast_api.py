@@ -4,10 +4,13 @@ docs/sales-forecast.md 4.3 and 4.4. AC numbers are this task's acceptance
 criteria: AC1 the forecast endpoint (every role, 401 when not logged in, the
 response envelope, the existing dashboard endpoints unchanged), AC2 the `close`
 parameter and its 422s, AC3 what `close` keeps and what it leaves alone, AC4
-today read once per request in UTC, AC5 the forecast and the pipeline agree.
+today read once per request in UTC, AC5 the test list's item that the
+forecast and the pipeline agree for each of the six buckets.
 
 Cast (see tests/_people.py): REP reports to BOSS; OTHER is on nobody's team;
 c-orphan's deals have no owner. The clock is pinned to 2026-12-27 10:00 UTC.
+logged_in_as replaces get_current_user only, so forecast requests also send a
+placeholder bearer header to get past the endpoint's own credentials check.
 """
 
 from datetime import date, datetime, timedelta, timezone
@@ -22,6 +25,7 @@ from app.routers import pipeline as pipeline_router
 from tests._people import ADMIN, BOSS, REP, logged_in_as, seed_people
 
 NOW = datetime(2026, 12, 27, 10, 0, tzinfo=timezone.utc)
+BEARER = {"Authorization": "Bearer placeholder"}
 
 STAGES = ["lead", "following", "negotiating", "won", "lost"]
 OPEN = ("lead", "following", "negotiating")
@@ -171,7 +175,7 @@ async def _pipeline_ids(client, user, **params) -> set[str]:
 
 async def _forecast(client, user) -> dict:
     with logged_in_as(user):
-        resp = await client.get("/api/dashboard/forecast")
+        resp = await client.get("/api/dashboard/forecast", headers=BEARER)
     assert resp.status_code == 200, resp.text
     return resp.json()["data"]
 
@@ -206,7 +210,7 @@ async def test_every_role_gets_the_forecast_in_the_usual_envelope(
     wrapped in the existing success/data/message envelope."""
     await _seed(async_session_maker)
     with logged_in_as(user):
-        resp = await client.get("/api/dashboard/forecast")
+        resp = await client.get("/api/dashboard/forecast", headers=BEARER)
     assert resp.status_code == 200, resp.text
     body = resp.json()
     assert set(body) == {"success", "data", "message"}
@@ -230,13 +234,22 @@ async def test_forecast_follows_the_role_scope(client, async_session_maker, cloc
         assert amount == pytest.approx(float(sum(r[4] for r in rows))), bucket
 
 
-async def test_forecast_without_login_is_401(client, async_session_maker, clock):
-    """AC1: a request whose token is not a valid login is refused with 401
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},
+        {"Authorization": ""},
+        {"Authorization": "Basic dXNlcjpwYXNz"},
+        {"Authorization": "Bearer not-a-valid-token"},
+    ],
+    ids=["no-header", "empty-header", "not-bearer", "invalid-token"],
+)
+async def test_forecast_without_login_is_401(client, async_session_maker, clock, headers):
+    """AC1: a request with no Authorization header at all, a header that is not
+    a bearer token, or a token that is not a valid login is refused with 401
     before any figure is computed."""
     await _seed(async_session_maker)
-    resp = await client.get(
-        "/api/dashboard/forecast", headers={"Authorization": "Bearer not-a-valid-token"}
-    )
+    resp = await client.get("/api/dashboard/forecast", headers=headers)
     assert resp.status_code == 401
     assert clock.calls == 0
 
@@ -247,7 +260,9 @@ async def test_forecast_takes_no_parameters(client, async_session_maker, clock):
     await _seed(async_session_maker)
     plain = await _forecast(client, ADMIN)
     with logged_in_as(ADMIN):
-        resp = await client.get("/api/dashboard/forecast", params={"month": "2027-05"})
+        resp = await client.get(
+            "/api/dashboard/forecast", params={"month": "2027-05"}, headers=BEARER
+        )
     assert resp.status_code == 200
     assert resp.json()["data"] == plain
 

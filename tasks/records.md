@@ -12,13 +12,13 @@
 
 **做了什么**
 
-- [x] `backend/app/routers/dashboard.py` 新增 `GET /api/dashboard/forecast`：没有参数，用 `get_current_user`，三种角色都能用；当前时间由模块里的 `_now()` 取一次（UTC），交给 `forecast_service.build_forecast`，结果用 `ok()` 包好返回。现有的看板接口与它们的角色限制没有改。
+- [x] `backend/app/routers/dashboard.py` 新增 `GET /api/dashboard/forecast`：没有参数，三种角色都能用；先由本地依赖 `_require_credentials`（`HTTPBearer(auto_error=False)`）检查凭据，不带 `Authorization` 头或不是 Bearer 时回 401，再用 `get_current_user` 解析用户，无效登录同样 401；`dependencies.py` 与其他接口不变；当前时间由模块里的 `_now()` 取一次（UTC），交给 `forecast_service.build_forecast`，结果用 `ok()` 包好返回。现有的看板接口与它们的角色限制没有改。
 - [x] `backend/app/routers/pipeline.py` 的 `GET /api/pipeline` 多一个可以不传的 `close`，类型是六个代码的 `Literal`，别的值与空字符串由框架回 422；给了时 `_now()` 只取一次并换成 UTC 日期，把 `forecast_service.close_conditions` 加进筛选条件，所以只剩这一组进行中的单，已成交与已流失两栏为空、单数与金额是 0；角色范围、客户归档条件、排序、`limit`、`count`、`total_value` 都照旧，`owners` 仍在筛选之前算，不受 `close` 影响；不传 `close` 时不取时间，结果与原来相同。
-- [x] 新测试 `backend/tests/test_forecast_api.py`：把两个路由的 `_now` 固定在 2026-12-27 10:00 UTC；三种角色的预测范围、响应外层格式、无效登录 401、现有看板接口的角色限制；六个代码都收、不认识的值与空字符串 422；不传 `close` 时漏斗与原来一样；每组在三种角色下只留范围内这一组的进行中单、已成交与已流失为空、排序不变；`close` 与负责人、优先级一起用；范围外的负责人仍为空；`owners` 不受 `close` 影响；`close` 下的 `limit` 与整栏单数；每次请求只取一次时间、UTC+8 的元旦凌晨仍算 12 月 31 日；六组在三种角色下预测的单数与金额等于漏斗同一 `close` 五栏之和，数据含已归档客户、已删除的单以及带日期的已成交与已流失单。每条测试写明守住的验收标准。
+- [x] 新测试 `backend/tests/test_forecast_api.py`：把两个路由的 `_now` 固定在 2026-12-27 10:00 UTC；三种角色的预测范围、响应外层格式、不带 `Authorization` 头、非 Bearer 与无效登录都是 401 且不取时间、现有看板接口的角色限制；六个代码都收、不认识的值与空字符串 422；不传 `close` 时漏斗与原来一样；每组在三种角色下只留范围内这一组的进行中单、已成交与已流失为空、排序不变；`close` 与负责人、优先级一起用；范围外的负责人仍为空；`owners` 不受 `close` 影响；`close` 下的 `limit` 与整栏单数；每次请求只取一次时间、UTC+8 的元旦凌晨仍算 12 月 31 日；六组在三种角色下预测的单数与金额等于漏斗同一 `close` 五栏之和，数据含已归档客户、已删除的单以及带日期的已成交与已流失单。每条测试写明守住的验收标准。
 
 **偏离了什么**
 
-- 「未登录是 401」的测试用无效的登录凭据；完全不带 `Authorization` 头的请求由共用的 `HTTPBearer`（FastAPI 0.111）回 403，与其他所有接口相同，本任务不能改 `dependencies.py`。
+- 无。
 
 **验证到什么程度**
 

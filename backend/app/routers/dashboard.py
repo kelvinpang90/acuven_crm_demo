@@ -1,7 +1,8 @@
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
@@ -12,9 +13,23 @@ from app.utils.response import ok
 
 router = APIRouter()
 
+# The shared HTTPBearer answers 403 when no credentials are sent; the forecast
+# must answer 401 for that case, so it checks for them first without auto_error.
+_optional_bearer = HTTPBearer(auto_error=False)
+
 
 def _now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+async def _require_credentials(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_optional_bearer)],
+) -> None:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
 
 
 @router.get("/admin")
@@ -88,6 +103,8 @@ async def gmv_trend(
 
 @router.get("/forecast")
 async def forecast(
+    # Declared before the user so a request without credentials stops here.
+    _credentials: Annotated[None, Depends(_require_credentials)],
     user: Annotated[User, Depends(get_current_user)],
     db: Annotated[AsyncSession, Depends(get_db)],
 ):
