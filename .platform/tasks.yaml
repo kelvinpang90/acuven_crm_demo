@@ -4721,7 +4721,7 @@ tasks:
     purpose: >-
       按 docs/pipeline-filter.md 第五节、第十节与 docs/design/pipeline-filter/README.md，给漏斗页加搜索与筛选，条件放在网址里，并改对拖动后的单数。
       外观照 docs/design/pipeline-filter/boards 里的画板。不改后端，不改卡片的内容与其他页面。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-156
     acceptance_criteria:
