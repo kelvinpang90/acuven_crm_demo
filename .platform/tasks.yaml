@@ -4897,7 +4897,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 5.1、5.2 节、第十节与 docs/design/sales-forecast/README.md，在商机弹窗与客户详情的新建商机里填日期，在漏斗卡片与客户详情的商机列表里显示。
       外观照 docs/design/sales-forecast/boards 里的 edit、contact 与 pipeline-desktop 画板；不做筛选与看板。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-157
       - CRM-TASK-159
