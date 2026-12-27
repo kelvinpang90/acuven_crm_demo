@@ -4756,7 +4756,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第三节，deals 加 expected_close_date，用迁移 029。
       只加列与模型映射：没有代码读写这一列，不动数据。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - 新迁移 backend/alembic/versions/029_add_deal_expected_close_date.py，revision 为 029、down_revision 为 028：upgrade 给 deals 加 expected_close_date（日期类型，可空，没有默认值）；不加索引，不动现有的行
