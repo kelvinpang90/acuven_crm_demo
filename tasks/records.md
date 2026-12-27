@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-160 演示数据配上预计成交日与后两个月的目标
+
+设计：docs/sales-forecast.md 第三节与第十节第 1 条；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] `backend/seed.py`：新函数 `utc_today()`、`add_months()`、`target_months(today)`、`expected_close_dates(today)`；`seed()` 开头取一次 UTC 当天日期，目标与日期都由它推算。
+- [x] 进行中的 15 单按第十节第 1 条的表填日期：已过期 5、17（往前 7 天、3 天）；本月 2、15（本月最后一天）；下个月 3、16、19（10、15、20 日）；再下个月 6、11、18（10、15、20 日）；更晚 9（再往后一个月的 15 日）；4、7、8、10 与已成交、已流失的单不填。
+- [x] 目标只给三位销售，各有上个月、本月、下个月、再下个月四条，数额与单数沿用原来的；两位经理的目标去掉；跨年按月份序号推算。脚本最后打印的目标说明改为 previous、current and next 2 months × 3 sales。
+- [x] 商机的其他内容、客户、跟进、任务、消息与 `wipe` 不变；也没有对任何数据库运行 `seed.py`。
+- [x] 新测试 `backend/tests/test_seed_forecast.py`：把会话工厂换成测试的 SQLite、密码哈希换成假的、关闭引擎换成空操作，用当天与 1 月 1 日、1 月 31 日、2 月 28 日、12 月 31 日各跑一遍 seed，断言每组的单与单数、已成交与已流失没有日期、目标的人与月份与数额、没有经理的目标；`expected_close_dates` 与 `target_months` 用这四天各测一次具体结果。每条测试写明守住的验收标准。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-159 商机与漏斗接口能填、能返回预计成交日
 
 设计：docs/sales-forecast.md 第 4.1 节与第十节第 7 条；设计闸门 kelvinpang90/acuven_crm_demo#426。
