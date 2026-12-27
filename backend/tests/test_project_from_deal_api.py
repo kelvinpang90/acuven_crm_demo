@@ -740,6 +740,7 @@ async def test_pipeline_card_keeps_its_other_fields(committing_client, async_ses
         "lost_reason",
         "lost_note",
         "lost_at",
+        "expected_close_date",
         "updated_at",
         "project_id",
     }

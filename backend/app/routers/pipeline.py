@@ -125,6 +125,11 @@ async def get_pipeline(
                 "lost_reason": row.Deal.lost_reason,
                 "lost_note": row.Deal.lost_note,
                 "lost_at": row.Deal.lost_at.isoformat() if row.Deal.lost_at else None,
+                "expected_close_date": (
+                    row.Deal.expected_close_date.isoformat()
+                    if row.Deal.expected_close_date
+                    else None
+                ),
                 "updated_at": row.Deal.updated_at.isoformat() if row.Deal.updated_at else None,
             }
             for row in r.all()

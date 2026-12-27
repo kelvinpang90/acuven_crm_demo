@@ -6,6 +6,28 @@
 
 ---
 
+## CRM-TASK-159 商机与漏斗接口能填、能返回预计成交日
+
+设计：docs/sales-forecast.md 第 4.1 节与第十节第 7 条；设计闸门 kelvinpang90/acuven_crm_demo#426。
+
+**做了什么**
+
+- [x] `backend/app/schemas/deal.py`：`DealCreate` 与 `DealUpdate` 加 `expected_close_date`。校验在 Pydantic 转换之前先查写法：只收 `YYYY-MM-DD` 的字符串（数字、带时间的写法、别的格式、不存在的日子都 422），再查 2000-01-01 到 2099-12-31，可以是过去的日期。新建时不传或 null 为空、空字符串 422；修改时另外收空字符串，原样传给 service。
+- [x] `backend/app/services/deal_service.py`：新建时存入日期；修改时日期不走通用的字段复制，不是 null 才处理，空字符串换成空值再赋给日期列；状态规则（成交、流失、重新打开）不碰它，不写跟进记录。`_deal_to_dict` 多返回 `expected_close_date`（年月日或 null）。
+- [x] `backend/app/routers/pipeline.py`：漏斗卡片多返回 `expected_close_date`（年月日或 null）。
+- [x] 新测试 `backend/tests/test_deal_expected_close.py`（会提交的 `committing_client`）：新建不传、null、日期、空字符串；修改设、改、清空、不传、null、只改标题、与其他字段同时传；数字时间戳 1790035200、带时间的写法等一律 422 且商机不变；两天边界收、往外一天 422；五种状态都收，填改清空不改状态、不写跟进记录；成交、流失、重新打开日期保留；列表、新建、修改与漏斗卡片的返回。每条测试写明守住的验收标准。
+- [x] `test_pipeline_filters.py` 的 `CARD_FIELDS` 与 `test_project_from_deal_api.py` 的 `test_pipeline_card_keeps_its_other_fields` 各加上 `expected_close_date`。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+测试由 PR 的必需检查 backend 执行；检查结果由 Worker 和 CI 记录，不写在这里。
+
+---
+
 ## CRM-TASK-158 商机表加预计成交日一列
 
 设计：docs/sales-forecast.md 第三节；设计闸门 kelvinpang90/acuven_crm_demo#426。

@@ -35,6 +35,7 @@ CARD_FIELDS = {
     "lost_reason",
     "lost_note",
     "lost_at",
+    "expected_close_date",
     "updated_at",
     "project_id",
 }
