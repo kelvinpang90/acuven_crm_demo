@@ -14,6 +14,8 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
+1. `CRM-TASK-156` 漏斗接口加搜索、筛选与每栏张数，并返回负责人名单
+2. `CRM-TASK-157` 漏斗页加搜索框与三个筛选，超过一百单可以再显示
 
 ### 已阻塞
 
@@ -28,7 +30,7 @@
 - 来由：登记的 154 个任务（到 CRM-TASK-155）都做完了，已批准的设计里也没有剩下没登记的，Kelvin 2026-12-27 从候选功能里选定「漏斗搜索与筛选」。
 - 设计 [docs/pipeline-filter.md](../docs/pipeline-filter.md)，视觉稿 [docs/design/pipeline-filter/](../docs/design/pipeline-filter/README.md)（16 张画板，桌面与手机）。planning-v1 与 `.platform/` 在这个 PR 里没动。
 - [x] Kelvin 批准设计（第九节 Q1 至 Q3 都按建议）、确认视觉稿（2026-12-27，原话「都按建议，批准」）
-- [ ] 批准后另开 PR 登记第八节的两个任务
+- [x] 批准后另开 PR 登记第八节的两个任务：CRM-TASK-156、157，按顺序放进「当前计划」
 
 ### 验证到什么程度
 

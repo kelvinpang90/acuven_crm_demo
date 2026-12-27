@@ -4688,3 +4688,64 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  - id: CRM-TASK-156
+    title: 漏斗接口加搜索、筛选与每栏张数，并返回负责人名单
+    purpose: >-
+      按 docs/pipeline-filter.md 第四节，给现有的漏斗接口加五个可选参数，多返回 owners。
+      只改这一个接口：不加表、不改权限、不改前端；页面在下一个任务做，本任务上线后页面没有变化。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - GET /api/pipeline 收 search、owner、source、priority、limit，规则照设计 4.1 的表；几个条件同时给要全部符合；不合规则的值、以及除 search 外传空字符串，由框架回 422；search 只有空白等于没传
+      - search 在商机标题、客户姓名、客户公司里找，任一个包含就算，不分大小写，百分号、下划线与斜杠按字面找；不按电话、邮箱或其他内容找
+      - 先按角色限定范围再加条件，条件只会让结果更少；owner 传范围之外的人与不存在的 id，返回一样，都没有单；owner 为 none 是没有负责人的单，source 为 none 是没有来源的单
+      - 每栏的 count 与 total_value 按条件算、不受 limit 影响；排序是金额从高到低、相同按 id；已归档或已删除客户的单照旧不出现；卡片的字段与 project_id 不变
+      - 多返回 owners，照设计 4.2：范围内的单里出现过的负责人，每人一条，字段 id、name、is_active，按姓名再按 id 排序；不受任何条件影响；含已停用的人；没有负责人的与查不到用户记录的不在里面
+      - 新测试 test_pipeline_filters.py：每个参数单独与一起用；三种字符按字面找；电话搜不到；管理员、经理、销售各自的范围，销售与经理传范围外的 owner 为空；一栏超过 100 单时 count 与 total_value 仍是整栏、limit 能多取、金额相同时先后固定；limit 为 99 与 501、搜索 101 字、不认识的来源都是 422；owners 的范围、已停用的人与不受条件影响；不传参数时与现在一样。每条测试写明守住的是哪一条验收标准；现有测试不改并继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-156 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，不改表、不碰钱、不改状态规则，也不多收集或多展示个人数据；设计见 kelvinpang90/acuven_crm_demo#424），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/pipeline.py
+      - backend/tests/test_pipeline_filters.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-157
+    title: 漏斗页加搜索框与三个筛选，超过一百单可以再显示
+    purpose: >-
+      按 docs/pipeline-filter.md 第五节与 docs/design/pipeline-filter/README.md，给漏斗页加搜索与筛选，条件放在网址里，并改对拖动后的单数。
+      外观照 docs/design/pipeline-filter/boards 里的画板。不改后端，不改卡片的内容与其他页面。
+    status: ready
+    depends_on:
+      - CRM-TASK-156
+    acceptance_criteria:
+      - 搜索与筛选一行照设计 5.1 与 README：负责人只给经理与管理员，选项来自接口的 owners，未分配只给管理员；找到几单、清除筛选与没有符合条件的商机，按画面上这批数据取的时候用的条件显示
+      - 条件与网址照设计 5.2：用替换的方式写进网址，不认识的值与销售网址里的 owner 当没选，名单取到之后才判断是不是其他负责人；卡片三个链接的 returnTo 带上当前的查询部分
+      - 取数照设计 5.3：登录人的资料取到之前不发请求；只由条件、limit 与刷新计数决定何时取，不调用留下来的旧取数函数；条件一变 limit 就是 100 且只发一次请求；只认最后一次请求的结果；第一次载入、已有画面、失败与重试各自的画面照那张表
+      - 从松手（拖到已流失是从点确认）到保存返回之间，只要有取数正在进行或开始过，保存返回后不管成败都再取一次；拖动后两栏的单数按原来的数减一、加一，不用页面上的张数
+      - SearchInput 照设计 5.3 改三处：消失时取消还没触发的搜索、触发时用最新的处理函数、可选的最大字数；客户页的表现不变；点清除筛选或左侧销售漏斗时框变空、还没触发的字不会再冒出来，打字与选下拉时光标不丢
+      - 栏底照设计 5.4 与 README：张数少于单数时固定在栏的最下面，可以再显示 100 单，到 500 改为提示用搜索或筛选；手机上控件至少 44 像素高；文案中英两份照 README 的文案表放在 common 的 pipelineFilter 里，不写硬编码文字；用现有的 Tailwind 类名；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-157 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，纯前端；设计与视觉稿见 kelvinpang90/acuven_crm_demo#424），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/index.tsx
+      - frontend/src/pages/Pipeline/PipelineColumn.tsx
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/pages/Pipeline/PipelineFilters.tsx
+      - frontend/src/components/common/SearchInput.tsx
+      - frontend/src/services/pipeline.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
