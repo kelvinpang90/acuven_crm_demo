@@ -4868,7 +4868,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 4.3、4.4 节，加 GET /api/dashboard/forecast，并给漏斗接口加 close 参数，都用上一任务的 forecast_service。
       不改前端；本任务上线后页面没有变化。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-159
       - CRM-TASK-161
