@@ -4750,3 +4750,244 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  - id: CRM-TASK-158
+    title: 商机表加预计成交日一列
+    purpose: >-
+      按 docs/sales-forecast.md 第三节，deals 加 expected_close_date，用迁移 029。
+      只加列与模型映射：没有代码读写这一列，不动数据。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - 新迁移 backend/alembic/versions/029_add_deal_expected_close_date.py，revision 为 029、down_revision 为 028：upgrade 给 deals 加 expected_close_date（日期类型，可空，没有默认值）；不加索引，不动现有的行
+      - downgrade 删掉这一列；填过的日期不还原，写在迁移说明里
+      - models/deal.py 映射这一列，类型与迁移一致，注释写明它是销售估计的成交日、成交或流失后保留不动
+      - 新测试 backend/tests/test_migration_029_expected_close.py，写法照 test_migration_024_deal_lost.py：迁移号与 down_revision；在内存 SQLite 的最小 deals 表（含一行数据）上 upgrade 再 downgrade，断言列出现又消失、行与其他列的值不变、旧行的新列为空；用 MySQL 方言离线生成的语句只含这一列；模型与迁移一致；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-158 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改服务、接口、前端与种子数据；生产上的迁移由部署流程执行，不手工连数据库；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - backend/alembic/versions/029_add_deal_expected_close_date.py
+      - backend/app/models/deal.py
+      - backend/tests/test_migration_029_expected_close.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-159
+    title: 商机与漏斗接口能填、能返回预计成交日
+    purpose: >-
+      按 docs/sales-forecast.md 第 4.1 节，新建与修改商机时可以填、改、清空预计成交日，商机与漏斗的返回都带上它。
+      不改前端；本任务上线后页面没有变化。
+    status: ready
+    depends_on:
+      - CRM-TASK-158
+    acceptance_criteria:
+      - 新建商机时 expected_close_date 可以不传或传 null，都存为空；传日期就存；空字符串回 422
+      - 修改商机时，传日期就改，传空字符串就清空，不传或传 null 就不变；空字符串不能直接赋给日期列，在 deal_service 里换成空值；与改别的字段同时传时各按各的规则，互不影响
+      - 日期只收 YYYY-MM-DD 的字符串（照设计第十节第 7 条）：数字、带时间的写法、早于 2000-01-01 或晚于 2099-12-31 的，都在请求校验时回 422，商机一点不变；可以是过去的日期；任何状态都收；填、改、清空日期都不改状态，不写跟进记录；成交、流失与重新打开时日期保留不动
+      - _deal_to_dict（商机的列表、新建与修改的返回）和漏斗的卡片都多返回 expected_close_date，格式是年月日或 null；其余字段不变
+      - 新测试 backend/tests/test_deal_expected_close.py：上面各条，修改的用例用会提交的客户端（照 test_deal_source.py 的 committing_client）；只改标题时日期不变；边界的两天收、再往外一天是 422；数字时间戳 1790035200 与带时间的写法也是 422；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - test_pipeline_filters.py 的 CARD_FIELDS 与 test_project_from_deal_api.py 的 test_pipeline_card_keeps_its_other_fields 各加上 expected_close_date，这两个文件其他不改
+      - tasks/records.md 新增 CRM-TASK-159 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改表结构、前端与种子数据；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - backend/app/schemas/deal.py
+      - backend/app/services/deal_service.py
+      - backend/app/routers/pipeline.py
+      - backend/tests/test_deal_expected_close.py
+      - backend/tests/test_pipeline_filters.py
+      - backend/tests/test_project_from_deal_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-160
+    title: 演示数据配上预计成交日与后两个月的目标
+    purpose: >-
+      按 docs/sales-forecast.md 第三节与第十节第 1 条改 backend/seed.py，让重建的演示数据能看到有内容的成交预测。
+      只改种子脚本，不在任何数据库上运行它。
+    status: ready
+    depends_on:
+      - CRM-TASK-158
+    acceptance_criteria:
+      - 进行中的 15 单按设计第十节第 1 条的表分到六组，日期由运行当天的 UTC 日期推算，任何一天运行（包括月初与月末）每组都落在该在的组里；已成交与已流失的单不填日期
+      - 三位销售各有上个月、本月、下个月、再下个月四条目标，数额沿用各自现在的；两位经理不再有目标；跨年时年份正确；脚本最后打印的目标说明照实改
+      - 商机的其他内容、客户、跟进、任务、消息与 wipe 的行为不变
+      - 新测试 backend/tests/test_seed_forecast.py：把脚本的会话工厂换成测试的 SQLite、把密码哈希换成假的、把收尾关闭引擎换成空操作后跑一遍 seed，断言每组的单数、目标的人与月份、没有经理的目标；日期与月份的推算写成接收当天日期的函数，另用 1 月 1 日、1 月 31 日、2 月 28 日、12 月 31 日各测一次；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-160 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改应用代码、表结构与前端；不对任何真实数据库运行 seed.py；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - backend/seed.py
+      - backend/tests/test_seed_forecast.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-161
+    title: 成交预测的分组规则与三个月的统计
+    purpose: >-
+      按 docs/sales-forecast.md 第 4.2、4.3 节与第十节第 2 条，新写 forecast_service：六组的分组条件，以及一次取出三个月的预测。
+      只写业务函数与测试，不加路由。
+    status: ready
+    depends_on:
+      - CRM-TASK-158
+    acceptance_criteria:
+      - 分组条件是一个函数，收分组代码与今天的日期，返回查询条件；六组的边界照设计 4.2 的表，都含进行中的三种状态；分组只写这一处，统计也用它或它背后的同一组边界，任何一单恰好落在一组
+      - 统计函数收当前用户与一个当前时间，时间换成 UTC 后只用这一个值；进行中的单照设计 4.2 排除已删除的商机、客户已删除或已归档的；负责人范围用现有的 owner_scope，管理员含没有负责人的单
+      - 每月每个阶段先加总金额再乘 60%、30%、10%，用 Decimal 计算，ROUND_HALF_UP 到分，预计合计是三个取整后的数之和，最后才转成小数；比例写成一处常量
+      - 已成交按 won_at 落在该月的 UTC 起止之间算，状态是已成交且没有删除，含已归档客户的单；目标是范围内用户该月目标之和，没有记录或加起来是 0 时 target_amount 与 gap 都是 null；gap 是目标减已成交与预计的合计，可以是负数
+      - 返回的键、顺序与形状照设计 4.3 的例子：as_of、三个月、overdue、later、undated；没有单的阶段与组写 0，不省略
+      - 新测试 backend/tests/test_forecast_service.py：六组边界（昨天、今天、本月最后一天、下个月第一天与最后一天、再下个月最后一天、之后一天、没有日期）；1 月、11 月与 12 月的跨年；0.05 乘 10% 得 0.01；已归档与已删除的客户、已删除的商机；三种角色的范围与目标；没设目标、目标为 0、超出目标；won_at 在月初零点与前一秒；日期还在但已成交或已流失的单不进任何一组；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-161 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改路由、请求模型、表结构与前端；查询不用只有 MySQL 才有的函数；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/forecast_service.py
+      - backend/tests/test_forecast_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-162
+    title: 加成交预测接口，漏斗接口可以按预计成交日筛选
+    purpose: >-
+      按 docs/sales-forecast.md 第 4.3、4.4 节，加 GET /api/dashboard/forecast，并给漏斗接口加 close 参数，都用上一任务的 forecast_service。
+      不改前端；本任务上线后页面没有变化。
+    status: ready
+    depends_on:
+      - CRM-TASK-159
+      - CRM-TASK-161
+    acceptance_criteria:
+      - GET /api/dashboard/forecast 没有参数，三种角色登录都能用，未登录是 401；返回统计函数的结果，包在现有的响应格式里；看板现有的接口与权限不变
+      - GET /api/pipeline 多一个可以不传的 close，值是 overdue、this_month、next_month、third_month、later、none，别的值与空字符串都是 422
+      - 给了 close 时只留这一组进行中的单，已成交与已流失两栏为空、单数与金额是 0；与其他条件同时给要全部符合；权限范围、排序、limit、count、total_value 与 owners 的规则不变，owners 不受 close 影响
+      - 一次请求里今天只取一次，按 UTC
+      - 新测试 backend/tests/test_forecast_api.py：三种角色的范围与未登录；六组里每一组，预测给的单数与金额等于漏斗用同一个 close 得到的五栏之和，数据含已归档客户的单；close 与负责人、优先级一起用；不认识的值与空字符串是 422；不传 close 时漏斗与现在一样；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-162 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、表结构与前端；test_pipeline_filters.py 不改；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/dashboard.py
+      - backend/app/routers/pipeline.py
+      - backend/tests/test_forecast_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-163
+    title: 商机弹窗与客户详情能填预计成交日，过期的标红
+    purpose: >-
+      按 docs/sales-forecast.md 第 5.1、5.2 节、第十节与 docs/design/sales-forecast/README.md，在商机弹窗与客户详情的新建商机里填日期，在漏斗卡片与客户详情的商机列表里显示。
+      外观照 docs/design/sales-forecast/boards 里的 edit、contact 与 pipeline-desktop 画板；不做筛选与看板。
+    status: ready
+    depends_on:
+      - CRM-TASK-157
+      - CRM-TASK-159
+    acceptance_criteria:
+      - 商机弹窗的金额下面多一项预计成交日，用浏览器自带的日期框，最小 2000-01-01、最大 2099-12-31；选的状态是已成交或已流失时不显示、不检查、不发；只在与打开时不同才发，清空发空字符串
+      - 保存前检查：填了一半（badInput）写日期没有填完整，超出范围写年份要在 2000 到 2099 之间，都显示在日期框下面、边框变红、不保存；改了日期或状态后提示消失
+      - 切换状态让日期框消失时，填了一半或超出范围的还原成打开弹窗时的日期，填好的新日期留着；再切回来时框里是留着的那个日期，照设计第六节例 9 至 12
+      - 客户详情的新建商机多一项同样的日期，可以不填，检查相同；没填就不发这个字段；状态选已成交时不显示、不检查、不发，消失时不合格的清空；保存成功后日期框也清空；新建失败时用现有的提示条写没有保存成功，表单与填好的内容留着；状态选项不变，仍没有已流失
+      - 漏斗卡片与客户详情的商机列表：进行中的单有日期就写预计成交加日期，早于浏览器的今天就用红字写已过预计成交日加日期，日期写成年月日；没填的与已成交、已流失的不写；日期按字符串比较，不经过时区换算
+      - 日期相关的文案放在 common 的 dealCloseDate 里；手机上日期框至少 44 像素高；用现有的 Tailwind 类名，文案中英两份照 README 的文案表，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-163 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/DealEditModal.tsx
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/pages/Contacts/ContactDetailPanel.tsx
+      - frontend/src/types/index.ts
+      - frontend/src/services/deals.ts
+      - frontend/src/services/pipeline.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-164
+    title: 漏斗页加预计成交日的筛选
+    purpose: >-
+      按 docs/sales-forecast.md 第 5.4 节、第十节与 docs/design/sales-forecast/README.md，漏斗的筛选行多一个预计成交日下拉，看板的链接会用到它。
+      外观照 docs/design/sales-forecast/boards 里的 pipeline 三张画板；其余照 CRM-TASK-157 已上线的做法。
+    status: ready
+    depends_on:
+      - CRM-TASK-162
+      - CRM-TASK-163
+    acceptance_criteria:
+      - 筛选行最后多一个下拉，三种角色都有，选项与文案照 README：全部日期、已过期、本月、下个月、再下个月、更晚、没填日期；有值时样子与其他下拉相同，有读屏名称
+      - 桌面每个下拉 168 像素、放不下就换行；手机上搜索框独占一行、下拉每行两个，销售的第三个独占一行，都至少 44 像素高
+      - 选的值写进网址的 close，不认识的值当没选、留在网址里不动；它算一个条件：找到几单、清除筛选、没有符合条件的商机、limit 回到 100、卡片的返回地址与浏览器后退，都与其他条件一样；从别的页面带着 close 进来时照它筛选
+      - 画面上的看板是带 close 取来的时候，把卡片拖到已成交、或拖到已流失并在弹窗里保存成功后，把刷新计数加一重新取一次；失败与取消照旧；没有 close 时拖动的行为不变，一次保存最多多取一次
+      - 其他条件与取数规则照 docs/pipeline-filter.md 第五节不变，不直接调用留下来的旧取数函数；下拉的文案放在 common 的 pipelineFilter 里；用现有的 Tailwind 类名，文案中英两份照 README 的文案表，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-164 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、卡片内容与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/PipelineFilters.tsx
+      - frontend/src/pages/Pipeline/index.tsx
+      - frontend/src/services/pipeline.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-165
+    title: 三种看板加成交预测
+    purpose: >-
+      按 docs/sales-forecast.md 第 5.3 节、第十节与 docs/design/sales-forecast/README.md，管理员、经理、销售的看板都在最上面那排数字下面加一张成交预测。
+      外观照 docs/design/sales-forecast/boards 里的 dashboard 画板；看板其他部分不变。
+    status: ready
+    depends_on:
+      - CRM-TASK-162
+      - CRM-TASK-164
+    acceptance_criteria:
+      - 新组件 SalesForecast 三种看板共用，自己取数，自己有载入与失败：载入时只占自己的位置显示占位条，失败写没有载入成功与重试（role 为 alert），看板其他部分照常显示；组件消失后返回的结果不再使用
+      - 每个月一块：月份、合计与它是什么、横条、目标与离目标还差或超出或刚好、按阶段的明细、去漏斗的链接；顺序与文案照 README；没设目标时写没设目标、不画竖线、不写差多少；没有单的阶段不列，一行都没有时写还没有预计在这个月成交的单
+      - 三条横条用同一个刻度，整宽是三个月里合计与目标的最大值，全是 0 时只画灰底；两段之间留 2 像素，用普通的 div，对读屏隐藏
+      - 金额写成 RM 加带千分位的整数，不缩写，在组件里格式化；还差、超出还是刚好按差额取整后的数判断；说明文字里的比例取自接口的 percent，不在前端另写一份
+      - 月份的链接去漏斗并带上该组的 close，写进行中的单数，没有进行中的单时不显示；下面一行写已过期、没填日期、更晚的单数与没打折的金额，各自带 overdue、none、later，0 单的不写，三组都是 0 时整行不显示；链接是站内跳转，手机上至少 44 像素高
+      - 1280 像素以上三个月并排，更窄时上下排；月份名用 Intl.DateTimeFormat 按界面语言写，从接口的年月取，不受浏览器时区影响
+      - 文案放在 dashboard 的 forecast 里，阶段名用现有的 statusLabels；用现有的 Tailwind 类名，文案中英两份照 README 的文案表，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-165 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]。改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端与看板现有的数字、图表；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：kelvinpang90/acuven_crm_demo#426），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Dashboard/SalesForecast.tsx
+      - frontend/src/pages/Dashboard/AdminDashboard.tsx
+      - frontend/src/pages/Dashboard/ManagerDashboard.tsx
+      - frontend/src/pages/Dashboard/SalesDashboard.tsx
+      - frontend/src/services/dashboard.ts
+      - frontend/src/locales/en/dashboard.json
+      - frontend/src/locales/zh/dashboard.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true

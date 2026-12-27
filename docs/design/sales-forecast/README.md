@@ -37,7 +37,7 @@
 | 位置 | 中文 | 英文 |
 |---|---|---|
 | 卡片标题 | 成交预测 | Sales forecast |
-| 说明 | 预计按阶段打折：谈判中 60%、跟进中 30%、潜在客户 10%，是定的比例，不是统计出来的 | Expected amounts are weighted by stage: Negotiating 60%, Following 30%, Lead 10%. Set rates, not measured ones |
+| 说明（三个比例取自接口） | 预计按阶段打折：谈判中 {{negotiating}}%、跟进中 {{following}}%、潜在客户 {{lead}}%，是定的比例，不是统计出来的 | Expected amounts are weighted by stage: Negotiating {{negotiating}}%, Following {{following}}%, Lead {{lead}}%. Set rates, not measured ones |
 | 图例 | 已成交 / 预计 / 目标 | Won / Expected / Target |
 | 月份 | 本月 / 下个月 / 再下个月 | This month / Next month / Month after next |
 | 大数字后面 | 已成交加预计 / 预计 | won plus expected / expected |
@@ -55,7 +55,7 @@
 | 客户详情的新建商机 | 预计成交日（可以不填） | Expected close date (optional) |
 | 日期只填了一半 | 日期没有填完整 | Enter the full date |
 | 年份不对 | 年份要在 2000 到 2099 之间 | The year must be between 2000 and 2099 |
-| 客户详情新建失败 | 用现有的 `lostReason.saveFailed` | 同左 |
+| 客户详情新建失败 | 没有保存成功，请再试一次（现有的 `lostReason.saveFailed`） | Not saved. Please try again. |
 | 卡片与列表 | 预计成交 {{date}} / 已过预计成交日 {{date}} | Expected {{date}} / Overdue since {{date}} |
 | 漏斗筛选，读屏名称 | 预计成交日 | Expected close date |
 | 漏斗筛选的选项 | 全部日期 / 已过期 / 本月 / 下个月 / 再下个月 / 更晚 / 没填日期 | All dates / Overdue / This month / Next month / Month after next / Later / No date |
