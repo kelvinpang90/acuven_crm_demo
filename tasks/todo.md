@@ -23,13 +23,20 @@
 
 ---
 
-## 设计：AI 调用迁到 Billing Hub 标准接口（2026-12-27，人工会话，待批准）
+## AI 调用切换到 Billing Hub 标准接口（2026-12-27，人工会话）
 
-- 来由：Kelvin 2026-12-27 定所有产品只经标准接口调用 AI；同日看过对接要求的报告后选「先写设计」。
-- 设计 [docs/ai-standard-interface.md](../docs/ai-standard-interface.md)。不改表、没有新页面；planning-v1 与 `.platform/` 在这个 PR 里没动。
-- [ ] Kelvin 批准设计（第九节 Q1 至 Q4）
-- [ ] 批准后另开 PR 登记任务 A、B（停用提示，不等新接口）；C（切换）写成「待登记」并注明阻塞
-- [ ] AIH-TASK-285 上线、Chatbot 的 Demo 稳定后，按第七节核对，再登记并合并 C
+- 来由：Kelvin 2026-12-27 定所有产品只经标准接口调用 AI；同日看过设计后定「改变计划，现在就切换」，不等 Chatbot 的 Demo 稳定，停用提示与切换一起上。
+- 设计 [docs/ai-standard-interface.md](../docs/ai-standard-interface.md)，PR kelvinpang90/acuven_crm_demo#449。不登记编号任务，planning-v1 与 `.platform/` 没动。
+- [x] 客户端换到标准接口；停用单独成一类，审计记为 `error`，接口返回 503 `AI_SERVICE_BLOCKED`；9 个前端组件显示停用提示
+- [ ] Hub 的边缘放行新接口（AIH-TASK-285），不带密钥实测得到应用的 401
+- [ ] 按设计第七节核对模型、价格与凭据，12 个功能各跑 1 个评测样例
+- [ ] 合并、部署，当天按第七节核对
+
+### 验证到什么程度
+
+- 本机（Windows）后端测试：除了缺中文字体的 17 个 PDF 用例、和一个用例名超过 Windows 环境变量长度的 2 个 error，其余 2659 个通过；这些都与改动无关，以 CI 为准。ruff、前端构建通过。
+- 拿 CRM 发出的 12 个请求过 Hub 主分支的真实路由（Anthropic 用假的），全部 200，编号与用量逐条相同；停用识别正确。
+- 没有对线上新接口发过带密钥的请求，没有查看生产配置与 Hub 后台，没有在浏览器里看停用提示。
 
 ---
 

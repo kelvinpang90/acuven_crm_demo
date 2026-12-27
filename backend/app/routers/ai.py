@@ -82,6 +82,7 @@ def _result_response(result: ai_assist_service.AiAssistResult, fields: tuple[str
     errors = {
         ai_assist_service.NOT_CONFIGURED: (503, "AI_NOT_CONFIGURED", "AI is not configured."),
         ai_assist_service.UNAVAILABLE: (503, "AI_UNAVAILABLE", "AI is temporarily unavailable."),
+        ai_assist_service.BLOCKED: (503, "AI_SERVICE_BLOCKED", "AI service is suspended."),
         ai_assist_service.ERROR: (502, "AI_ERROR", "AI request failed."),
         ai_assist_service.NO_MESSAGES: (400, "NO_MESSAGES", "Conversation has no messages."),
         ai_assist_service.INVALID_INPUT: (422, "INVALID_INPUT", "Invalid AI request."),

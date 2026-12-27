@@ -18,6 +18,7 @@ function errorMessage(error: unknown, t: TFunction<'dashboard'>) {
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'NO_DATA': return t('aiInsightNoData');
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     default: return t('aiRequestFailed');
   }
 }

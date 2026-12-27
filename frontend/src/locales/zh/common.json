@@ -89,6 +89,7 @@
   "dealAiNoHistory": "这个商机还没有跟进记录或聊天、先记一次跟进",
   "dealAiTemporarilyUnavailable": "AI 暂时不可用",
   "dealAiRequestFailed": "AI 请求失败",
+  "aiServiceBlocked": "AI 服务已停用，请联系管理员",
   "lostReasons": {
     "price": "价格太高",
     "competitor": "选了别家",

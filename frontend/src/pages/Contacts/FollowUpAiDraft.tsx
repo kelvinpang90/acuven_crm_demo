@@ -49,6 +49,7 @@ function errorMessage(error: unknown, t: TFunction<'contacts'>, source: DraftSou
   switch (code) {
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     case 'INVALID_INPUT': return t(source === 'chat' ? 'aiFromChatInvalidInput' : 'aiFollowUpInvalidInput');
     case 'AI_ERROR': return t(source === 'chat' ? 'aiRequestFailed' : 'aiError');
     default: return t('aiRequestFailed');

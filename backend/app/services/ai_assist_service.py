@@ -50,6 +50,7 @@ LANGUAGES = {"zh-CN", "en", "ms"}
 OK = "ok"
 ERROR = "error"
 UNAVAILABLE = "unavailable"
+BLOCKED = "blocked"
 NOT_CONFIGURED = "not_configured"
 NO_MESSAGES = "no_messages"
 NO_HISTORY = "no_history"
@@ -377,13 +378,14 @@ async def write_ai_request(
     """Add exactly one minimal AI audit row; transaction ownership stays with caller.
 
     user_id is None for requests the system triggers without a staff member.
+    A blocked call is stored as an error: the outcome column has no value of its own for it.
     """
     request = AiRequest(
         user_id=user_id,
         contact_id=contact_id,
         feature=feature,
         request_id=request_id,
-        outcome=outcome,
+        outcome=ERROR if outcome == BLOCKED else outcome,
         created_at=created_at or datetime.utcnow(),
     )
     db.add(request)

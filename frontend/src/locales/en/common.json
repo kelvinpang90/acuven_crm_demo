@@ -89,6 +89,7 @@
   "dealAiNoHistory": "This deal has no follow-up records or chats yet. Add a follow-up first.",
   "dealAiTemporarilyUnavailable": "AI is temporarily unavailable",
   "dealAiRequestFailed": "AI request failed",
+  "aiServiceBlocked": "AI service is suspended. Please contact your administrator.",
   "lostReasons": {
     "price": "Price too high",
     "competitor": "Chose a competitor",

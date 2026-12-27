@@ -165,6 +165,7 @@ SMTP_PASSWORD=
 SMTP_FROM=
 
 # AI 辅助：四项均需由部署环境提供，任一为空时 AI 功能不会启用。
+# 只经 Billing Hub 的标准接口调用 AI；AI_API_BASE_URL 只写到主机，不带路径。这里不放任何模型供应商的密钥。
 AI_API_BASE_URL=
 AI_CLIENT_ID=
 AI_CLIENT_TOKEN=

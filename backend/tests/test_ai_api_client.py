@@ -1,4 +1,4 @@
-"""CRM-TASK-022 tests for the isolated Billing Hub AI client."""
+"""Tests for the isolated Billing Hub AI client (docs/ai-standard-interface.md section 4)."""
 
 import asyncio
 import json
@@ -29,16 +29,32 @@ def _stub(monkeypatch, response_or_error):
     return post, client
 
 
-def _response(status, payload=None):
-    response = MagicMock(status_code=status)
-    response.json.return_value = payload if payload is not None else {}
-    return response
+def _response(status, payload=None, *, request_id="hub-1"):
+    headers = {} if request_id is None else {"X-Acuven-Request-Id": request_id}
+    return httpx.Response(status, json={} if payload is None else payload, headers=headers)
 
 
 def _invalid_json_response(status=200):
-    response = MagicMock(status_code=status)
-    response.json.side_effect = json.JSONDecodeError("invalid JSON", "x", 0)
-    return response
+    return httpx.Response(status, text="<html>not JSON</html>")
+
+
+def _message(*blocks, stop_reason="end_turn"):
+    """An Anthropic Messages answer; its own id must never be taken for the Hub's."""
+    return {
+        "id": "msg_anthropic",
+        "type": "message",
+        "role": "assistant",
+        "content": list(blocks),
+        "stop_reason": stop_reason,
+    }
+
+
+def _text(value):
+    return {"type": "text", "text": value}
+
+
+def _error(code):
+    return {"type": "error", "error": {"type": "api_error", "code": code, "message": "x"}}
 
 
 async def _send():
@@ -57,7 +73,7 @@ async def test_request_shape_headers_and_success_follow_acceptance_criteria(monk
     _configure(monkeypatch)
     post, client = _stub(
         monkeypatch,
-        _response(200, {"request_id": "req-1", "stop_reason": "end_turn", "text": '{"answer":1}'}),
+        _response(200, _message(_text('{"answer":1}'))),
     )
     observed_timeouts = []
 
@@ -71,17 +87,18 @@ async def test_request_shape_headers_and_success_follow_acceptance_criteria(monk
 
     assert result.outcome == ai_api_client.OK
     assert result.output == {"answer": 1}
-    assert result.request_id == "req-1"
+    assert result.request_id == "hub-1"
     assert client.call_args.kwargs["timeout"] is None
     assert observed_timeouts == [50.0]
-    assert post.call_args.args[0] == "https://ai.invalid/v1/messages"
+    assert post.call_args.args[0] == "https://ai.invalid/anthropic/v1/messages"
     assert post.call_args.kwargs["headers"] == {
         "X-Acuven-Client-Id": "aic_test",
-        "Authorization": "Bearer test-token",
+        "X-Api-Key": "test-token",
+        "X-Acuven-Feature": "crm.test",
+        "anthropic-version": "2023-06-01",
         "Content-Type": "application/json",
     }
     assert json.loads(post.call_args.kwargs["content"]) == {
-        "feature": "crm.test",
         "model": "test-model",
         "system": "system instruction",
         "messages": [{"role": "user", "content": "input body"}],
@@ -149,29 +166,28 @@ async def test_total_50_second_deadline_returns_temporary_unavailability(monkeyp
 @pytest.mark.parametrize(
     ("response_or_error", "outcome"),
     [
-        (
-            _response(200, {"request_id": "r", "stop_reason": "refusal", "text": "{}"}),
-            ai_api_client.ERROR,
-        ),
-        (
-            _response(200, {"request_id": "r", "stop_reason": "max_tokens", "text": "{}"}),
-            ai_api_client.ERROR,
-        ),
-        (
-            _response(200, {"request_id": "r", "stop_reason": "end_turn", "text": "not-json"}),
-            ai_api_client.ERROR,
-        ),
-        (
-            _response(200, {"request_id": "r", "stop_reason": "end_turn", "text": "[]"}),
-            ai_api_client.ERROR,
-        ),
+        (_response(200, _message(_text("{}"), stop_reason="refusal")), ai_api_client.ERROR),
+        (_response(200, _message(_text("{}"), stop_reason="max_tokens")), ai_api_client.ERROR),
+        (_response(200, _message(_text("not-json"))), ai_api_client.ERROR),
+        (_response(200, _message(_text("[]"))), ai_api_client.ERROR),
+        (_response(200, _message()), ai_api_client.ERROR),
+        (_response(200, {"stop_reason": "end_turn", "content": "{}"}), ai_api_client.ERROR),
+        # The retired interface's flat answer is not accepted any more.
+        (_response(200, {"stop_reason": "end_turn", "text": "{}"}), ai_api_client.ERROR),
         (_invalid_json_response(), ai_api_client.ERROR),
         (_response(200, []), ai_api_client.ERROR),
+        (_response(400), ai_api_client.ERROR),
         (_response(401), ai_api_client.ERROR),
-        (_response(403), ai_api_client.ERROR),
+        (_response(403, _error("AI_SERVICE_BLOCKED")), ai_api_client.BLOCKED),
+        (_response(403, _error("OTHER")), ai_api_client.ERROR),
+        (_response(403, {"error": "AI_SERVICE_BLOCKED"}), ai_api_client.ERROR),
+        (_response(403, []), ai_api_client.ERROR),
+        (_invalid_json_response(403), ai_api_client.ERROR),
+        (_response(500, _error("AI_SERVICE_BLOCKED")), ai_api_client.ERROR),
+        (_response(411), ai_api_client.ERROR),
         (_response(413), ai_api_client.ERROR),
-        (_response(422), ai_api_client.ERROR),
         (_response(500), ai_api_client.ERROR),
+        (_response(424), ai_api_client.UNAVAILABLE),
         (_response(429), ai_api_client.UNAVAILABLE),
         (_response(502), ai_api_client.UNAVAILABLE),
         (_response(503), ai_api_client.UNAVAILABLE),
@@ -184,11 +200,64 @@ async def test_total_50_second_deadline_returns_temporary_unavailability(monkeyp
 async def test_all_result_classification_branches_follow_acceptance_criteria(
     monkeypatch, response_or_error, outcome
 ):
-    """Guards every specified error and temporary-unavailability result branch."""
+    """Guards every specified error and temporary-unavailability result branch, never retried."""
     _configure(monkeypatch)
-    _stub(monkeypatch, response_or_error)
+    post, _ = _stub(monkeypatch, response_or_error)
 
-    assert (await _send()).outcome == outcome
+    result = await _send()
+
+    assert (result.outcome, result.output) == (outcome, None)
+    assert post.await_count == 1
+
+
+@pytest.mark.asyncio
+async def test_text_blocks_are_joined_unchanged_and_other_blocks_skipped(monkeypatch):
+    """Guards section 4.3: a JSON string split across blocks survives the join."""
+    _configure(monkeypatch)
+    answer = _message(
+        {"type": "thinking", "thinking": "hidden", "signature": "s"},
+        _text('{"answer":"sp'),
+        _text('lit"}'),
+    )
+    _stub(monkeypatch, _response(200, answer))
+
+    result = await _send()
+
+    assert (result.outcome, result.output) == (ai_api_client.OK, {"answer": "split"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "payload", "request_id"),
+    [
+        (200, _message(_text("{}")), "hub-1"),
+        (200, _message(_text("not-json")), "hub-1"),
+        (403, _error("AI_SERVICE_BLOCKED"), "hub-1"),
+        (503, _error("AI_USAGE_NOT_PERSISTED"), "hub-1"),
+        (200, _message(_text("{}")), None),
+        (424, {**_error("AI_GATEWAY_UNAVAILABLE"), "request_id": "body"}, None),
+    ],
+)
+async def test_request_id_only_comes_from_the_response_header(
+    monkeypatch, status, payload, request_id
+):
+    """Guards section 4.3: kept for failures too, and never read from a body."""
+    _configure(monkeypatch)
+    _stub(monkeypatch, _response(status, payload, request_id=request_id))
+
+    assert (await _send()).request_id == request_id
+
+
+@pytest.mark.asyncio
+async def test_blocked_calls_are_logged_as_warnings(monkeypatch, caplog):
+    """Guards section 3: INFO is not emitted in production and the audit cannot show it."""
+    _configure(monkeypatch)
+    _stub(monkeypatch, _response(403, _error("AI_SERVICE_BLOCKED")))
+    caplog.set_level("WARNING", logger=ai_api_client.__name__)
+
+    await _send()
+
+    assert "outcome=blocked" in caplog.text and "request_id=hub-1" in caplog.text
 
 
 @pytest.mark.asyncio
@@ -197,9 +266,7 @@ async def test_logs_exclude_request_and_model_bodies(monkeypatch, caplog):
     _configure(monkeypatch)
     _stub(
         monkeypatch,
-        _response(
-            200, {"request_id": "r", "stop_reason": "end_turn", "text": '{"secret":"model-output"}'}
-        ),
+        _response(200, _message(_text('{"secret":"model-output"}'))),
     )
     caplog.set_level("INFO", logger=ai_api_client.__name__)
 
@@ -208,4 +275,4 @@ async def test_logs_exclude_request_and_model_bodies(monkeypatch, caplog):
     log_text = caplog.text
     assert "input body" not in log_text
     assert "model-output" not in log_text
-    assert "crm.test" in log_text and "request_id=r" in log_text
+    assert "crm.test" in log_text and "request_id=hub-1" in log_text

@@ -11,6 +11,7 @@ from app.models.contact import Contact
 from app.models.deal import Deal
 from app.models.message import Message
 from app.models.user import User
+from app.services import ai_api_client
 from app.services.ai_api_client import compact_json
 from app.services.ai_assist_service import (
     SNAPSHOT_LIMIT_BYTES,
@@ -283,3 +284,21 @@ async def test_audit_writer_stores_only_the_required_audit_fields(async_session_
         "ok",
         NOW,
     )
+
+
+@pytest.mark.asyncio
+async def test_audit_writer_stores_a_blocked_call_as_an_error(async_session_maker):
+    """Guards docs/ai-standard-interface.md section 3: no enum value exists for blocked calls."""
+    async with async_session_maker() as session:
+        await write_ai_request(
+            session,
+            user_id=None,
+            contact_id="contact-1",
+            feature="crm.message_triage",
+            request_id="request-1",
+            outcome=ai_api_client.BLOCKED,
+        )
+        await session.commit()
+        stored = (await session.execute(select(AiRequest))).scalar_one()
+
+    assert (stored.outcome, stored.request_id) == ("error", "request-1")

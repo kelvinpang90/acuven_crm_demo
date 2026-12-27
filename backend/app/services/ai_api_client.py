@@ -1,4 +1,4 @@
-"""Client for the Billing Hub Messages API."""
+"""Client for the Billing Hub standard AI interface (docs/ai-standard-interface.md)."""
 
 import asyncio
 import json
@@ -16,7 +16,12 @@ NOT_CONFIGURED = "not_configured"
 OK = "ok"
 ERROR = "error"
 UNAVAILABLE = "unavailable"
+BLOCKED = "blocked"
 REQUEST_LIMIT_BYTES = 64 * 1024
+MESSAGES_PATH = "/anthropic/v1/messages"
+ANTHROPIC_VERSION = "2023-06-01"
+REQUEST_ID_HEADER = "X-Acuven-Request-Id"
+BLOCKED_CODE = "AI_SERVICE_BLOCKED"
 
 
 @dataclass(frozen=True)
@@ -45,13 +50,52 @@ def is_ai_configured() -> bool:
 def _log(
     feature: str, outcome: str, *, status: int | None = None, request_id: str | None = None
 ) -> None:
-    logger.info(
+    # INFO is not emitted in production, and the audit row stores a blocked call as an error,
+    # so the warning is the only trace of a suspended AI service.
+    logger.log(
+        logging.WARNING if outcome == BLOCKED else logging.INFO,
         "AI request feature=%s status=%s request_id=%s outcome=%s",
         feature,
         status,
         request_id,
         outcome,
     )
+
+
+def _json_object(response: httpx.Response) -> dict[str, Any] | None:
+    try:
+        body = response.json()
+    except ValueError:
+        return None
+    return body if isinstance(body, dict) else None
+
+
+def _is_blocked(response: httpx.Response) -> bool:
+    if response.status_code != 403:
+        return False
+    error = (_json_object(response) or {}).get("error")
+    return isinstance(error, dict) and error.get("code") == BLOCKED_CODE
+
+
+def _output(body: dict[str, Any] | None) -> dict[str, Any] | None:
+    """The JSON object the model wrote, or None when the answer is unusable."""
+    if body is None or body.get("stop_reason") != "end_turn":
+        return None
+    content = body.get("content")
+    if not isinstance(content, list):
+        return None
+    text = "".join(
+        block["text"]
+        for block in content
+        if isinstance(block, dict)
+        and block.get("type") == "text"
+        and isinstance(block.get("text"), str)
+    )
+    try:
+        output = json.loads(text)
+    except ValueError:
+        return None
+    return output if isinstance(output, dict) else None
 
 
 async def send_message(
@@ -68,7 +112,6 @@ async def send_message(
         return AiApiResult(NOT_CONFIGURED)
 
     payload = {
-        "feature": feature,
         "model": settings.ai_model,
         "system": system,
         "messages": messages,
@@ -82,14 +125,16 @@ async def send_message(
 
     headers = {
         "X-Acuven-Client-Id": settings.ai_client_id,
-        "Authorization": f"Bearer {settings.ai_client_token}",
+        "X-Api-Key": settings.ai_client_token,
+        "X-Acuven-Feature": feature,
+        "anthropic-version": ANTHROPIC_VERSION,
         "Content-Type": "application/json",
     }
     try:
         async with httpx.AsyncClient(timeout=None) as client:
             response = await asyncio.wait_for(
                 client.post(
-                    f"{settings.ai_api_base_url.rstrip('/')}/v1/messages",
+                    f"{settings.ai_api_base_url.rstrip('/')}{MESSAGES_PATH}",
                     content=content.encode("utf-8"),
                     headers=headers,
                 ),
@@ -99,29 +144,16 @@ async def send_message(
         _log(feature, UNAVAILABLE)
         return AiApiResult(UNAVAILABLE)
 
-    if response.status_code in {429, 502, 503, 504}:
-        _log(feature, UNAVAILABLE, status=response.status_code)
-        return AiApiResult(UNAVAILABLE)
-    if response.status_code != 200:
-        _log(feature, ERROR, status=response.status_code)
-        return AiApiResult(ERROR)
-
-    try:
-        response_body = response.json()
-    except (ValueError, json.JSONDecodeError):
-        _log(feature, ERROR, status=200)
-        return AiApiResult(ERROR)
-    request_id = response_body.get("request_id") if isinstance(response_body, dict) else None
-    if not isinstance(response_body, dict) or response_body.get("stop_reason") != "end_turn":
-        _log(feature, ERROR, status=200, request_id=request_id)
-        return AiApiResult(ERROR, request_id=request_id)
-    try:
-        output = json.loads(response_body.get("text", ""))
-    except (TypeError, json.JSONDecodeError):
-        _log(feature, ERROR, status=200, request_id=request_id)
-        return AiApiResult(ERROR, request_id=request_id)
-    if not isinstance(output, dict):
-        _log(feature, ERROR, status=200, request_id=request_id)
-        return AiApiResult(ERROR, request_id=request_id)
-    _log(feature, OK, status=200, request_id=request_id)
-    return AiApiResult(OK, output=output, request_id=request_id)
+    status = response.status_code
+    # Only the header is the Hub's id; the "id" in the body is Anthropic's own.
+    request_id = response.headers.get(REQUEST_ID_HEADER)
+    output = None
+    if _is_blocked(response):
+        outcome = BLOCKED
+    elif status in {424, 429, 502, 503, 504}:
+        outcome = UNAVAILABLE
+    else:
+        output = _output(_json_object(response)) if status == 200 else None
+        outcome = ERROR if output is None else OK
+    _log(feature, outcome, status=status, request_id=request_id)
+    return AiApiResult(outcome, output=output, request_id=request_id)

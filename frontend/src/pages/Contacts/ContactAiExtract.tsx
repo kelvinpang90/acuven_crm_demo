@@ -49,6 +49,7 @@ function errorMessage(error: unknown, t: TFunction<'contacts'>) {
     case 'NO_MESSAGES': return t('aiExtractNoMessages');
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     default: return t('aiRequestFailed');
   }
 }
