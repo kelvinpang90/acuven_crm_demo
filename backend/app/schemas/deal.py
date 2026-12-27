@@ -1,6 +1,7 @@
-from datetime import datetime
+import re
+from datetime import date, datetime
 from decimal import Decimal
-from typing import Literal, Optional
+from typing import Literal, Optional, Union
 
 from pydantic import BaseModel, field_validator
 
@@ -16,6 +17,25 @@ LostReason = Literal["price", "competitor", "budget", "no_need", "unfit", "unrea
 
 LOST_NOTE_MAX_LENGTH = 300
 
+# docs/sales-forecast.md 4.1: catches a mistyped year.
+EXPECTED_CLOSE_MIN = date(2000, 1, 1)
+EXPECTED_CLOSE_MAX = date(2099, 12, 31)
+_ISO_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+
+
+def _parse_expected_close(v: object) -> date:
+    # The written form is checked first: Pydantic would otherwise take some
+    # numbers as timestamps and a midnight datetime as a date (section 10, item 7).
+    if not isinstance(v, str) or not _ISO_DATE.fullmatch(v):
+        raise ValueError("Expected close date must be a YYYY-MM-DD string")
+    try:
+        parsed = date.fromisoformat(v)
+    except ValueError:
+        raise ValueError("Expected close date is not a valid date") from None
+    if not EXPECTED_CLOSE_MIN <= parsed <= EXPECTED_CLOSE_MAX:
+        raise ValueError("Expected close date must be between 2000-01-01 and 2099-12-31")
+    return parsed
+
 
 class DealCreate(BaseModel):
     contact_id: str
@@ -25,6 +45,7 @@ class DealCreate(BaseModel):
     amount: Decimal = Decimal("0.00")
     assigned_to: Optional[str] = None
     source: Optional[DealSource] = None
+    expected_close_date: Optional[date] = None
 
     @field_validator("amount")
     @classmethod
@@ -32,6 +53,14 @@ class DealCreate(BaseModel):
         if v < 0:
             raise ValueError("Amount must be non-negative")
         return v
+
+    @field_validator("expected_close_date", mode="before")
+    @classmethod
+    def expected_close_written_as_date(cls, v: object) -> Optional[date]:
+        # Not sent and null are both empty; an empty string is not taken here.
+        if v is None:
+            return None
+        return _parse_expected_close(v)
 
 
 class DealUpdate(BaseModel):
@@ -43,6 +72,8 @@ class DealUpdate(BaseModel):
     # null means not sent; an empty note is passed on and clears it.
     lost_reason: Optional[LostReason] = None
     lost_note: Optional[str] = None
+    # null means not sent; an empty string is passed on and clears it.
+    expected_close_date: Optional[Union[date, Literal[""]]] = None
 
     @field_validator("amount")
     @classmethod
@@ -50,6 +81,13 @@ class DealUpdate(BaseModel):
         if v is not None and v < 0:
             raise ValueError("Amount must be non-negative")
         return v
+
+    @field_validator("expected_close_date", mode="before")
+    @classmethod
+    def expected_close_written_as_date(cls, v: object) -> Union[date, str, None]:
+        if v is None or v == "":
+            return v
+        return _parse_expected_close(v)
 
     @field_validator("lost_note")
     @classmethod

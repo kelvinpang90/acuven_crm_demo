@@ -18,6 +18,9 @@ VALID_PRIORITIES = {"high", "mid", "low"}
 # Kept out of the plain field copy in update_deal: they follow the status rules
 # of docs/deal-lost-reason.md 4.1 instead.
 _LOST_FIELDS = {"lost_reason", "lost_note", "lost_at"}
+# Its empty string means clear and must not reach the date column
+# (docs/sales-forecast.md 4.1).
+_DATE_FIELDS = {"expected_close_date"}
 
 
 class DealRuleError(Exception):
@@ -45,6 +48,7 @@ async def create_deal(
         priority=data.get("priority", "mid"),
         amount=Decimal(str(data.get("amount", "0.00"))),
         source=data.get("source"),
+        expected_close_date=data.get("expected_close_date"),
         assigned_to=data.get("assigned_to") or (contact.assigned_to if contact else None),
         won_at=datetime.utcnow() if status == "won" else None,
         # Created as lost: the time is kept, the reason left empty (4.2).
@@ -113,8 +117,12 @@ async def update_deal(
         raise DealRuleError("LOST_NOTE_REQUIRED")
 
     for key, value in data.items():
-        if key not in _LOST_FIELDS and value is not None and hasattr(deal, key):
+        if key not in _LOST_FIELDS | _DATE_FIELDS and value is not None and hasattr(deal, key):
             setattr(deal, key, value)
+    # None means not sent; an empty string clears it. Never touched by the
+    # status rules below.
+    if data.get("expected_close_date") is not None:
+        deal.expected_close_date = data["expected_close_date"] or None
     deal.updated_at = datetime.utcnow()
 
     # Maintain lost_reason, lost_note and lost_at: all empty unless lost.
@@ -233,6 +241,9 @@ async def _deal_to_dict(
         "priority": deal.priority,
         "amount": float(deal.amount),
         "source": deal.source,
+        "expected_close_date": (
+            deal.expected_close_date.isoformat() if deal.expected_close_date else None
+        ),
         "assigned_to": deal.assigned_to,
         "assigned_to_name": assigned_to_name,
         "won_at": deal.won_at.isoformat() if deal.won_at else None,
