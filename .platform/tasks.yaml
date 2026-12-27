@@ -4694,7 +4694,7 @@ tasks:
     purpose: >-
       按 docs/pipeline-filter.md 第四节，给现有的漏斗接口加五个可选参数，多返回 owners。
       只改这一个接口：不加表、不改权限、不改前端；页面在下一个任务做，本任务上线后页面没有变化。
-    status: ready
+    status: done
     depends_on: []
     acceptance_criteria:
       - GET /api/pipeline 收 search、owner、source、priority、limit，规则照设计 4.1 的表；几个条件同时给要全部符合；不合规则的值、以及除 search 外传空字符串，由框架回 422；search 只有空白等于没传
