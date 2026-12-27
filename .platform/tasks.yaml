@@ -4782,7 +4782,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 4.1 节，新建与修改商机时可以填、改、清空预计成交日，商机与漏斗的返回都带上它。
       不改前端；本任务上线后页面没有变化。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-158
     acceptance_criteria:
