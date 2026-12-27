@@ -1,6 +1,6 @@
 # 漏斗搜索与筛选的视觉稿
 
-> 状态：**待 Kelvin 确认**。流程、接口与规则以 [pipeline-filter.md](../../pipeline-filter.md) 为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2026-12-27，原话「都按建议，批准」，PR kelvinpang90/acuven_crm_demo#424）。流程、接口与规则以 [pipeline-filter.md](../../pipeline-filter.md) 为准，这里只管外观与文案。
 
 ![手机](reference/phone.png)
 
