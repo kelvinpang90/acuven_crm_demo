@@ -4840,7 +4840,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 4.2、4.3 节与第十节第 2 条，新写 forecast_service：六组的分组条件，以及一次取出三个月的预测。
       只写业务函数与测试，不加路由。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-158
     acceptance_criteria:
