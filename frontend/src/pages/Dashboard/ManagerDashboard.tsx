@@ -7,6 +7,7 @@ import FunnelChart from '@/components/charts/FunnelChart';
 import LeaderboardTable from '@/components/charts/LeaderboardTable';
 import Skeleton from '@/components/common/Skeleton';
 import DashboardAiInsight from './DashboardAiInsight';
+import SalesForecast from './SalesForecast';
 
 const KPI_LABELS: Record<string, string> = {
   team_monthly_gmv: 'teamMonthlyGmv',
@@ -69,6 +70,8 @@ export default function ManagerDashboard() {
           />
         ))}
       </div>
+
+      <SalesForecast />
 
       <DashboardAiInsight />
 

@@ -5,6 +5,7 @@ import { dashboardApi } from '@/services/dashboard';
 import type { KpiItem, PipelineStage } from '@/services/dashboard';
 import KpiCard from '@/components/charts/KpiCard';
 import Skeleton from '@/components/common/Skeleton';
+import SalesForecast from './SalesForecast';
 import dayjs from 'dayjs';
 
 const KPI_LABELS: Record<string, string> = {
@@ -72,6 +73,8 @@ export default function SalesDashboard() {
           />
         ))}
       </div>
+
+      <SalesForecast />
 
       {/* Pipeline */}
       <div>

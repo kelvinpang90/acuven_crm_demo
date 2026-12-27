@@ -7,6 +7,7 @@ import FunnelChart from '@/components/charts/FunnelChart';
 import LeaderboardTable from '@/components/charts/LeaderboardTable';
 import GmvTrendChart from '@/components/charts/GmvTrendChart';
 import Skeleton from '@/components/common/Skeleton';
+import SalesForecast from './SalesForecast';
 
 const KPI_CONFIG: Record<string, { prefix?: string; suffix?: string }> = {
   new_leads_today: {},
@@ -78,6 +79,8 @@ export default function AdminDashboard() {
           />
         ))}
       </div>
+
+      <SalesForecast />
 
       {/* Funnel + Leaderboard */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
