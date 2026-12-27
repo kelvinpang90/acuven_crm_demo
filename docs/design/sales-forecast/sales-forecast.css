@@ -1,0 +1,131 @@
+/* Values copied from frontend/tailwind.config.js, src/index.css and the pages. New: only #059669 (won bar) and #b91c1c (overdue text), both Tailwind defaults. */
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #f1f5f9; color: #0f172a;
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Microsoft YaHei", "PingFang SC", sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1 { margin: 0 0 16px; font-size: 24px; line-height: 32px; }
+h4, p { margin: 0; }
+.sec { color: #64748b; }
+
+/* Page frame, as it is today (sidebar and tab bar are only sketched). */
+.side { position: fixed; inset: 0 auto 0 0; width: 240px; background: #fff; border-right: 1px solid #e2e8f0; }
+.logo { height: 64px; padding: 0 20px; display: flex; align-items: center; border-bottom: 1px solid #e2e8f0;
+  font-size: 20px; font-weight: 700; color: #3b82f6; }
+.side a { display: block; margin: 4px 8px; padding: 9px 12px; border-radius: 8px; color: #64748b; font-weight: 500; }
+.side a.on { background: rgba(59, 130, 246, .1); color: #3b82f6; }
+main.desk { margin-left: 240px; padding: 24px; }
+main.phone { padding: 16px 16px 76px; }
+.tabs { position: fixed; inset: auto 0 0; height: 56px; display: flex; align-items: center; justify-content: space-around;
+  background: #fff; border-top: 1px solid #e2e8f0; color: #94a3b8; font-size: 10px; }
+
+/* Search and filters, from pipeline-filter.css */
+.filters { display: flex; gap: 8px; margin-bottom: 16px; }
+.search { position: relative; flex: 1; min-width: 200px; }
+.search svg { position: absolute; left: 12px; top: 50%; width: 16px; height: 16px; transform: translateY(-50%); color: #94a3b8; }
+.search input, .filters select { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 8px;
+  background: #f1f5f9; color: #0f172a; font: inherit; }
+.search input { padding-left: 36px; }
+.search input::placeholder { color: #94a3b8; }
+.filters select { width: 168px; flex: none; }
+.filters select.on { border-color: #3b82f6; color: #3b82f6; background: rgba(59, 130, 246, .1); }
+.filters select.on option { color: #0f172a; background: #fff; }
+.phone .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.phone .filters.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone .filters.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.phone .search { grid-column: 1 / -1; }
+.phone .search input, .phone .filters select { min-height: 44px; width: 100%; }
+.phone .filters select { padding: 8px 6px 8px 8px; font-size: 13px; text-overflow: ellipsis; }
+.found { display: flex; align-items: center; gap: 12px; margin: -4px 0 12px; font-size: 13px; color: #64748b; }
+.clear { padding: 0; border: 0; background: none; color: #3b82f6; font-weight: 500; }
+.phone .found { margin: -8px 0 4px; }
+.phone .clear { min-height: 44px; }
+
+/* Board */
+.board { display: flex; gap: 12px; overflow: hidden; }
+.board.busy { opacity: .5; }
+.col { flex: 1 0 260px; min-width: 0; background: #fff; border: 1px solid #e2e8f0; border-top: 2px solid #3b82f6; border-radius: 8px; }
+.phone .col { flex: 0 0 260px; }
+.col.following { border-top-color: #06b6d4; } .col.negotiating { border-top-color: #f97316; }
+.col.won { border-top-color: #22c55e; } .col.lost { border-top-color: #ef4444; }
+.col header { padding: 12px; border-bottom: 1px solid #e2e8f0; }
+.col header div { display: flex; justify-content: space-between; font-weight: 600; }
+.count { padding: 1px 8px; border-radius: 99px; background: #e8edf5; color: #94a3b8; font-size: 12px; font-weight: 400; }
+.col header p { margin-top: 4px; font-size: 12px; color: #94a3b8; }
+.cards { padding: 8px; display: grid; gap: 8px; }
+.none { padding: 16px 0; text-align: center; font-size: 12px; color: #94a3b8; }
+.deal { min-width: 0; padding: 12px 12px 0; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px; font-size: 12px; }
+.name { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 500; }
+.deal p { margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #94a3b8; }
+.deal p.t { color: #3b82f6; }
+.face { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 10px;
+  font-weight: 700; background: linear-gradient(135deg, #3b82f6, #8b5cf6); }
+.between { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; color: #64748b; }
+.badge { padding: 2px 8px; border-radius: 99px; font-weight: 500; white-space: nowrap; }
+.high { color: #f87171; background: rgba(239, 68, 68, .15); } .mid { color: #fbbf24; background: rgba(245, 158, 11, .15); }
+.low { color: #60a5fa; background: rgba(59, 130, 246, .15); }
+.src { margin-left: 6px; color: #14b8a6; background: rgba(20, 184, 166, .15); }
+.links { display: flex; justify-content: space-between; align-items: center; margin: 8px -12px 0; padding: 0 12px; min-height: 36px;
+  border-top: 1px solid #e2e8f0; color: #3b82f6; font-weight: 500; }
+.phone .links { min-height: 44px; }
+
+/* Dashboard parts that exist today */
+.kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+.phone .kpis { grid-template-columns: 1fr 1fr; }
+.kpi, .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; }
+.kpi p { font-size: 14px; color: #94a3b8; } .kpi b { display: block; margin-top: 4px; font-size: 24px; line-height: 32px; }
+.stack { display: grid; gap: 16px; }
+.ghost { min-height: 120px; color: #94a3b8; }
+
+/* New: forecast card */
+.fc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; font-size: 12px; color: #64748b; }
+.fc-head h3 { margin: 0; font-size: 14px; color: #0f172a; }
+.legend { display: flex; gap: 14px; margin-top: 10px; font-size: 12px; color: #64748b; }
+.legend i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.legend i.goal { width: 2px; height: 12px; vertical-align: -2px; background: #0f172a; }
+.won-c { background: #059669; } .exp-c { background: #3b82f6; }
+.months { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 28px; margin-top: 16px; }
+.phone .months { grid-template-columns: minmax(0, 1fr); gap: 0; }
+.phone .month + .month { margin-top: 20px; padding-top: 20px; border-top: 1px solid #e2e8f0; }
+.month { font-variant-numeric: tabular-nums; }
+.month h4 { font-size: 14px; } .month h4 span { margin-left: 6px; font-weight: 400; font-size: 12px; color: #64748b; }
+.total { margin-top: 4px; font-size: 24px; line-height: 32px; font-weight: 700; }
+.bar { position: relative; display: flex; gap: 2px; height: 14px; margin: 12px 0 10px; background: #e8edf5; border-radius: 0 4px 4px 0; }
+.bar span { height: 100%; } .bar span:last-of-type { border-radius: 0 4px 4px 0; }
+.bar em { position: absolute; top: -4px; width: 2px; height: 22px; background: #0f172a; }
+.goalline { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: #64748b; } .goalline b { color: #0f172a; font-weight: 600; }
+.rows { margin-top: 12px; border-top: 1px solid #e2e8f0; font-size: 13px; }
+.rows div { display: grid; grid-template-columns: 1fr auto 76px; gap: 10px; padding: 6px 0; border-bottom: 1px solid #f1f5f9; }
+.rows span:nth-child(n+2) { text-align: right; } .rows small { font-size: 12px; color: #64748b; }
+.link { display: inline-flex; align-items: center; min-height: 36px; color: #2563eb; font-weight: 500; font-size: 13px; }
+.phone .link { min-height: 44px; }
+.left { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; margin-top: 12px; padding-top: 8px; border-top: 1px solid #e2e8f0; font-size: 13px; color: #64748b; }
+.phone .left { display: grid; }
+.link.late, .late { color: #b91c1c; }
+
+/* New: the date on a deal */
+.deal p.date { margin-top: 6px; color: #64748b; } .deal p.date.late { color: #b91c1c; font-weight: 500; }
+
+/* Deal dialog and contact panel, as they are today, plus the date */
+.veil { min-height: 100vh; display: grid; place-items: center; padding: 16px; background: rgba(15, 23, 42, .5); }
+.dlg { width: 100%; max-width: 448px; background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; }
+.dlg header, .dlg footer { display: flex; justify-content: space-between; padding: 16px; font-weight: 600; border-bottom: 1px solid #e2e8f0; }
+.dlg footer { justify-content: flex-end; gap: 8px; border: 0; border-top: 1px solid #e2e8f0; font-weight: 400; }
+.dlg .in { padding: 16px; display: grid; gap: 16px; }
+label { display: block; margin-bottom: 4px; font-size: 12px; color: #64748b; }
+.inp { width: 100%; min-height: 38px; padding: 8px 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f1f5f9; color: #0f172a; font: inherit; }
+.phone .inp { min-height: 44px; }
+.inp.bad { border-color: #ef4444; } .err { margin-top: 4px; font-size: 12px; color: #b91c1c; }
+.three { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .three span { padding: 6px; text-align: center; font-size: 12px; border: 1px solid #e2e8f0; border-radius: 8px; color: #94a3b8; }
+.three span.on { border-color: #3b82f6; color: #3b82f6; background: rgba(59, 130, 246, .2); }
+.pri { min-height: 36px; padding: 0 16px; border: 0; border-radius: 8px; background: #3b82f6; color: #fff; }
+.panel { width: 480px; margin-left: auto; min-height: 100vh; padding: 20px; background: #fff; border-left: 1px solid #e2e8f0; display: grid; align-content: start; gap: 12px; }
+.phone .panel { width: auto; margin: -16px -16px -76px; }
+.box { padding: 12px; display: grid; gap: 8px; border: 1px solid #e2e8f0; border-radius: 8px; background: #f1f5f9; } .box .inp { background: #fff; }
+.act { display: flex; justify-content: flex-end; gap: 8px; }
+
+/* Buttons and the not-loaded state, from pipeline-filter.css */
+.btn { min-height: 36px; padding: 0 16px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; color: #0f172a; font-weight: 500; }
+.phone .btn, .phone .pri { min-height: 44px; }
+.state { padding: 32px 16px; display: grid; justify-items: center; gap: 12px; color: #64748b; }
+.total small { margin-left: 8px; font-size: 12px; font-weight: 400; color: #64748b; }
+.quiet { padding: 10px 0; color: #64748b; }
