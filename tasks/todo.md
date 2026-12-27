@@ -14,7 +14,6 @@
 <!-- openclaw:planning-v1:begin -->
 ### 当前计划
 
-1. `CRM-TASK-165` 三种看板加成交预测
 
 ### 已阻塞
 

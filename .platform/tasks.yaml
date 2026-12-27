@@ -4963,7 +4963,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 5.3 节、第十节与 docs/design/sales-forecast/README.md，管理员、经理、销售的看板都在最上面那排数字下面加一张成交预测。
       外观照 docs/design/sales-forecast/boards 里的 dashboard 画板；看板其他部分不变。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-162
       - CRM-TASK-164
