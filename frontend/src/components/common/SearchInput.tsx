@@ -5,19 +5,26 @@ interface SearchInputProps {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
+  maxLength?: number;
 }
 
-export default function SearchInput({ value, onChange, placeholder }: SearchInputProps) {
+export default function SearchInput({ value, onChange, placeholder, maxLength }: SearchInputProps) {
   const { t } = useTranslation();
   const [local, setLocal] = useState(value);
   const timer = useRef<ReturnType<typeof setTimeout>>();
+  // The handler of the latest render, so a filter chosen while typing is not lost (docs/pipeline-filter.md 5.3).
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
 
   useEffect(() => { setLocal(value); }, [value]);
+
+  // A search still waiting must not fire after the page has gone.
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const handleChange = (v: string) => {
     setLocal(v);
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => onChange(v), 300);
+    timer.current = setTimeout(() => onChangeRef.current(v), 300);
   };
 
   return (
@@ -30,6 +37,7 @@ export default function SearchInput({ value, onChange, placeholder }: SearchInpu
         className="input pl-9"
         placeholder={placeholder || t('search')}
         value={local}
+        maxLength={maxLength}
         onChange={(e) => handleChange(e.target.value)}
       />
     </div>

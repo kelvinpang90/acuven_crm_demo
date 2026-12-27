@@ -12,10 +12,12 @@ interface Props {
   showLostReason: boolean;
   // Waiting in the lost dialog: stays in its column, faded.
   pending: boolean;
+  // /pipeline with the current filters, so coming back keeps them (docs/pipeline-filter.md 5.2).
+  returnTo: string;
   onEdit: (deal: PipelineStageDeal) => void;
 }
 
-export default function PipelineCard({ deal, showLostReason, pending, onEdit }: Props) {
+export default function PipelineCard({ deal, showLostReason, pending, returnTo, onEdit }: Props) {
   const { t } = useTranslation('common');
   const {
     attributes,
@@ -83,7 +85,7 @@ export default function PipelineCard({ deal, showLostReason, pending, onEdit }: 
       <div className="flex -mx-3 -mb-3 mt-2 border-t border-dark-border rounded-b-lg overflow-hidden text-xs font-medium text-primary">
         <Link
           to={`/quotations?deal=${encodeURIComponent(deal.id)}`}
-          state={{ returnTo: '/pipeline' }}
+          state={{ returnTo }}
           className="flex-1 min-w-0 flex items-center px-3 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
         >
           {t('dealQuotations')}
@@ -91,7 +93,7 @@ export default function PipelineCard({ deal, showLostReason, pending, onEdit }: 
         {(deal.project_id || deal.status === 'won') && (
           <Link
             to={deal.project_id ? `/projects?project=${deal.project_id}` : `/projects?from_deal=${deal.id}`}
-            state={{ returnTo: '/pipeline' }}
+            state={{ returnTo }}
             className="flex-1 min-w-0 flex items-center justify-end text-right px-3 min-h-[44px] md:min-h-[36px] hover:bg-dark-hover transition-colors"
           >
             {deal.project_id ? t('dealProject.view') : t('dealProject.create')}

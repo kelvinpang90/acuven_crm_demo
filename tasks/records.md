@@ -6,6 +6,34 @@
 
 ---
 
+## CRM-TASK-157 漏斗页加搜索框与三个筛选，超过一百单可以再显示
+
+设计：docs/pipeline-filter.md 第五节与第十节，视觉稿 docs/design/pipeline-filter/README.md 与 boards 里的画板；设计闸门不适用（纯前端），设计与视觉稿见 kelvinpang90/acuven_crm_demo#424。
+
+**做了什么**
+
+- [x] `frontend/src/pages/Pipeline/PipelineFilters.tsx`（新）：搜索框加负责人、来源、优先级三个原生下拉；负责人只给经理与管理员，选项是「全部负责人」加接口的 `owners`（已停用的注明），「未分配」只给管理员；名单取到之前下拉停用、只写「负责人」；网址里的 `owner` 不在名单里（经理的 `none` 也算）时补一项「其他负责人」并选中。有值的下拉用主色边框、文字与一成底色；手机上搜索框独占一行、下拉平分下一行，都至少 44px 高，桌面每个下拉 168px、放不下时换行。
+- [x] `frontend/src/pages/Pipeline/index.tsx`：条件从网址读，`q` 取前 100 字，不认识的来源与优先级、超过 36 字的 `owner` 与销售网址里的 `owner` 当没选、留在网址里不动；改条件时按当前有效的条件用替换的方式重写网址并带记号，「清除筛选」不带记号；`location.key` 变了、除非是带记号的替换，就换一个 `key` 让搜索框重新挂载。
+- [x] 同一文件：登录人的资料取到之前只显示标题与占位条；取数只有一个 effect，由条件、`limit` 与刷新计数决定；条件一变在同一次渲染里把 `limit` 置回 100，只发一次请求；用请求序号只认最后一次的结果；改完商机、拖动失败、原因弹窗取消时失败过，一律把刷新计数加一。第一次载入与失败后重试或改条件显示占位条，已有画面时变淡且看板不能点、不能拖，失败时显示「没有载入成功，请再试一次」与「重试」（`role="alert"`），筛选行一直可用。
+- [x] 同一文件：「找到 N 单」（`role="status"`，N 是五栏 `count` 之和）与「没有符合条件的商机」按画面上这批数据取的时候用的条件判断，跟着看板一起变淡。
+- [x] 同一文件：从松手（已流失是从点确认）记下取数的开始次数与是否正在进行，保存返回后只要期间有取数正在进行或开始过就再取一次，失败照旧再取一次；拖动后两栏单数按原来的数减一、加一。
+- [x] `frontend/src/pages/Pipeline/LostReasonDialog.tsx`：新增 `onSaveStart`、`onSaveEnd`，请求发出与返回（不管成败）时告诉漏斗页；失败时弹窗照旧开着、内容留着，其余行为不变。
+- [x] `frontend/src/pages/Pipeline/PipelineColumn.tsx`：张数少于 `count` 时栏底固定在栏的最下面，写「共 N 单，已显示 M 单」与「再显示 100 单」，到 500 改为提示用搜索或筛选；栏内滚动区最高高度改为 `100vh - 380px`。
+- [x] `frontend/src/pages/Pipeline/PipelineCard.tsx`：三个链接的 `returnTo` 改为 `/pipeline` 加上当前的查询部分，卡片内容不变。
+- [x] `frontend/src/components/common/SearchInput.tsx`：消失时取消还没触发的搜索，触发时用最新的处理函数，加可选的 `maxLength`（漏斗用 100）；客户页不传新参数，表现不变。
+- [x] `frontend/src/services/pipeline.ts`：`getPipeline` 收可选的 `search`、`owner`、`source`、`priority`、`limit`，没选的不发；类型加 `owners`。
+- [x] `frontend/src/locales/{zh,en}/common.json`：文案照 README 文案表放在 `pipelineFilter` 里，英文「找到几单」分 `_one`、`_other`；只用项目现有的 Tailwind 类名。
+
+**偏离了什么**
+
+无。
+
+**验证到什么程度**
+
+前端类型检查与构建由 PR 的必需检查 frontend 执行；检查结果由 Worker 和 CI 记录，不写在这里。没有在浏览器里实际操作过（Worker 沙箱里没有运行前端）。
+
+---
+
 ## CRM-TASK-156 漏斗接口加搜索、筛选与每栏张数，并返回负责人名单
 
 设计：docs/pipeline-filter.md 第四节；设计闸门不适用（不改表、不碰钱、不改状态规则，也不多收集或多展示个人数据），设计见 kelvinpang90/acuven_crm_demo#424。
