@@ -11,7 +11,7 @@ Run:
 import asyncio
 import sys
 import uuid
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 
 from passlib.context import CryptContext
@@ -41,10 +41,51 @@ def uid() -> str:
 
 TODAY = date.today()
 NOW = datetime.utcnow()
-YEAR = TODAY.year
-MONTH = TODAY.month
-PREV_MONTH = MONTH - 1 if MONTH > 1 else 12
-PREV_YEAR = YEAR if MONTH > 1 else YEAR - 1
+
+
+def utc_today() -> date:
+    # The dashboard and the forecast count months in UTC (docs/sales-forecast.md 二).
+    return datetime.now(timezone.utc).date()
+
+
+def add_months(year: int, month: int, n: int) -> tuple[int, int]:
+    index = year * 12 + month - 1 + n
+    return index // 12, index % 12 + 1
+
+
+def target_months(today: date) -> list[tuple[int, int]]:
+    """Previous, current, next and the month after, as (year, month)."""
+    return [add_months(today.year, today.month, n) for n in (-1, 0, 1, 2)]
+
+
+def expected_close_dates(today: date) -> dict[int, date]:
+    """contact_key -> expected close date of its open deal (docs/sales-forecast.md
+    十.1). Keys left out (4, 7, 8, 10 and the won and lost deals) stay undated."""
+
+    def day(n: int, d: int) -> date:
+        year, month = add_months(today.year, today.month, n)
+        return date(year, month, d)
+
+    # The last day of this month is never before today, even on the last day.
+    month_end = day(1, 1) - timedelta(days=1)
+    return {
+        # overdue
+        5: today - timedelta(days=7),
+        17: today - timedelta(days=3),
+        # this month
+        2: month_end,
+        15: month_end,
+        # next month
+        3: day(1, 10),
+        16: day(1, 15),
+        19: day(1, 20),
+        # the month after
+        6: day(2, 10),
+        11: day(2, 15),
+        18: day(2, 20),
+        # later
+        9: day(3, 15),
+    }
 
 
 async def wipe(session):
@@ -75,6 +116,7 @@ async def wipe(session):
 
 async def seed():
     reset = "--reset" in sys.argv
+    forecast_today = utc_today()
 
     async with AsyncSessionLocal() as session:
         if not reset:
@@ -193,38 +235,27 @@ async def seed():
         # ------------------------------------------------------------------ #
         #  SALES TARGETS                                                       #
         # ------------------------------------------------------------------ #
+        # Only the reps have targets: a manager's target is added to their reports'
+        # (docs/sales-forecast.md Q5), so a team-sized one would count twice.
         targets = []
         target_data = [
             # (user_id, amount, count)
             (sales1_id, Decimal("180000.00"), 4),
             (sales2_id, Decimal("150000.00"), 3),
             (sales3_id, Decimal("200000.00"), 5),
-            (mgr1_id, Decimal("400000.00"), 8),
-            (mgr2_id, Decimal("250000.00"), 6),
         ]
         for uid_, amount, count in target_data:
-            # current month
-            targets.append(
-                SalesTarget(
-                    id=uid(),
-                    user_id=uid_,
-                    year=YEAR,
-                    month=MONTH,
-                    target_amount=amount,
-                    target_count=count,
+            for year, month in target_months(forecast_today):
+                targets.append(
+                    SalesTarget(
+                        id=uid(),
+                        user_id=uid_,
+                        year=year,
+                        month=month,
+                        target_amount=amount,
+                        target_count=count,
+                    )
                 )
-            )
-            # previous month
-            targets.append(
-                SalesTarget(
-                    id=uid(),
-                    user_id=uid_,
-                    year=PREV_YEAR,
-                    month=PREV_MONTH,
-                    target_amount=amount,
-                    target_count=count,
-                )
-            )
         session.add_all(targets)
 
         # ------------------------------------------------------------------ #
@@ -589,6 +620,8 @@ async def seed():
             13: "budget",  # Central Perk Ventures
         }
 
+        close_dates = expected_close_dates(forecast_today)
+
         contacts = []
         seed_deals = []
         d: dict[int, str] = {}  # contact_key → deal_id
@@ -638,6 +671,9 @@ async def seed():
                     won_at=created_ts if status == "won" else None,
                     lost_reason=lost_reasons.get(key) if status == "lost" else None,
                     lost_at=created_ts if status == "lost" else None,
+                    expected_close_date=(
+                        close_dates.get(key) if status not in ("won", "lost") else None
+                    ),
                     created_at=created_ts,
                     updated_at=created_ts,
                 )
@@ -1488,7 +1524,7 @@ async def seed():
         print("\n  DATA SUMMARY")
         print("  Users:          6  (1 admin, 2 managers, 3 sales)")
         print("  Routing Rules:  3  (workload / region / win_rate)")
-        print(f"  Sales Targets: {len(targets)}  (current + previous month × 5 users)")
+        print(f"  Sales Targets: {len(targets)}  (previous, current and next 2 months × 3 sales)")
         print("  Contacts:      20  (all statuses, industries, priorities)")
         print(f"  Activities:    {len(activities)}  (full timeline histories)")
         print(f"  Tasks:         {len(tasks)}  (open, done, overdue)")
