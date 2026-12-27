@@ -4932,7 +4932,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第 5.4 节、第十节与 docs/design/sales-forecast/README.md，漏斗的筛选行多一个预计成交日下拉，看板的链接会用到它。
       外观照 docs/design/sales-forecast/boards 里的 pipeline 三张画板；其余照 CRM-TASK-157 已上线的做法。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-162
       - CRM-TASK-163
