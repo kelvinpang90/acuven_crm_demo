@@ -1,16 +1,35 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.database import get_db
-from app.dependencies import require_role
+from app.dependencies import get_current_user, require_role
 from app.models.user import User
-from app.services import dashboard_service
+from app.services import dashboard_service, forecast_service
 from app.utils.response import ok
 
 router = APIRouter()
+
+# The shared HTTPBearer answers 403 when no credentials are sent; the forecast
+# must answer 401 for that case, so it checks for them first without auto_error.
+_optional_bearer = HTTPBearer(auto_error=False)
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+async def _require_credentials(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_optional_bearer)],
+) -> None:
+    if credentials is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Not authenticated",
+        )
 
 
 @router.get("/admin")
@@ -79,4 +98,17 @@ async def gmv_trend(
     period: str = Query(default="month", description="month or year"),
 ):
     data = await dashboard_service.get_gmv_trend(db, period)
+    return ok(data=data)
+
+
+@router.get("/forecast")
+async def forecast(
+    # Declared before the user so a request without credentials stops here.
+    _credentials: Annotated[None, Depends(_require_credentials)],
+    user: Annotated[User, Depends(get_current_user)],
+    db: Annotated[AsyncSession, Depends(get_db)],
+):
+    # docs/sales-forecast.md 4.3: every role, scoped like its dashboard; the
+    # time is read once here and every bucket is derived from it.
+    data = await forecast_service.build_forecast(db, user=user, now=_now())
     return ok(data=data)
