@@ -1,6 +1,6 @@
 # 成交预测的视觉稿
 
-> 状态：**待批准**。流程、接口与规则以 [sales-forecast.md](../../sales-forecast.md) 为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2026-12-27，原话「都按建议，批准」，PR kelvinpang90/acuven_crm_demo#426）。流程、接口与规则以 [sales-forecast.md](../../sales-forecast.md) 为准，这里只管外观与文案。
 
 ![桌面](reference/desktop.png)
 
