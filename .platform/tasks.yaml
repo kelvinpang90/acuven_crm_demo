@@ -4814,7 +4814,7 @@ tasks:
     purpose: >-
       按 docs/sales-forecast.md 第三节与第十节第 1 条改 backend/seed.py，让重建的演示数据能看到有内容的成交预测。
       只改种子脚本，不在任何数据库上运行它。
-    status: ready
+    status: done
     depends_on:
       - CRM-TASK-158
     acceptance_criteria:
