@@ -17,6 +17,8 @@ export interface PipelineStageDeal {
   lost_reason: LostReason | null;
   lost_note: string | null;
   lost_at: string | null;
+  // YYYY-MM-DD or null (docs/sales-forecast.md 4.1).
+  expected_close_date: string | null;
   project_id: string | null;
 }
 

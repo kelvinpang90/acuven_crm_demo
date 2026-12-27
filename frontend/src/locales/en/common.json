@@ -114,6 +114,14 @@
     "view": "View project →"
   },
   "dealQuotations": "Quotations",
+  "dealCloseDate": {
+    "label": "Expected close date",
+    "labelOptional": "Expected close date (optional)",
+    "incomplete": "Enter the full date",
+    "yearRange": "The year must be between 2000 and 2099",
+    "expected": "Expected {{date}}",
+    "overdue": "Overdue since {{date}}"
+  },
   "pipelineFilter": {
     "searchPlaceholder": "Search deals, contacts or companies",
     "owner": "Owner",

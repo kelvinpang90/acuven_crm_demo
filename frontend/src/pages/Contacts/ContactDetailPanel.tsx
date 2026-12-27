@@ -15,12 +15,15 @@ import { dealsApi } from '@/services/deals';
 import { autocountApi } from '@/services/autocount';
 import { contactsApi } from '@/services/contacts';
 import { formatMYR } from '@/utils/currency';
+import { CloseDateField, checkCloseDate, type CloseDateError } from '@/pages/Pipeline/DealEditModal';
+import { DealCloseDateLine } from '@/pages/Pipeline/PipelineCard';
 import type { Contact, Deal, AutocountDocument, DuplicateResult } from '@/types';
 import clsx from 'clsx';
 
 // A new deal cannot start as lost; mark it lost later from the pipeline (docs/deal-lost-reason.md 4.2).
 const STATUSES = ['lead', 'following', 'negotiating', 'won'];
 const PRIORITIES = ['high', 'mid', 'low'];
+const EMPTY_NEW_DEAL = { title: '', status: 'lead', priority: 'mid', amount: '0', expected_close_date: '' };
 
 interface Props {
   contact: Contact;
@@ -45,8 +48,10 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
   const [autocountLoading, setAutocountLoading] = useState(true);
   const [selectedDoc, setSelectedDoc] = useState<AutocountDocument | null>(null);
   const [showNewDeal, setShowNewDeal] = useState(false);
-  const [newDeal, setNewDeal] = useState({ title: '', status: 'lead', priority: 'mid', amount: '0' });
+  const [newDeal, setNewDeal] = useState(EMPTY_NEW_DEAL);
   const [savingDeal, setSavingDeal] = useState(false);
+  const [closeDateError, setCloseDateError] = useState<CloseDateError>(null);
+  const closeDateRef = useRef<HTMLInputElement>(null);
   const [duplicates, setDuplicates] = useState<DuplicateResult | null>(null);
   const [workbenchAvailable, setWorkbenchAvailable] = useState(false);
   const [openingWorkbench, setOpeningWorkbench] = useState(false);
@@ -127,6 +132,14 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
   useEffect(() => { setDeals([]); loadDeals(); loadAutocountDocs(); }, [contact.id]);
 
   const handleAddDeal = async () => {
+    // Same checks as the pipeline dialog; the date box is hidden, and not checked, for won (docs/sales-forecast.md 5.1).
+    const showsDate = newDeal.status !== 'won';
+    if (showsDate) {
+      const dateError = checkCloseDate(closeDateRef.current);
+      setCloseDateError(dateError);
+      if (dateError) return;
+    }
+
     setSavingDeal(true);
     try {
       await dealsApi.createDeal({
@@ -135,12 +148,18 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
         status: newDeal.status as any,
         priority: newDeal.priority,
         amount: parseFloat(newDeal.amount) || 0,
+        expected_close_date: showsDate && newDeal.expected_close_date ? newDeal.expected_close_date : undefined,
       });
-      setShowNewDeal(false);
-      setNewDeal({ title: '', status: 'lead', priority: 'mid', amount: '0' });
-      await loadDeals();
-      onRefresh?.();
-    } catch { /* ignore */ }
+    } catch {
+      // The form and what was typed stay, so it can be saved again.
+      toast.error(t('common:lostReason.saveFailed'));
+      setSavingDeal(false);
+      return;
+    }
+    setShowNewDeal(false);
+    setNewDeal(EMPTY_NEW_DEAL);
+    await loadDeals();
+    onRefresh?.();
     setSavingDeal(false);
   };
 
@@ -260,7 +279,10 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
             <div className="flex items-center justify-between mb-3">
               <p className="text-sm font-medium text-text-primary">{t('deals')} ({deals.length})</p>
               <button
-                onClick={() => setShowNewDeal((v) => !v)}
+                onClick={() => {
+                  setShowNewDeal((v) => !v);
+                  setCloseDateError(null);
+                }}
                 className="text-xs text-primary hover:text-primary/80"
               >
                 + {t('newDeal')}
@@ -276,7 +298,17 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                   onChange={(e) => setNewDeal((p) => ({ ...p, title: e.target.value }))}
                 />
                 <div className="grid grid-cols-3 gap-2">
-                  <select className="input text-sm" value={newDeal.status} onChange={(e) => setNewDeal((p) => ({ ...p, status: e.target.value }))}>
+                  <select
+                    className="input text-sm"
+                    value={newDeal.status}
+                    onChange={(e) => {
+                      const status = e.target.value;
+                      // There is no date to go back to here, so a date that does not pass is cleared when won hides the box.
+                      const clearDate = status === 'won' && checkCloseDate(closeDateRef.current) !== null;
+                      setNewDeal((p) => ({ ...p, status, expected_close_date: clearDate ? '' : p.expected_close_date }));
+                      setCloseDateError(null);
+                    }}
+                  >
                     {STATUSES.map((s) => <option key={s} value={s}>{t(`common:statusLabels.${s}`, s)}</option>)}
                   </select>
                   <select className="input text-sm" value={newDeal.priority} onChange={(e) => setNewDeal((p) => ({ ...p, priority: e.target.value }))}>
@@ -290,8 +322,30 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                     onChange={(e) => setNewDeal((p) => ({ ...p, amount: e.target.value }))}
                   />
                 </div>
+                {newDeal.status !== 'won' && (
+                  <CloseDateField
+                    label={t('common:dealCloseDate.labelOptional')}
+                    value={newDeal.expected_close_date}
+                    error={closeDateError}
+                    inputRef={closeDateRef}
+                    disabled={savingDeal}
+                    inputClassName="input text-sm"
+                    onChange={(value) => {
+                      setNewDeal((p) => ({ ...p, expected_close_date: value }));
+                      setCloseDateError(null);
+                    }}
+                  />
+                )}
                 <div className="flex gap-2 justify-end">
-                  <button onClick={() => setShowNewDeal(false)} className="btn-secondary text-xs py-1 px-3">{t('common:cancel')}</button>
+                  <button
+                    onClick={() => {
+                      setShowNewDeal(false);
+                      setCloseDateError(null);
+                    }}
+                    className="btn-secondary text-xs py-1 px-3"
+                  >
+                    {t('common:cancel')}
+                  </button>
                   <button onClick={handleAddDeal} disabled={savingDeal} className="btn-primary text-xs py-1 px-3">
                     {savingDeal ? '...' : t('common:save')}
                   </button>
@@ -315,6 +369,7 @@ export default function ContactDetailPanel({ contact, onClose, onEdit, onDelete,
                         <Badge value={d.priority} type="priority" size="sm" />
                         <span className="text-xs text-text-secondary ml-1">{formatMYR(d.amount)}</span>
                       </div>
+                      <DealCloseDateLine status={d.status} date={d.expected_close_date} className="mt-1.5" />
                       {d.status === 'lost' && (
                         <p className="text-xs text-text-secondary mt-1.5 line-clamp-2 break-words">
                           {d.lost_reason ? (

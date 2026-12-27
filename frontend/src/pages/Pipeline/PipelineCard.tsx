@@ -17,6 +17,27 @@ interface Props {
   onEdit: (deal: PipelineStageDeal) => void;
 }
 
+const OPEN_STATUSES = ['lead', 'following', 'negotiating'];
+
+// The browser's date as YYYY-MM-DD, compared as a string so time zones cannot shift it a day
+// (docs/sales-forecast.md 5.2, section 10 item 6).
+function browserToday(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// Only open deals with a date get a line; earlier than today is overdue, in red.
+export function DealCloseDateLine({ status, date, className = '' }: { status: string; date: string | null; className?: string }) {
+  const { t } = useTranslation('common');
+  if (!date || !OPEN_STATUSES.includes(status)) return null;
+  const overdue = date < browserToday();
+  return (
+    <p className={`text-xs ${overdue ? 'text-red-700 font-medium' : 'text-text-muted'} ${className}`}>
+      {overdue ? t('dealCloseDate.overdue', { date }) : t('dealCloseDate.expected', { date })}
+    </p>
+  );
+}
+
 export default function PipelineCard({ deal, showLostReason, pending, returnTo, onEdit }: Props) {
   const { t } = useTranslation('common');
   const {
@@ -70,6 +91,7 @@ export default function PipelineCard({ deal, showLostReason, pending, returnTo, 
         {deal.assigned_to_name && (
           <p className="text-xs text-text-muted mt-1.5 truncate">👤 {deal.assigned_to_name}</p>
         )}
+        <DealCloseDateLine status={deal.status} date={deal.expected_close_date} className="mt-1.5" />
         {showLostReason && (
           <p
             className={`text-xs mt-2 pt-2 border-t border-dark-border truncate ${
