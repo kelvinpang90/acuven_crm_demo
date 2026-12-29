@@ -38,6 +38,7 @@ function errorMessage(error: unknown, t: TFunction<'projects'>) {
     case 'STEP_NOT_REACHED': return t('ai_report.errors.step_not_reached');
     case 'AI_NOT_CONFIGURED': return t('ai_report.errors.not_enabled');
     case 'AI_UNAVAILABLE': return t('ai_report.errors.unavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     default: return t('ai_report.errors.failed');
   }
 }

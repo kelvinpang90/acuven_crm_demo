@@ -22,6 +22,7 @@ function errorMessage(error: unknown, t: TFunction<'contacts'>) {
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'NO_HISTORY': return t('aiNoHistory');
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     case 'AI_ERROR': return t('aiError');
     default: return t('aiRequestFailed');
   }

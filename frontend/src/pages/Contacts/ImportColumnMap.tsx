@@ -62,6 +62,7 @@ function errorMessage(error: unknown, t: TFunction<'contacts'>) {
   switch (error.response.data?.error?.code) {
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     default: return t('aiError');
   }
 }

@@ -33,7 +33,7 @@
 
 | 内容 | 出处 | 在这里 |
 |---|---|---|
-| 经 Billing Hub AI 模块 `POST /v1/messages`；AI client、四项配置、三类结果、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
+| 经 Billing Hub AI 模块 `POST /anthropic/v1/messages`；AI client、四项配置、结果分类、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
 | 审计表 `ai_requests` | 收件箱 4.2 | 每次进入调用写一行，`feature` 为 `crm.dashboard_insight`；**没有客户**，`contact_id` 改为可空、这里写空（Q2） |
 | 提示词、schema、校验归 CRM；schema 只表达字段类型与必填，长度条数由 CRM 解析后校验，不合即「AI 出错」 | 收件箱第五节、第十一节第 9、17 条 | 同样做（第五节） |
 | `max_tokens` 4000 | 收件箱第十二节第 8 条 | 同样 |
@@ -147,7 +147,7 @@ AI 拿到这组数字很可能写出「已联系到需求确认转化率 60%」�
 2. 配置：AI 未配置 → `not_configured`
 3. 数据：本月和上月团队都没有成交、没有新建商机，也没有任何在途商机 → `no_data`（全是 0，解读只会是空话，不花这次钱）
 
-以上三种不调 AI、不写审计。之后组装快照、调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按三类结果处理；
+以上三种不调 AI、不写审计。之后组装快照、调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按结果分类处理；
 200 但 `validate_dashboard_insight` 不过改判 `error`，审计保留 `request_id`。审计的 `contact_id` 为空。
 成功时返回三个输出字段（去首尾空白后）与 `truncated`。
 

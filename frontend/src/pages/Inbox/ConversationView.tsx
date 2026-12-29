@@ -49,6 +49,7 @@ function briefErrorMessage(error: unknown, t: TFunction<'inbox'>) {
   if (!axios.isAxiosError<ApiError>(error) || !error.response) return t('aiTemporarilyUnavailable');
   switch (error.response.data?.error?.code) {
     case 'AI_UNAVAILABLE': return t('aiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     case 'AI_ERROR': return t('aiError');
     case 'AI_NOT_CONFIGURED': return t('aiNotEnabled');
     case 'NO_MESSAGES': return t('aiNoMessages');

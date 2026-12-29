@@ -25,6 +25,7 @@ function errorMessage(error: unknown, t: TFunction<'common'>) {
     case 'DEAL_CLOSED': return t('dealAiClosed');
     case 'NO_HISTORY': return t('dealAiNoHistory');
     case 'AI_UNAVAILABLE': return t('dealAiTemporarilyUnavailable');
+    case 'AI_SERVICE_BLOCKED': return t('common:aiServiceBlocked');
     case 'AI_ERROR': return t('dealAiRequestFailed');
     default: return t('dealAiRequestFailed');
   }

@@ -56,6 +56,9 @@
 
 ### 4.1 AI client 模块
 
+> 2026-12-27 起改走 Billing Hub 标准接口：请求格式、应答解析与结果分类以 [ai-standard-interface.md](ai-standard-interface.md) 第四节为准，
+> 多了一类结果「停用」（`blocked`）。下面的「请求」与「结果三类」是旧接口的，只作记录；配置、64 KiB、50 秒与不自动重试不变。
+
 新文件 `backend/app/services/ai_api_client.py`，AI 模块调用接口的全部细节都放在这里：组请求、带鉴权头、超时、把结果映射成三类。其他代码只调用它。
 
 - 配置（环境变量，不进仓库）：`AI_API_BASE_URL`、`AI_CLIENT_ID`（`aic_` 开头，非机密）、`AI_CLIENT_TOKEN`（机密）、`AI_MODEL`（必须是 AI 模块模型目录里 `ACTIVE` 的模型或别名）。
@@ -77,8 +80,8 @@
 | `user_id` | String(36) | 谁点的 |
 | `contact_id` | String(36) | 针对哪个客户 |
 | `feature` | String(64) | 例如 `crm.reply_draft`，与发给 AI 模块的标签相同（第一版叫 `capability`） |
-| `request_id` | String(32)，可空 | AI 模块返回的 ULID；与 Billing Hub 用量事件的 `request_id` 相同，可按它对账；调用失败时为空 |
-| `outcome` | Enum：`ok` / `unavailable` / `error` | 对应 4.1 的三类结果 |
+| `request_id` | String(32)，可空 | AI 模块返回的 ULID；与 Billing Hub 用量事件的 `request_id` 相同，可按它对账。出错时也可能有值，有编号不等于有用量（[ai-standard-interface.md](ai-standard-interface.md) 第三节） |
+| `outcome` | Enum：`ok` / `unavailable` / `error` | 对应 4.1 的结果；「停用」记为 `error` |
 | `created_at` | DateTime | 无时区的 UTC，与其他表一致 |
 
 只存这些，不存快照、提示词、员工附的要求或输出。索引建在 `contact_id` 和 `created_at` 上。客户摘要也写这张表。
@@ -94,7 +97,7 @@
 | `POST /api/ai/translate` | `contact_id`、`text`（去空白后 1–2000 字，第十一节第 2 条）、`target_language` | `request_id`、`translation`、`detected_language` |
 
 - `output_language` 和 `target_language` 只能取 `zh-CN`、`en`、`ms`。默认值：简报和起草跟随员工的界面语言；起草时员工可以改选顾客用的语言。
-- 失败时返回 503 `AI_UNAVAILABLE`（暂时不可用）或 502 `AI_ERROR`（AI 出错），前端显示「AI 暂时不可用」，手动回复不受影响。
+- 失败时返回 503 `AI_UNAVAILABLE`（前端显示「AI 暂时不可用」）、503 `AI_SERVICE_BLOCKED`（停用，前端显示「AI 服务已停用，请联系管理员」）或 502 `AI_ERROR`（前端显示「AI 出错」），手动回复都不受影响。
 - 会话里一条消息都没有时，简报和起草返回 400 `NO_MESSAGES`，前端把按钮置灰。
 - 翻译接口要带 `contact_id`，是为了做权限判断和写审计记录。
 

@@ -171,6 +171,14 @@ async def test_generation_defaults_to_current_user_language(
             "AI_UNAVAILABLE",
         ),
         (
+            "/api/ai/conversations/contact/brief",
+            {},
+            "generate_conversation_brief",
+            ai_assist_service.BLOCKED,
+            503,
+            "AI_SERVICE_BLOCKED",
+        ),
+        (
             "/api/ai/translate",
             {"contact_id": "contact", "text": "hello", "target_language": "en"},
             "translate_text",
