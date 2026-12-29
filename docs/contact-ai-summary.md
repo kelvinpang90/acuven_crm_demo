@@ -31,8 +31,8 @@
 
 | 内容 | 那边的位置 | 在这里 |
 |---|---|---|
-| 经 Billing Hub AI 模块的 `POST /v1/messages`，功能（提示词、输出结构、校验、评测）由 CRM 定义 | 第二节 | 新的 `feature` 标签 `crm.contact_summary`，随用量上报；E-13 要的「每次摘要的平均 token 与成本」按这个标签在 Billing Hub 那边统计，CRM 不算 |
-| AI client 模块、四项配置、三类结果、不自动重试、50 秒总时限、64 KiB 请求上限 | 4.1、第十一节第 1、5、9 条 | 直接调用已有的 `ai_api_client.send_message`，不改它；没配置时按钮不显示 |
+| 经 Billing Hub AI 模块的 `POST /anthropic/v1/messages`，功能（提示词、输出结构、校验、评测）由 CRM 定义 | 第二节 | 新的 `feature` 标签 `crm.contact_summary`，随用量上报；E-13 要的「每次摘要的平均 token 与成本」按这个标签在 Billing Hub 那边统计，CRM 不算 |
+| AI client 模块、四项配置、结果分类、不自动重试、50 秒总时限、64 KiB 请求上限 | 4.1、第十一节第 1、5、9 条 | 直接调用已有的 `ai_api_client.send_message`，不改它；没配置时按钮不显示 |
 | 审计表 `ai_requests` | 4.2 | 每次进入调用写一行，`feature` 为 `crm.contact_summary`；不存快照与输出。不加表、不加迁移 |
 | 只用快照里的事实、快照是不可信数据、长度写进系统提示、解析后由 CRM 校验、不合即「AI 出错」 | 第五节、第十一节第 6、9、17 条，第十二节第 2 条 | 同样做 |
 | `max_tokens` 统一 4000 | 第十二节第 8 条 | 同样取 4000（600 字中文加 240 字约 1700 token，4000 只是上限） |
@@ -118,7 +118,7 @@
 2. 配置：AI 未配置 → `not_configured`
 3. 记录：商机、待办、单据、跟进记录、消息五块**全空** → `no_history`（只有名字和公司，摘要没有可写的，不花这次钱）
 
-以上三种不调 AI、不写审计。之后调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按收件箱 4.1 的三类结果处理；
+以上三种不调 AI、不写审计。之后调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按收件箱 4.1 的结果分类处理；
 200 但 `validate_summary` 不过改判 `error`，审计保留 `request_id`。成功时返回 `summary`、`suggested_next_step`（去首尾空白后）与 `truncated`。
 
 ### 4.4 接口

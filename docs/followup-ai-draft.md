@@ -32,7 +32,7 @@ AI 只出文字，**保存仍走现有的两个接口**（新建跟进记录、�
 
 | 内容 | 出处 | 在这里 |
 |---|---|---|
-| 经 Billing Hub AI 模块 `POST /v1/messages`；AI client、四项配置、三类结果、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
+| 经 Billing Hub AI 模块 `POST /anthropic/v1/messages`；AI client、四项配置、结果分类、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
 | 审计表 `ai_requests` | 收件箱 4.2 | 每次进入调用写一行，`feature` 为 `crm.followup_draft`，`contact_id` 为这个客户；不存速记与输出 |
 | 提示词、schema、校验归 CRM；schema 只表达字段类型枚举与必填，长度条数由 CRM 解析后校验，不合即「AI 出错」 | 收件箱第五节、第十一节第 9、17 条 | 同样做（第五节） |
 | `max_tokens` 4000 | 收件箱第十二节第 8 条 | 同样 |
@@ -66,7 +66,7 @@ E-16「CRM 不存 AI 正文」管的是摘要这类 AI 直接产出、未经员�
    - `deal_id` 是这个联系人的、未删除、且本人可见（`may_access_deal`）的商机。跟进记录必须挂在商机上（现有规则），表单里只列本人可见的商机。
    - `output_language` 是 `zh-CN` / `en` / `ms`。
 2. 配置：未配置为 `not_configured`，不调 AI、不写审计。
-3. 之后发一条用户消息（JSON 数据块，见 4.3），按三类结果处理；200 但 `validate_followup_draft` 不过改判 `error`，审计保留 `request_id`。
+3. 之后发一条用户消息（JSON 数据块，见 4.3），按结果分类处理；200 但 `validate_followup_draft` 不过改判 `error`，审计保留 `request_id`。
 
 ### 4.3 发给模型的数据
 

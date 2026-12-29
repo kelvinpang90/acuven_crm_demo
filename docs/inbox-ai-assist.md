@@ -97,7 +97,7 @@
 | `POST /api/ai/translate` | `contact_id`、`text`（去空白后 1–2000 字，第十一节第 2 条）、`target_language` | `request_id`、`translation`、`detected_language` |
 
 - `output_language` 和 `target_language` 只能取 `zh-CN`、`en`、`ms`。默认值：简报和起草跟随员工的界面语言；起草时员工可以改选顾客用的语言。
-- 失败时返回 503 `AI_UNAVAILABLE`（暂时不可用）、503 `AI_SERVICE_BLOCKED`（停用，前端显示「AI 服务已停用，请联系管理员」）或 502 `AI_ERROR`（AI 出错），前端显示「AI 暂时不可用」，手动回复不受影响。
+- 失败时返回 503 `AI_UNAVAILABLE`（前端显示「AI 暂时不可用」）、503 `AI_SERVICE_BLOCKED`（停用，前端显示「AI 服务已停用，请联系管理员」）或 502 `AI_ERROR`（前端显示「AI 出错」），手动回复都不受影响。
 - 会话里一条消息都没有时，简报和起草返回 400 `NO_MESSAGES`，前端把按钮置灰。
 - 翻译接口要带 `contact_id`，是为了做权限判断和写审计记录。
 

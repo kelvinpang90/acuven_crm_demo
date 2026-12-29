@@ -34,7 +34,7 @@
 
 | 内容 | 出处 | 在这里 |
 |---|---|---|
-| 经 Billing Hub AI 模块 `POST /v1/messages`；AI client、四项配置、三类结果、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
+| 经 Billing Hub AI 模块 `POST /anthropic/v1/messages`；AI client、四项配置、结果分类、不自动重试、50 秒、64 KiB | 收件箱 4.1、第十一节 | 直接用 `ai_api_client.send_message`，不改它；未配置时按钮不显示 |
 | 审计表 `ai_requests` | 收件箱 4.2 | 每次进入调用写一行，`feature` 为 `crm.deal_next_step`，`contact_id` 为商机所属的客户；不存快照与输出。表里没有商机列，不加（Q4） |
 | 提示词、schema、校验归 CRM；schema 只表达字段类型与必填，长度条数由 CRM 解析后校验，不合即「AI 出错」 | 收件箱第五节、第十一节第 9、17 条 | 同样做（第五节） |
 | `max_tokens` 4000 | 收件箱第十二节第 8 条 | 同样 |
@@ -127,7 +127,7 @@
 3. 配置：AI 未配置 → `not_configured`
 4. 记录：这个商机没有 `status change` 以外的跟进记录、这个客户也没有任何消息 → `no_history`（只有标题和金额，建议只会是空话，不花这次钱）
 
-以上四种不调 AI、不写审计。之后组装快照、调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按三类结果处理；
+以上四种不调 AI、不写审计。之后组装快照、调用 `send_message`（用户消息是 JSON 数据块：`as_of`、`output_language`、`snapshot`），按结果分类处理；
 200 但 `validate_deal_next_step` 不过改判 `error`，审计保留 `request_id`。成功时返回三个输出字段（去首尾空白后）与 `idle_days`、`days_in_status`、`stalled`、`truncated`。
 
 ### 4.5 接口
