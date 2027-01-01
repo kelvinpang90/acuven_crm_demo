@@ -1,6 +1,6 @@
 # 漏斗停滞标记的视觉稿
 
-> 状态：**待 Kelvin 确认**。流程、接口与规则以 [pipeline-stalled.md](../../pipeline-stalled.md) 为准，这里只管外观与文案。
+> 状态：**已确认**（Kelvin 2027-01-01，选「都按建议，批准」）。流程、接口与规则以 [pipeline-stalled.md](../../pipeline-stalled.md) 为准，这里只管外观与文案。
 
 ![桌面](reference/desktop.png)
 
