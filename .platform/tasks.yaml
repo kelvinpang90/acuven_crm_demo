@@ -4991,3 +4991,93 @@ tasks:
       - format.apply
     creates_branch: true
     creates_pull_request: true
+
+  - id: CRM-TASK-166
+    title: 商机停滞天数的批量计算与停滞筛选条件
+    purpose: >-
+      按 docs/pipeline-stalled.md 第 4.1 节，新写 deal_progress_service：一个给出停滞的查询条件，一个成批算出没有进展的天数。
+      只写业务函数与测试，不加路由；本任务上线后页面没有变化。
+    status: ready
+    depends_on: []
+    acceptance_criteria:
+      - 最后一次进展取三者里最晚的：这一单最新一条跟进记录的跟进时间、这个客户最新一条消息的建立时间（不分收发）、这一单的建立时间；天数是现在减去它的整天数，向下取整，负数按 0；口径与 deal_next_step_service 的 build_deal_snapshot 相同
+      - stalled_conditions(now) 返回一组查询条件：状态是潜在客户、跟进中、谈判中，建立时间不晚于现在减 7 天，而且没有严格晚于这个界线的跟进记录或客户消息；不含角色范围、商机删除与客户归档的条件，函数说明里写明由调用方加
+      - 没有更晚的记录用关联的 NOT EXISTS 写，不用 NOT IN；有一条较新但没有客户的消息时，停滞的单照样筛得出来
+      - idle_days_by_deal(db, deals, now) 收一批 Deal 对象，返回商机 id 对天数，只含进行中的三种状态；不管几单最多查两次，没有进行中的单时不查、返回空的
+      - 两个函数的 now 都要带时区，不带就抛 ValueError；先换成 UTC，与数据库比较的界线再去掉时区；7 天沿用 deal_next_step_service 的 STALL_DAYS，不另写一个数；查询不用只有 MySQL 才有的函数
+      - 新测试 backend/tests/test_deal_progress_service.py：刚好 7 天、差一秒满 7 天、没有跟进也没有消息、跟进时间在将来、收到与发出的消息都算、同一客户的另一单有跟进不算、已成交与已流失、没有客户的新消息、UTC+8 的 now、不带时区的 now、空列表与查询次数；同一批数据里筛出来的单与天数大于等于 7 的单完全相同；天数与 build_deal_snapshot 的 idle_days 相同；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-166 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改现有的停滞算法、路由、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，不改表、不碰钱、不改状态规则、不多展示个人数据），不合并、不直推
+    allowed_change_paths:
+      - backend/app/services/deal_progress_service.py
+      - backend/tests/test_deal_progress_service.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-167
+    title: 漏斗接口返回停滞天数，可以只取停滞的单
+    purpose: >-
+      按 docs/pipeline-stalled.md 第 4.2 节，漏斗接口的卡片多返回停滞天数与是否停滞，并多一个只取停滞单的参数，都用上一任务的 deal_progress_service。
+      不改前端；本任务上线后页面没有变化。
+    status: ready
+    depends_on:
+      - CRM-TASK-166
+    acceptance_criteria:
+      - GET /api/pipeline 的每张卡片多两个字段：idle_days 是整数，已成交与已流失是 null；stalled 是布尔，进行中而且天数大于等于 STALL_DAYS 才是 true，已成交与已流失是 false；其他字段不变
+      - 多一个可以不传的参数 stalled，类型是 Literal 的字符串 true；空字符串、1、True、false 与别的值都是 422
+      - 给了 stalled 时只留停滞的单，已成交与已流失两栏为空、单数与金额是 0，返回的每张卡片 stalled 都是 true；与搜索、负责人、来源、优先级、close 同时给要全部符合；权限范围、排序、limit、count、total_value 与 owners 的规则不变，owners 不受它影响
+      - 一次请求在开头只调用一次 _now()，close、stalled 与天数共用这一个值；天数在五栏的单收齐之后合起来算一次，不是每栏或每张卡片各查一次
+      - 改三个现有测试里因此过时的断言，别的不动：test_pipeline_filters.py 与 test_project_from_deal_api.py 的卡片字段集合加上两个新字段，test_forecast_api.py 的 test_without_close_the_pipeline_is_as_before 改为读一次时钟，说明文字一起改
+      - 新测试 backend/tests/test_pipeline_stalled.py：两个新字段的值，含刚好 7 天、差一秒满 7 天、已成交与已流失；只取停滞的单时各栏的单、单数与金额；不给参数时停滞与不停滞的都在；与其他条件一起用；三种角色的范围；owners 不受影响；超过 limit 时 count 仍是全部；参数不合规则是 422；天数的查询次数不随单数增加；close 与 stalled 同时给时 _now 只调用一次；每条测试写明守住的是哪一条验收标准；现有测试继续通过；由 PR 的必需 CI 检查 backend 执行并全部通过（Worker 沙箱不跑 pytest）
+      - tasks/records.md 新增 CRM-TASK-167 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段只写测试由 PR 的必需检查 backend 执行、检查结果由 Worker 和 CI 记录不写在这里，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改业务规则、表结构与前端；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，不改表、不碰钱、不改状态规则、不多展示个人数据），不合并、不直推
+    allowed_change_paths:
+      - backend/app/routers/pipeline.py
+      - backend/tests/test_pipeline_stalled.py
+      - backend/tests/test_pipeline_filters.py
+      - backend/tests/test_project_from_deal_api.py
+      - backend/tests/test_forecast_api.py
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
+
+  - id: CRM-TASK-168
+    title: 漏斗卡片标出停滞天数，加只看停滞的开关
+    purpose: >-
+      按 docs/pipeline-stalled.md 第五节与 docs/design/pipeline-stalled/README.md，漏斗卡片标出停滞天数，筛选行多一个只看停滞的开关。
+      外观照 docs/design/pipeline-stalled/boards 里的全部画板；其余照现有漏斗页的做法。
+    status: ready
+    depends_on:
+      - CRM-TASK-167
+    acceptance_criteria:
+      - 接口给的 stalled 为 true 的卡片，在预计成交日下面多一行，中文写已 N 天没有进展，用 amber-700、字号与粗细同已过预计成交日；其他卡片不写；前端不写 7 这个数，也不自己判断是否停滞
+      - 筛选行最后多一个按钮，三种角色都有，用 aria-pressed 表示开没开，点一下打开、再点关掉；打开时的边框、文字与底色同选了值的下拉；桌面排在最后一个下拉右边、高度同下拉、宽度随文字、放不下就换行；手机上至少 44 像素高，经理与管理员的独占一行，销售的与预计成交日并排、预计成交日不再独占一行
+      - 打开时网址写 stalled=1，别的值当没选、留在网址里不动；发给接口时换成 stalled=true，没开就不发；它算一个条件：找到几单、清除筛选、没有符合条件的商机、limit 回到 100、卡片的返回地址与浏览器后退，都与其他条件一样
+      - 拖动后页面先移动卡片时就去掉停滞标记：拖到进行中的栏把天数当 0，拖到已成交或已流失把天数当 null；在弹窗里填好流失原因保存的也一样
+      - 画面上的看板是带着只看停滞取来的时候，拖到任何一栏保存成功后都把刷新计数加一重新取一次，拖到已流失的在弹窗保存成功后取；与预计成交日筛选、取数重叠的再取一次合成一次；保存失败与取消照旧；没开时拖动的行为不变
+      - 取数规则照 docs/pipeline-filter.md 第五节不变；开关的文案放在 common 的 pipelineFilter.stalledOnly，天数的放在 dealIdle.days；用现有的 Tailwind 类名，文案中英两份照 README 的文案表，不写硬编码文字；前端类型检查与构建由 PR 的必需 CI 检查 frontend 执行并通过（Worker 沙箱不跑 npm）
+      - tasks/records.md 新增 CRM-TASK-168 记录段（做了什么、偏离了什么、验证到什么程度）；偏离段只列两类、每条一句：与验收标准不一致的做法，以及验收标准没有要求、但改变了现有接口或页面行为的改动；没有就写无；验证段写前端类型检查与构建由 PR 的必需检查 frontend 执行、检查结果由 Worker 和 CI 记录不写在这里，并如实写是否在浏览器里实际操作过、在什么环境，不写任何检查是否运行或通过；不改 tasks/todo.md；复选框只允许 [ ] / [x]
+      - 改动只落在 allowed_change_paths；不改 .platform/、CI、部署配置；不装依赖；不改后端、商机弹窗与其他页面；allowed_commands 里的检查全部零退出，skipped 如实报告且不算 passed；以 Draft PR 交付（设计闸门：不适用，不改表、不碰钱、不改状态规则、不多展示个人数据），不合并、不直推
+    allowed_change_paths:
+      - frontend/src/pages/Pipeline/index.tsx
+      - frontend/src/pages/Pipeline/PipelineFilters.tsx
+      - frontend/src/pages/Pipeline/PipelineCard.tsx
+      - frontend/src/services/pipeline.ts
+      - frontend/src/locales/en/common.json
+      - frontend/src/locales/zh/common.json
+      - tasks/records.md
+    allowed_commands:
+      - lint.check
+      - format.check
+      - format.apply
+    creates_branch: true
+    creates_pull_request: true
