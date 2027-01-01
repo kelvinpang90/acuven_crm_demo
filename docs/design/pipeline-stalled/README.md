@@ -28,7 +28,7 @@
 
 ## 文案
 
-放在 `common.json`：开关放进已有的 `pipelineFilter`，天数用新的对象 `dealIdle`。
+放在 `common.json`：开关是已有的 `pipelineFilter` 里的 `stalledOnly`，天数是新的对象 `dealIdle` 里的 `days`。
 
 | 位置 | 中文 | 英文 |
 |---|---|---|
